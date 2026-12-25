@@ -33,7 +33,7 @@ class MainView::RackWindow final
 {
 public:
     RackWindow (RackView& rack, std::function<void()> closed, std::function<bool (const juce::KeyPress&)> onKey)
-        : window (utf8 ("Rack d'effets — Mixeur 2027"), std::move (closed))
+        : window (utf8 ("Rack d'effets — REKA Advanced"), std::move (closed))
     {
         window.onKey = std::move (onKey);
         window.setContentNonOwned (&rack, false);
@@ -69,11 +69,25 @@ void MainView::ConsoleSurface::resized()
 void MainView::ConsoleSurface::paint (juce::Graphics& g) { g.fillAll (colour::chassis); }
 
 // --- Barre d'état ---------------------------------------------------------------------------
+MainView::StatusBar::StatusBar (ConsoleController& c) : console (c)
+{
+    updateButton.setColour (juce::TextButton::buttonColourId, colour::brandGreen.darker (0.45f));
+    addChildComponent (updateButton);
+}
+
+void MainView::StatusBar::resized() { updateButton.setBounds (getLocalBounds().removeFromRight (getWidth() > 1000 ? 210 : 110).reduced (4, 2)); }
+
+void MainView::StatusBar::offerUpdate (const juce::String& version)
+{
+    updateButton.setVisible (version.isNotEmpty());
+    updateButton.setButtonText (utf8 ("Mise à jour") + (getWidth() > 1000 ? " " + version : juce::String()));
+}
+
 void MainView::StatusBar::paint (juce::Graphics& g)
 {
     g.fillAll (colour::groove);
     const auto& s = console.status();
-    auto area = getLocalBounds().reduced (10, 0);
+    auto area = getLocalBounds().withRight (updateButton.isVisible() ? updateButton.getX() : getWidth()).reduced (10, 0);
 
     const auto tint = s.state == RouterState::running ? colour::ledGreen : s.state == RouterState::connectedNoAudio || s.state == RouterState::connecting ? colour::ledYellow : colour::ledRed;
     g.setColour (tint);
@@ -104,8 +118,8 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 }
 
 // --- Vue principale -------------------------------------------------------------------------
-MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, const juce::File& djRecordings)
-    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, const juce::File& djRecordings)
+    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
       statusBar (c), diagnostic (c),
       studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
       djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), juce::Colour (0xffff8d3f)),
@@ -149,6 +163,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     rack.onToggleDetached   = [this] { settings.rackDetached = ! settings.rackDetached; applyLayout(); };
     rack.onReloadPlugins    = [this] { reloadPlugins(); };
     statusBar.onClick       = [this] { diagnostic.setDismissable (console.status().isConnected()); diagnostic.setVisible (true); };
+    statusBar.updateButton.onClick = [this] { openUpdate(); };
     djView.onOpenTiming     = [this] { openTiming(); };
     diagnostic.onOpenTiming = [this] { openTiming(); };
     statusBar.setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -174,6 +189,7 @@ MainView::~MainView()
     settingsWindow.reset();
     timingWindow.reset();
     eqWindow.reset();
+    updateWindow.reset();
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
@@ -204,6 +220,8 @@ void MainView::timerCallback()
         mixer.refresh();
     if (rack.isShowing())
         rack.refresh();
+    const auto update = updater.status().update;
+    statusBar.offerUpdate (update && update->build != settings.skippedBuild ? utf8 (update->describe()) : juce::String());
     statusBar.repaint();
     panicButton.setCurrent (console.isPanic());
     panicButton.setButtonText (console.isPanic() ? utf8 ("REMETTRE LE SON") : juce::String ("COUPER TOUT"));
@@ -477,6 +495,14 @@ void MainView::showSettingsMenu()
     menu.addItem ("Compensation de latence (PDC)", true, pdc, [this, pdc] { console.edit ([&] (ConsoleState& s) { s.latencyCompensation = ! pdc; }); });
     menu.addSeparator();
     menu.addItem ("Diagnostic du moteur audio...", [this] { statusBar.onClick(); });
+    menu.addSeparator();
+    menu.addItem (utf8 ("Vidéo au démarrage"), true, settings.intro, [this]
+    {
+        settings.intro = ! settings.intro;
+        if (onSettingsChanged)
+            onSettingsChanged();
+    });
+    menu.addItem (utf8 ("Rechercher une mise à jour..."), [this] { updater.check(); openUpdate(); });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsButton));
 }
 
@@ -486,7 +512,7 @@ void MainView::openSettings()
     {
         auto panel = std::make_unique<SettingsPanel> (console, host, settings);
         panel->onChange = [this] { if (onSettingsChanged) onSettingsChanged(); };
-        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
+        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — REKA Advanced"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
         settingsWindow->setContentOwned (panel.release(), true);
         settingsWindow->centreWithSize (settingsWindow->getWidth(), settingsWindow->getHeight());
     }
@@ -498,7 +524,7 @@ void MainView::openTiming()
 {
     if (timingWindow == nullptr)
     {
-        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
+        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — REKA Advanced"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
         timingWindow->setContentOwned (new LatencyPanel (console, [this]
                                        {
                                            settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
@@ -515,7 +541,7 @@ void MainView::openEq (int bus)
 {
     if (eqWindow == nullptr)
     {
-        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
+        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — REKA Advanced"), [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
         eqWindow->setContentOwned (new EqPanel (console, settings, headphones, [this] (int b, AppSettings::OutputEq eq) { setOutputEq (b, std::move (eq)); }), true);
         eqWindow->centreWithSize (eqWindow->getWidth(), eqWindow->getHeight());
     }
@@ -527,6 +553,29 @@ void MainView::openEq (int bus)
     static_cast<EqPanel*> (eqWindow->getContentComponent())->show (bus);
     eqWindow->setVisible (true);
     eqWindow->toFront (true);
+}
+
+void MainView::openUpdate()
+{
+    if (updateWindow == nullptr)
+    {
+        const auto close = [safe = SafePointer (this)] { if (safe != nullptr) safe->updateWindow.reset(); };
+        auto panel = std::make_unique<UpdatePanel> (updater);
+        panel->onClose   = [close] { juce::MessageManager::callAsync (close); }; // pas pendant le clic de son bouton
+        panel->onSkip    = [this, close] (int build)
+        {
+            settings.skippedBuild = build;
+            if (onSettingsChanged)
+                onSettingsChanged();
+            juce::MessageManager::callAsync (close);
+        };
+        panel->onRestart = [this] { if (onRestart) onRestart(); };
+        updateWindow = std::make_unique<ToolWindow> (utf8 ("Mise à jour — REKA Advanced"), close);
+        updateWindow->setContentOwned (panel.release(), true);
+        updateWindow->centreWithSize (updateWindow->getWidth(), updateWindow->getHeight());
+    }
+    updateWindow->setVisible (true);
+    updateWindow->toFront (true);
 }
 
 void MainView::setOutputEq (int bus, AppSettings::OutputEq eq)

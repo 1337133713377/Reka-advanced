@@ -20,6 +20,10 @@ inline const juce::Colour silkscreen   { 0xffe4e6e8 };
 inline const juce::Colour dim          { 0xffa3a9b1 };
 inline const juce::Colour accent       { 0xff4aa3df };
 
+// Le vert et le rouge du logo RK.
+inline const juce::Colour brandGreen   { 0xff3fc46b };
+inline const juce::Colour brandRed     { 0xffee3a3c };
+
 inline const juce::Colour knobGain     { 0xffc9cdd2 };
 inline const juce::Colour knobEq       { 0xff3f8fd0 };
 inline const juce::Colour knobAux      { 0xffd8a23a };
@@ -54,10 +58,11 @@ class Brand final
 {
 public:
     Brand();
-    void draw (juce::Graphics&, juce::Rectangle<int>) const;
+    void draw (juce::Graphics&, juce::Rectangle<int>) const; // le logo, et le nom dessous
+    void drawLogo (juce::Graphics&, juce::Rectangle<float>) const;
 
 private:
-    std::unique_ptr<juce::Drawable> logo;
+    juce::Image logo;
 };
 
 class Theme final : public juce::LookAndFeel_V4

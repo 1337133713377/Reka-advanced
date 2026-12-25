@@ -214,7 +214,7 @@ void LatencyPanel::refresh()
     if (! adjustable)
     {
         say (hint, utf8 ("Ce moteur n'ajoute aucun délai : seul compte son tampon, fixé par le serveur audio.\n"
-                         "Sous Linux, pour un tampon plus court : PIPEWIRE_LATENCY=128/48000 Mixeur2027"));
+                         "Sous Linux, pour un tampon plus court : PIPEWIRE_LATENCY=128/48000 RekaAdvanced"));
         return repaint();
     }
 

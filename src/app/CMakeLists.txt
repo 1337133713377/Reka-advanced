@@ -1,15 +1,18 @@
-juce_add_gui_app(Mixeur2027
-    PRODUCT_NAME "Mixeur 2027"
+juce_add_gui_app(RekaAdvanced
+    PRODUCT_NAME "REKA Advanced"
     ICON_BIG   "${PROJECT_SOURCE_DIR}/assets/logo-512.png"
     ICON_SMALL "${PROJECT_SOURCE_DIR}/assets/logo-32.png" # dessin simplifié pour 16 et 32 pixels
     VERSION ${PROJECT_VERSION}
-    BUNDLE_ID org.mixeur2027.app)
-set_target_properties(Mixeur2027 PROPERTIES OUTPUT_NAME Mixeur2027) # nom du fichier sans espace
+    COMPANY_NAME "Regrettable et Zerka"
+    COMPANY_COPYRIGHT "Regrettable et Zerka"
+    DESCRIPTION "REKA Advanced, console de mixage"
+    BUNDLE_ID fr.reka.advanced)
+set_target_properties(RekaAdvanced PROPERTIES OUTPUT_NAME RekaAdvanced) # nom du fichier sans espace
 
-juce_add_binary_data(mixeur2027_assets NAMESPACE assets HEADER_NAME Assets.h
-    SOURCES "${PROJECT_SOURCE_DIR}/assets/logo.svg" "${PROJECT_SOURCE_DIR}/assets/logo-512.png")
+juce_add_binary_data(reka_advanced_assets NAMESPACE assets HEADER_NAME Assets.h
+    SOURCES "${PROJECT_SOURCE_DIR}/assets/reka-mark.png" "${PROJECT_SOURCE_DIR}/assets/logo-512.png" "${PROJECT_SOURCE_DIR}/assets/intro.mpg")
 
-target_sources(Mixeur2027 PRIVATE
+target_sources(RekaAdvanced PRIVATE
     Main.cpp
     ../ui/ChannelStrip.cpp
     ../ui/Controls.cpp
@@ -18,6 +21,7 @@ target_sources(Mixeur2027 PRIVATE
     ../ui/EffectList.cpp
     ../ui/EffectPicker.cpp
     ../ui/EqPanel.cpp
+    ../ui/IntroView.cpp
     ../ui/LatencyPanel.cpp
     ../ui/MainView.cpp
     ../ui/MasterSection.cpp
@@ -31,14 +35,16 @@ target_sources(Mixeur2027 PRIVATE
     ../ui/StudioTracks.cpp
     ../ui/StudioView.cpp
     ../ui/Theme.cpp
-    ../ui/TrackBrowser.cpp)
-target_link_libraries(Mixeur2027 PRIVATE mixeur2027_host mixeur2027_assets)
-target_compile_definitions(Mixeur2027 PRIVATE MIXEUR2027_VERSION="${PROJECT_VERSION}")
-mixeur2027_enable_warnings(Mixeur2027)
+    ../ui/TrackBrowser.cpp
+    ../ui/UpdatePanel.cpp)
+target_link_libraries(RekaAdvanced PRIVATE reka_advanced_host reka_advanced_assets)
+target_compile_definitions(RekaAdvanced PRIVATE REKA_ADVANCED_VERSION="${PROJECT_VERSION}")
+set_property(SOURCE Main.cpp APPEND PROPERTY COMPILE_DEFINITIONS REKA_ADVANCED_BUILD=${REKA_ADVANCED_BUILD} REKA_ADVANCED_FEED="${REKA_ADVANCED_FEED}")
+reka_advanced_enable_warnings(RekaAdvanced)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include(GNUInstallDirs)
-    install(TARGETS Mixeur2027 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT mixeur2027)
-    install(FILES ../../packaging/linux/mixeur2027.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT mixeur2027)
-    install(FILES ../../assets/logo.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
-            RENAME mixeur2027.svg COMPONENT mixeur2027)
+    install(TARGETS RekaAdvanced RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT reka-advanced)
+    install(FILES ../../packaging/linux/reka-advanced.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT reka-advanced)
+    install(FILES ../../assets/logo-512.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps
+            RENAME reka-advanced.png COMPONENT reka-advanced)
 endif()

@@ -77,7 +77,7 @@ public:
     {
         mix = &engine;
         // Ne lance pas de serveur : prendre la carte son en exclusivité doit rester une décision de l'utilisateur.
-        client = jack.client_open ("Mixeur2027", kNoStartServer, nullptr);
+        client = jack.client_open ("RekaAdvanced", kNoStartServer, nullptr);
         if (client == nullptr)
         {
             error = "aucun serveur en marche.";

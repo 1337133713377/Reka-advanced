@@ -25,6 +25,8 @@ struct AppSettings
     std::string studioProject; // dernier projet ouvert ou enregistré ; vide : jamais enregistré
     bool rackShown = false;    // panneau « Rack détaillé »
     bool rackDetached = false;
+    bool intro = true;         // vidéo d'ouverture
+    int skippedBuild = 0;      // mise à jour ignorée : la suivante sera proposée
 
     std::string toJson() const;
     static AppSettings fromJson (std::string_view); // valeurs par défaut si illisible

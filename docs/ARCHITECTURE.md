@@ -119,9 +119,9 @@ La correspondance est la même partout :
 | Voies 1 à 3 | 1 à 3 | Hardware Input 1-3 | idem | entrées choisies dans Réglages |
 | Voies 4 et 5 | 4 et 5 | Hardware Input 4-5 | **interne** | idem |
 | Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem | idem |
-| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | idem | « Mixeur 2027 - Entrée virtuelle (VAIO) » |
-| Voie 9/10 | 7 | Voicemeeter AUX Input | idem | « Mixeur 2027 - Entrée AUX » |
-| Retour USB / 2-TRACK | 8 | VAIO3 | **interne** | « Mixeur 2027 - Entrée VAIO3 / USB » |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | idem | « REKA Advanced - Entrée virtuelle (VAIO) » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | idem | « REKA Advanced - Entrée AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | **interne** | « REKA Advanced - Entrée VAIO3 / USB » |
 | Bus | 1 à 8 | A1–A5, B1–B3 | A1–A3, B1, B2 | A1–A5, B1–B3 |
 
 **Interne** : Banana n'a pas cette entrée, mais les platines et le studio peuvent y jouer (voir plus bas).
@@ -216,11 +216,11 @@ l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc d
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |
 | `plugins.xml` | catalogue et liste noire | non |
 
-Sauf les scènes et les projets, tout est dans `%APPDATA%\Mixeur2027` ou `~/.config/Mixeur2027`. Les
-prises et les sets enregistrés vont dans `Musique/Mixeur 2027`.
+Sauf les scènes et les projets, tout est dans `%APPDATA%\RekaAdvanced` ou `~/.config/RekaAdvanced`. Les
+prises et les sets enregistrés vont dans `Musique/REKA Advanced`.
 
-L'application s'est d'abord appelée « Console 1202 ». Au premier lancement, elle copie les réglages de
-l'ancien dossier `Console1202`, et `Musique/Console 1202` sert toujours s'il existe déjà. Les formats gardent
+L'application s'est appelée « Console 1202 », puis « Mixeur 2027 ». Au premier lancement, elle copie les réglages de
+l'ancien dossier, `Mixeur2027` ou `Console1202`, et `Musique/Mixeur 2027` ou `Musique/Console 1202` sert toujours s'il existe déjà. Les formats gardent
 leurs identifiants (`console1202.scene`, `console1202.studio`, `.c1202studio`) et le code son espace de noms
 `c1202` : les scènes et les projets déjà enregistrés s'ouvrent toujours.
 
@@ -248,6 +248,29 @@ reste en place avec son état : la scène peut être réenregistrée sans rien p
 La lecture tolère les champs inconnus, absents ou hors plage ; une version plus récente est refusée
 avec une explication.
 
+## Ouverture et mises à jour
+
+**La vidéo** (`IntroView`) occupe la fenêtre pendant que la console tourne déjà derrière. `assets/intro.mpg` est en MPEG-1, 1600 × 900,
+et son décodeur (`MpegClip`, PL_MPEG) est compilé avec l'application : ni codec à installer, ni différence entre les deux systèmes. Son
+horloge est celle de l'ordinateur : en cas de retard, des images sautent, le son ne se décale pas. Le son sort par
+`SystemSound`, comme celui de n'importe quel programme, sans passer par la console. Pour changer de vidéo :
+
+```bash
+options='-vf scale=1600:900:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt709:out_color_matrix=bt601
+  -c:v mpeg1video -b:v 5M -maxrate 30M -bufsize 8M -bf 2 -g 48 -mbd rd -trellis 2 -cmp 2 -subcmp 2 -qmin 1'
+ffmpeg -i video.mp4 $options -an -pass 1 -f null -
+ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets/intro.mpg
+```
+
+**Les mises à jour** (`Updater`) suivent le principe de REKA. La CI donne son numéro à chaque compilation et publie, dans la release
+`build-latest`, les programmes et leur description : `version.json` pour Windows, `version-linux.json` pour Linux.
+
+1. Un numéro en ligne plus grand que le nôtre est une mise à jour. Compilé à la main, le programme a le numéro 0 et ne cherche rien.
+2. Le fichier est téléchargé depuis cette même release, puis comparé à la taille et à l'empreinte SHA-256 annoncées.
+3. Le programme en cours est renommé `RekaAdvanced.old.exe` (Windows le permet, mais pas de l'écraser), et le nouveau prend sa place. En
+   cas d'échec, l'ancien retrouve son nom.
+4. La console se ferme normalement, donc en enregistrant tout, et lance le nouveau programme. Celui-ci attend qu'elle ait fini, puis efface l'ancien.
+
 ## Arborescence
 
 ```
@@ -257,7 +280,7 @@ avec une explication.
 │   ├── core/
 │   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer
 │   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres, correction du casque
-│   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV
+│   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV, vidéo d'ouverture
 │   │   ├── studio/           projet, moteur et export du studio
 │   │   ├── dj/               moteur des platines
 │   │   ├── rack/             IRackEffect, RackSlot, Rack
@@ -265,10 +288,12 @@ avec une explication.
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato
 │   │   └── linux/            backend PipeWire / JACK
-│   ├── control/              ConsoleController, StudioController, DjController, réglages, profils de casque
-│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, fichiers audio, téléchargement
+│   ├── control/              ConsoleController, StudioController, DjController, réglages, profils de casque, description des mises à jour
+│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, fichiers audio, téléchargement, mises à jour
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
+├── third_party/              PL_MPEG, le décodeur vidéo
+├── packaging/                menu Linux, description des mises à jour
 ├── tests/
 │   ├── unit/                 cœur, contrôleur, faux Voicemeeter
 │   ├── integration/          vrais PipeWire et JACK, vrai plugin VST3

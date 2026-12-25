@@ -19,11 +19,11 @@ quelques minutes.
 cmake -S . -B build -A x64
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
-.\build\src\app\Mixeur2027_artefacts\Release\Mixeur2027.exe
+.\build\src\app\RekaAdvanced_artefacts\Release\RekaAdvanced.exe
 ```
 
-Le `.exe` se suffit à lui-même : on peut le copier sur un autre PC. Celui de la CI se télécharge en bas
-de la page de chaque compilation (GitHub > Actions, `mixeur2027-windows-x64`).
+Le `.exe` se suffit à lui-même : on peut le copier sur un autre PC. Celui de la CI est dans la
+[release `build-latest`](https://github.com/1337133713377/Reka-advanced/releases/tag/build-latest).
 
 On peut aussi ouvrir le dossier directement dans Visual Studio (« Ouvrir un dossier local »).
 
@@ -42,8 +42,8 @@ reste de l'installation, sur des images neuves.
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure      # sans écran : xvfb-run -a ctest ...
-./build/src/app/Mixeur2027_artefacts/Release/Mixeur2027
-sudo cmake --install build --component mixeur2027   # facultatif : programme, icône et entrée de menu
+./build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced
+sudo cmake --install build --component reka-advanced   # facultatif : programme, icône et entrée de menu
 ```
 
 libcurl est facultative : sans elle, la recherche de profils de casque est indisponible, l'import de fichiers reste.
@@ -61,17 +61,20 @@ mais résiste moins bien à la charge.
 
 | Option | Défaut | Rôle |
 |---|---|---|
-| `MIXEUR2027_BUILD_APP` | `ON` | `OFF` : cœur et tests seuls, sans JUCE (compilation très rapide) |
-| `MIXEUR2027_BUILD_TESTS` | `ON` | tests |
-| `MIXEUR2027_WARNINGS_AS_ERRORS` | `OFF` | activé dans la CI |
-| `MIXEUR2027_JUCE_DIR` | vide | copie locale de JUCE 9, pour compiler hors ligne |
-| `MIXEUR2027_VST2_SDK_DIR` | vide | active VST2 ; voir [COMPROMIS.md](COMPROMIS.md) |
+| `REKA_ADVANCED_BUILD_APP` | `ON` | `OFF` : cœur et tests seuls, sans JUCE (compilation très rapide) |
+| `REKA_ADVANCED_BUILD_TESTS` | `ON` | tests |
+| `REKA_ADVANCED_WARNINGS_AS_ERRORS` | `OFF` | activé dans la CI |
+| `REKA_ADVANCED_JUCE_DIR` | vide | copie locale de JUCE 9, pour compiler hors ligne |
+| `REKA_ADVANCED_BUILD` | `0` | numéro de compilation, posé par la CI ; `0` : pas de mise à jour automatique |
+| `REKA_ADVANCED_FEED` | release `build-latest` | où chercher les mises à jour |
+| `REKA_ADVANCED_VST2_SDK_DIR` | vide | active VST2 ; voir [COMPROMIS.md](COMPROMIS.md) |
 
 ## Options de l'application
 
 | Option | Rôle |
 |---|---|
 | `--demo` | moteur simulé, sans Voicemeeter ni serveur audio ; réglages séparés |
+| `--sans-intro` | sans la vidéo d'ouverture |
 | `--demo --banana` | la même chose, avec les voies et les bus de Voicemeeter Banana |
 
 ## En cas de problème

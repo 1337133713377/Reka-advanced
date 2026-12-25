@@ -15,12 +15,13 @@ chaque envoi.
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
 | `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse | ✓ | ✓ |
-| `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu | ✓ | ✓ |
+| `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu ; vidéo d'ouverture : images, son, durée, fichier abîmé | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
-| `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT | | ✓ |
+| `unit.update` | description des mises à jour, refus de celles qui sont abîmées ou mènent ailleurs | ✓ | ✓ |
+| `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT ; son de l'ouverture hors de la console | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
-| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde | ✓ | ✓ |
+| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
 
@@ -30,13 +31,13 @@ l'ouverture de la fenêtre (`.github/workflows/guide.yml`).
 La vraie base AutoEq demande Internet : la CI l'essaie à part, sans bloquer.
 
 ```bash
-./build/tests/mixeur2027_host_tests --no-skip "--test-case=*AutoEq*"
+./build/tests/reka_advanced_host_tests --no-skip "--test-case=*AutoEq*"
 ```
 
 Recherche d'erreurs mémoire et d'accès concurrents (Linux) :
 
 ```bash
-cmake -S . -B build-tsan -G Ninja -DMIXEUR2027_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+cmake -S . -B build-tsan -G Ninja -DREKA_ADVANCED_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
       -DCMAKE_CXX_FLAGS="-fsanitize=thread" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
 cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 # même chose avec -fsanitize=address,undefined
@@ -68,18 +69,20 @@ faux Voicemeeter.
 | W17 | Carte et micro en MME, s'écouter au casque sur A1, puis RETARD AU MINIMUM | cartes en WDM dans Voicemeeter, tampons à 128, « swift » actif ; la voix revient nettement plus tôt, les millisecondes baissent |
 | W18 | Même chose avec une carte ASIO sur A1 | la carte reste en ASIO ; son tampon se règle dans son pilote |
 | W19 | EQ sur A2, chercher son casque, l'appliquer, comparer | différence audible sur A2 seulement ; ni clic ni retard ; profil retrouvé au lancement suivant |
+| W20 | Lancer la console | vidéo et son ensemble, fluides ; un clic la passe ; puis la console, déjà connectée |
+| W21 | Lancer un ancien `RekaAdvanced.exe`, attendre dix secondes, **Mise à jour**, **Mettre à jour** | téléchargement, redémarrage sur la nouvelle version, réglages gardés, plus de `RekaAdvanced.old.exe` |
 
 ## 3. Linux
 
 | # | Action | Résultat attendu |
 |---|---|---|
 | L1 | Ubuntu, Fedora et Arch, sessions X11 et Wayland | la console s'ouvre, le son passe |
-| L2 | Réglages du son du système | trois sorties et trois micros « Mixeur 2027 » |
-| L3 | Choisir « Mixeur 2027 - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
+| L2 | Réglages du son du système | trois sorties et trois micros « REKA Advanced » |
+| L3 | Choisir « REKA Advanced - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
 | L4 | `systemctl --user restart pipewire` pendant la lecture | reconnexion seule |
 | L5 | Brancher et débrancher une carte USB affectée à A1 | la liaison revient avec elle |
 | L6 | `PIPEWIRE_LATENCY=128/48000` | bloc de 128 affiché ; peu ou pas de décrochages |
-| L7 | Quitter | plus aucun périphérique « Mixeur 2027 » |
+| L7 | Quitter | plus aucun périphérique « REKA Advanced » |
 | L8 | JACK seul, sans PipeWire | connexion, et avertissement sur les entrées virtuelles |
 
 ## 4. Plugins

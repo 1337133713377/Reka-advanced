@@ -1,13 +1,13 @@
-<img src="../assets/logo.svg" width="96" alt="Logo de Mixeur 2027">
+<img src="../assets/reka-mark.png" width="200" alt="Logo RK de REKA Advanced">
 
-# Guide de Mixeur 2027
+# Guide de REKA Advanced
 
 Tout pour installer la console et s'en servir, du premier lancement au set DJ. Pas besoin de tout lire : allez à ce qui vous intéresse.
 
 - **Installer** : [Linux](#installer-sous-linux) · [Windows](#installer-sous-windows)
 - **Commencer** : [premier lancement](#premier-lancement) · [comprendre en deux minutes](#comprendre-en-deux-minutes) · [recettes](#recettes)
 - **Tout utiliser** : [mixeur](#le-mixeur) · [effets et VST](#effets-et-vst) · [retour de la voix](#entendre-sa-voix-sans-retard) ·
-  [correction du casque](#corriger-le-son-du-casque) · [platines DJ](#platines-dj) · [studio](#studio) · [scènes et fichiers](#scènes-et-fichiers)
+  [correction du casque](#corriger-le-son-du-casque) · [platines DJ](#platines-dj) · [studio](#studio) · [scènes et fichiers](#scènes-et-fichiers) · [mises à jour](#mises-à-jour)
 - **Au besoin** : [raccourcis](#raccourcis) · [dépannage](#dépannage) · [ce que la console ne fait pas](#ce-que-la-console-ne-fait-pas)
 
 ---
@@ -67,23 +67,23 @@ Ubuntu 22.04 et Linux Mint 21 sont trop anciens, même pour le [programme tout p
 
 <!-- essai: compiler -->
 ```bash
-git clone https://github.com/Zerka-JS/m-langeur-de-son.git
-cd m-langeur-de-son
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIXEUR2027_BUILD_TESTS=OFF
+git clone https://github.com/1337133713377/Reka-advanced.git
+cd Reka-advanced
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DREKA_ADVANCED_BUILD_TESTS=OFF
 cmake --build build
-sudo cmake --install build --component mixeur2027
+sudo cmake --install build --component reka-advanced
 ```
 
 ### 3. La lancer
 
 ```bash
-Mixeur2027
+RekaAdvanced
 ```
 
-Elle est aussi dans le menu des applications, sous le nom **Mixeur 2027**. S'il ne la montre pas, fermez puis rouvrez
+Elle est aussi dans le menu des applications, sous le nom **REKA Advanced**. S'il ne la montre pas, fermez puis rouvrez
 votre session.
 
-Pour regarder l'interface sans toucher au son de l'ordinateur : `Mixeur2027 --demo`.
+Pour regarder l'interface sans toucher au son de l'ordinateur : `RekaAdvanced --demo`.
 
 ### Le son : PipeWire
 
@@ -108,54 +108,53 @@ systemctl --user enable --now pipewire pipewire-pulse wireplumber
 
 ### Mettre à jour
 
-Depuis le dossier `m-langeur-de-son` :
+Depuis le dossier `Reka-advanced` :
 
 ```bash
 git pull
 cmake --build build
-sudo cmake --install build --component mixeur2027
+sudo cmake --install build --component reka-advanced
 ```
 
-### Vous aviez Console 1202 ?
+Le [programme tout prêt](#sans-compiler), lui, se met à jour [tout seul](#mises-à-jour).
 
-C'est la même application, sous son vrai nom. Depuis le dossier `m-langeur-de-son` :
+### Vous aviez Mixeur 2027, ou Console 1202 ?
+
+C'est la même application, sous son nouveau nom. Installez REKA Advanced comme ci-dessus, puis effacez l'ancienne :
 
 ```bash
-git pull
-cmake -S . -B build -DMIXEUR2027_BUILD_TESTS=OFF
-cmake --build build
-sudo cmake --install build --component mixeur2027
-sudo rm -f /usr/local/bin/Console1202 /usr/local/share/applications/console1202.desktop
+sudo rm -f /usr/local/bin/Mixeur2027 /usr/local/share/applications/mixeur2027.desktop \
+  /usr/local/share/icons/hicolor/scalable/apps/mixeur2027.svg \
+  /usr/local/bin/Console1202 /usr/local/share/applications/console1202.desktop
 ```
 
 - Vos réglages sont repris au premier lancement. Vos scènes, projets et enregistrements restent où ils sont.
-- Dans Discord, OBS et les autres, rechoisissez les entrées et sorties : elles s'appellent maintenant « Mixeur 2027 - ... ».
+- Dans Discord, OBS et les autres, rechoisissez les entrées et sorties : elles s'appellent maintenant « REKA Advanced - ... ».
 
 ### Désinstaller
 
 ```bash
-sudo rm -f /usr/local/bin/Mixeur2027 /usr/local/share/applications/mixeur2027.desktop \
-  /usr/local/share/icons/hicolor/scalable/apps/mixeur2027.svg
+sudo rm -f /usr/local/bin/RekaAdvanced /usr/local/share/applications/reka-advanced.desktop \
+  /usr/local/share/icons/hicolor/512x512/apps/reka-advanced.png
 ```
 
-Vos réglages restent dans `~/.config/Mixeur2027` ; supprimez ce dossier pour repartir de zéro.
+Vos réglages restent dans `~/.config/RekaAdvanced` ; supprimez ce dossier pour repartir de zéro.
 
 ### Sans compiler
 
 Un programme tout prêt existe pour les PC 64 bits (x86-64) sous Ubuntu 24.04, Mint 22, Debian 13, Fedora 39 ou plus récent, Arch et
-Tumbleweed. Il faut un compte GitHub.
-
-1. Ouvrez les [compilations réussies](https://github.com/Zerka-JS/m-langeur-de-son/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), puis la première de la liste.
-2. En bas de la page, cliquez sur `mixeur2027-linux-x86_64`. Un fichier reste disponible 90 jours.
-3. Dans le dossier du téléchargement :
+Tumbleweed :
 
 ```bash
-unzip mixeur2027-linux-x86_64.zip
-sudo install -m 755 Mixeur2027 /usr/local/bin/Mixeur2027
-Mixeur2027
+mkdir -p ~/.local/bin
+curl -L -o ~/.local/bin/RekaAdvanced https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced-linux-x86_64
+chmod +x ~/.local/bin/RekaAdvanced
+~/.local/bin/RekaAdvanced
 ```
 
-S'il ne démarre pas, cette ligne nomme ce qui manque : `ldd /usr/local/bin/Mixeur2027 | grep "not found"`
+Dans votre dossier personnel, il peut se [mettre à jour tout seul](#mises-à-jour) ; dans `/usr/local/bin`, il n'en a pas le droit.
+
+S'il ne démarre pas, cette ligne nomme ce qui manque : `ldd ~/.local/bin/RekaAdvanced | grep "not found"`
 
 ---
 
@@ -166,11 +165,10 @@ Windows 10 ou 11, 64 bits.
 1. **Voicemeeter** : installez [Banana](https://vb-audio.com/Voicemeeter/banana.htm) ou
    [Potato](https://vb-audio.com/Voicemeeter/potato.htm), puis **redémarrez le PC**. La console s'en sert pour le son ; la
    version simple de Voicemeeter ne suffit pas.
-2. **Mixeur 2027** : ouvrez les [compilations réussies](https://github.com/Zerka-JS/m-langeur-de-son/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess)
-   (compte GitHub nécessaire), la première de la liste, puis `mixeur2027-windows-x64` en bas de la page.
-3. Décompressez le fichier et lancez `Mixeur2027.exe`. Rien ne s'installe : gardez-le où vous voulez.
+2. **REKA Advanced** : téléchargez [`RekaAdvanced.exe`](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced.exe) et lancez-le. Rien ne
+   s'installe : gardez-le où vous voulez, sauf dans `Program Files`, où il ne pourrait pas se mettre à jour.
 
-- **Vous aviez `Console1202.exe` ?** Supprimez-le et lancez le nouveau : il reprend vos réglages.
+- **Vous aviez `Mixeur2027.exe` ou `Console1202.exe` ?** Supprimez-le et lancez le nouveau : il reprend vos réglages.
 - **« Windows a protégé votre ordinateur »** : le programme n'est pas signé. *Informations complémentaires*, puis *Exécuter quand même*.
 
 **Banana ou Potato ?** Banana a trois entrées et trois sorties réelles (A1 à A3), Potato cinq de chaque. Le reste de la console est
@@ -179,6 +177,9 @@ identique, platines et studio compris.
 ---
 
 ## Premier lancement
+
+La **vidéo d'ouverture** dure quinze secondes, le temps que la console se mette en marche derrière. Un clic ou une touche la
+passe ; *Réglages > Vidéo au démarrage* la retire.
 
 1. **L'assistant** s'affiche tant que le moteur audio n'est pas prêt. Il montre ce qui bloque, avec un bouton quand il peut le réparer.
    Il disparaît seul. Un clic sur la barre d'état, en bas, le rouvre.
@@ -226,10 +227,10 @@ Noms à choisir dans les autres applications :
 
 | | Sous Linux | Sous Windows, avec Voicemeeter |
 |---|---|---|
-| **Sortie** d'une application, vers CH 7/8 | Mixeur 2027 - Entrée virtuelle (VAIO) | Voicemeeter Input |
-| Sortie d'une application, vers CH 9/10 | Mixeur 2027 - Entrée AUX | Voicemeeter AUX Input |
-| **Micro** d'une application, depuis B1 | Mixeur 2027 - Sortie B1 | Voicemeeter Out B1, ou Voicemeeter Output selon la version |
-| Micro d'une application, depuis B2 | Mixeur 2027 - Sortie B2 | Voicemeeter Out B2, ou Voicemeeter AUX Output selon la version |
+| **Sortie** d'une application, vers CH 7/8 | REKA Advanced - Entrée virtuelle (VAIO) | Voicemeeter Input |
+| Sortie d'une application, vers CH 9/10 | REKA Advanced - Entrée AUX | Voicemeeter AUX Input |
+| **Micro** d'une application, depuis B1 | REKA Advanced - Sortie B1 | Voicemeeter Out B1, ou Voicemeeter Output selon la version |
+| Micro d'une application, depuis B2 | REKA Advanced - Sortie B2 | Voicemeeter Out B2, ou Voicemeeter AUX Output selon la version |
 
 ---
 
@@ -250,7 +251,7 @@ Dans OBS, ajoutez une *Capture audio (entrée)* et choisissez la sortie **B1**. 
 mettez la voix sur B1 et le jeu sur B2, avec une capture pour chaque.
 
 ### Envoyer une seule application dans la console, sous Linux
-Pendant qu'elle joue, ouvrez le contrôle du volume (`pavucontrol`, onglet *Lecture*) et choisissez « Mixeur 2027 - Entrée virtuelle (VAIO) ».
+Pendant qu'elle joue, ouvrez le contrôle du volume (`pavucontrol`, onglet *Lecture*) et choisissez « REKA Advanced - Entrée virtuelle (VAIO) ».
 
 ### Mettre de la réverbération sur sa voix
 FX 1 contient déjà HALL 1. Sur la voie du micro, montez la barre **FX 1**. Le fader de la colonne FX 1 règle la quantité pour toutes les voies.
@@ -360,7 +361,7 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 Le retard dépend du tampon de PipeWire. La console en demande un de 512 échantillons ; pour 128 :
 
 ```bash
-PIPEWIRE_LATENCY=128/48000 Mixeur2027
+PIPEWIRE_LATENCY=128/48000 RekaAdvanced
 ```
 
 Si ça craque, essayez `256/48000`.
@@ -460,13 +461,28 @@ bien sous Windows que sous Linux. Les appareils, eux, restent propres à chaque 
 
 | | Linux | Windows |
 |---|---|---|
-| Réglages et session | `~/.config/Mixeur2027` | `%APPDATA%\Mixeur2027` |
-| Prises du studio | `Musique/Mixeur 2027/Studio` | `Musique\Mixeur 2027\Studio` |
-| Sets des platines | `Musique/Mixeur 2027/Sets DJ` | `Musique\Mixeur 2027\Sets DJ` |
+| Réglages et session | `~/.config/RekaAdvanced` | `%APPDATA%\RekaAdvanced` |
+| Prises du studio | `Musique/REKA Advanced/Studio` | `Musique\REKA Advanced\Studio` |
+| Sets des platines | `Musique/REKA Advanced/Sets DJ` | `Musique\REKA Advanced\Sets DJ` |
 
-Si vous avez déjà un dossier `Musique/Console 1202`, il continue de servir.
+Si vous avez déjà un dossier `Musique/Mixeur 2027` ou `Musique/Console 1202`, il continue de servir.
 
 Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l'un d'eux serait en cause. La console propose alors de les recharger.
+
+### Mises à jour
+
+REKA Advanced regarde peu après l'ouverture, puis toutes les six heures, si une version plus récente est en ligne. Rien ne
+s'interrompt : un bouton vert **Mise à jour** apparaît en bas à droite. Il ouvre les nouveautés, avec quatre choix :
+
+| Bouton | Effet |
+|---|---|
+| **Mettre à jour** | télécharge, vérifie, remplace le programme et redémarre dessus. Le son s'arrête quelques secondes ; les réglages restent |
+| **Navigateur** | télécharge le fichier, à remplacer vous-même |
+| **Plus tard** | ferme la fenêtre ; le bouton vert reste |
+| **Ignorer cette version** | plus rien jusqu'à la suivante |
+
+Pour chercher tout de suite : *Réglages > Rechercher une mise à jour...* Un programme compilé sur votre ordinateur ne se met pas à jour
+seul : voir [Linux](#mettre-à-jour).
 
 ---
 
@@ -507,7 +523,7 @@ Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l
 
 | Symptôme | Quoi faire |
 |---|---|
-| Craquements | tampon plus long : ÉQUILIBRÉ ou SÛR sous Windows, `PIPEWIRE_LATENCY=1024/48000 Mixeur2027` sous Linux ; puis retirez les effets gourmands |
+| Craquements | tampon plus long : ÉQUILIBRÉ ou SÛR sous Windows, `PIPEWIRE_LATENCY=1024/48000 RekaAdvanced` sous Linux ; puis retirez les effets gourmands |
 | Sifflement qui monte | larsen : F12, puis éteignez A1 sur la voie du micro |
 | Vos amis s'entendent parler | éteignez **B1** sur la voie qui reçoit Discord |
 | Vos amis ne vous entendent pas | **B1** allumé sur la voie du micro ; dans Discord, le micro doit être la sortie B1 |
@@ -528,9 +544,9 @@ Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l
 
 | Symptôme | Quoi faire |
 |---|---|
-| `Mixeur2027 : commande introuvable` | refaites la ligne `sudo cmake --install ...`, puis essayez `/usr/local/bin/Mixeur2027` |
+| `RekaAdvanced : commande introuvable` | refaites la ligne `sudo cmake --install ...`, puis essayez `/usr/local/bin/RekaAdvanced` |
 | « En attente du moteur audio » | `systemctl --user restart pipewire pipewire-pulse wireplumber` |
-| Les entrées « Mixeur 2027 » n'apparaissent pas | elles n'existent que quand la console est ouverte ; WirePlumber doit tourner |
+| Les entrées « REKA Advanced » n'apparaissent pas | elles n'existent que quand la console est ouverte ; WirePlumber doit tourner |
 | La fenêtre ne s'ouvre pas, sous Wayland | installez XWayland : `xwayland`, `xorg-x11-server-Xwayland` ou `xorg-xwayland` selon la distribution |
 | La recherche de casques est indisponible | installez le paquet de développement de curl de l'étape 1, supprimez le dossier `build`, recompilez |
 | Compilation arrêtée par « Killed » | la mémoire manque : `cmake --build build -j2` |
@@ -538,7 +554,7 @@ Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l
 | `git pull` puis une erreur étrange | supprimez le dossier `build` et reprenez l'étape 2 à partir de `cmake -S` |
 
 ### Rien n'y fait
-[Ouvrez un ticket](https://github.com/Zerka-JS/m-langeur-de-son/issues) avec votre système, votre carte son et ce qu'affiche *Diagnostic du moteur audio*.
+[Ouvrez un ticket](https://github.com/1337133713377/Reka-advanced/issues) avec votre système, votre carte son et ce qu'affiche *Diagnostic du moteur audio*.
 
 ---
 

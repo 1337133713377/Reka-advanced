@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Mixeur 2027
+Name=REKA Advanced
 GenericName=Table de mixage
 Comment=Mixeur virtuel, effets VST3, studio et platines DJ
-Exec=Mixeur2027
-Icon=mixeur2027
+Exec=RekaAdvanced
+Icon=reka-advanced
 Terminal=false
 Categories=AudioVideo;Audio;Mixer;
 Keywords=mixeur;mixage;micro;casque;VST;DJ;studio;
 StartupNotify=false
-StartupWMClass=Mixeur 2027
+StartupWMClass=REKA Advanced

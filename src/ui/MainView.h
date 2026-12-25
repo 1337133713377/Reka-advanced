@@ -11,6 +11,7 @@
 #include "SettingsPanel.h"
 #include "SideMixer.h"
 #include "StudioView.h"
+#include "UpdatePanel.h"
 
 namespace c1202::ui
 {
@@ -28,7 +29,7 @@ namespace c1202::ui
 class MainView final : public juce::Component, private juce::Timer
 {
 public:
-    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, const juce::File& djRecordings);
+    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, Updater&, const juce::File& djRecordings);
     ~MainView() override;
 
     void resized() override;
@@ -36,6 +37,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
     std::function<void()> onSettingsChanged;
+    std::function<void()> onRestart; // une mise à jour est en place : à relancer
     // Rouvre les plugins absents ou écartés, en gardant leur état.
     void reloadPlugins();
     void openRack (RackId);
@@ -53,11 +55,14 @@ private:
     };
     struct StatusBar final : juce::Component
     {
-        explicit StatusBar (ConsoleController& c) : console (c) {}
+        explicit StatusBar (ConsoleController&);
         void paint (juce::Graphics&) override;
+        void resized() override;
+        void offerUpdate (const juce::String& version); // vide : rien à proposer
         void mouseUp (const juce::MouseEvent&) override { if (onClick) onClick(); }
         std::function<void()> onClick;
         ConsoleController& console;
+        juce::TextButton updateButton;
     };
     class RackWindow;
 
@@ -70,6 +75,7 @@ private:
     void openSettings();
     void openTiming();
     void openEq (int bus); // kUnassigned : là où est le casque
+    void openUpdate();
     void setOutputEq (int bus, AppSettings::OutputEq);
     void newScene();
     void openScene();
@@ -82,6 +88,7 @@ private:
     PluginHost& host;
     AppSettings& settings;
     HeadphoneLibrary& headphones;
+    Updater& updater;
 
     Theme theme;
     MixerView mixer;
@@ -96,7 +103,7 @@ private:
     juce::TextButton sceneButton, settingsButton { utf8 ("Réglages  ▾") }, mixerButton { "Mixeur" }, consoleButton { utf8 ("Console fidèle") }, rackButton { utf8 ("Rack détaillé") };
     LedButton studioButton, djButton, panicButton;
     std::unique_ptr<RackWindow> rackWindow;
-    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow, eqWindow;
+    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow, eqWindow, updateWindow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tooltips { this, 600 };
     juce::File sceneFile;

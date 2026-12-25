@@ -9,6 +9,8 @@ namespace
 class WebFetcher final : public IWebFetcher
 {
 public:
+    explicit WebFetcher (std::function<void (std::size_t)> progress) : onProgress (std::move (progress)) {}
+
     std::optional<std::string> get (const std::string& url, std::size_t maxBytes, std::string& error) override
     {
         // Un serveur débordé ou limité se rétablit souvent dans la seconde : on insiste un peu.
@@ -63,6 +65,8 @@ private:
             if (text.size() + (std::size_t) count > maxBytes)
                 return fail (juce::String::fromUTF8 ("Fichier trop volumineux."));
             text.append (part.data(), (std::size_t) count);
+            if (onProgress)
+                onProgress (text.size());
         }
         if (cancelled.load() || (expected >= 0 && (juce::int64) text.size() < expected))
             return fail (juce::String::fromUTF8 ("Téléchargement interrompu."));
@@ -77,6 +81,7 @@ private:
         WebFetcher& owner;
     };
 
+    const std::function<void (std::size_t)> onProgress;
     std::mutex mutex;
     std::condition_variable stopping;
     juce::WebInputStream* active = nullptr;
@@ -84,5 +89,5 @@ private:
 };
 } // namespace
 
-std::unique_ptr<IWebFetcher> createWebFetcher() { return std::make_unique<WebFetcher>(); }
+std::unique_ptr<IWebFetcher> createWebFetcher (std::function<void (std::size_t)> onProgress) { return std::make_unique<WebFetcher> (std::move (onProgress)); }
 } // namespace c1202

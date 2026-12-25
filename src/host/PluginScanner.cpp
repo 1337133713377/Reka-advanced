@@ -1,6 +1,7 @@
 #include "PluginScanner.h"
 
 #include "PluginFormats.h"
+#include "RunningProgram.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -90,7 +91,7 @@ PluginCatalog::ScannedFile PluginScanner::scanInChild (const juce::String& forma
     // Le résultat passe par un fichier : beaucoup de plugins écrivent n'importe quoi sur la sortie standard.
     const juce::TemporaryFile output (".xml");
     juce::ChildProcess child;
-    const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
+    const auto self = runningProgram().getFullPathName();
     if (! child.start ({ self, kChildFlag, format, path, output.getFile().getFullPathName() }, 0))
     {
         file.problem = juce::String::fromUTF8 ("Analyse impossible : le processus d'analyse n'a pas démarré.");

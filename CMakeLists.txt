@@ -1,15 +1,20 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(Mixeur2027 VERSION 0.1.0 LANGUAGES C CXX)
+project(RekaAdvanced VERSION 0.1.0 LANGUAGES C CXX)
 
 if(NOT (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-    message(FATAL_ERROR "Mixeur 2027 ne prend en charge que Windows et Linux.")
+    message(FATAL_ERROR "REKA Advanced ne prend en charge que Windows et Linux.")
 endif()
 
-option(MIXEUR2027_BUILD_APP       "Compiler l'application (télécharge JUCE)" ON)
-option(MIXEUR2027_BUILD_TESTS     "Compiler les tests" ON)
-option(MIXEUR2027_WARNINGS_AS_ERRORS "Traiter les avertissements de notre code comme des erreurs" OFF)
-set(MIXEUR2027_VST2_SDK_DIR "" CACHE PATH "Dossier du SDK VST2 (facultatif, voir docs/BUILD.md)")
+option(REKA_ADVANCED_BUILD_APP       "Compiler l'application (télécharge JUCE)" ON)
+option(REKA_ADVANCED_BUILD_TESTS     "Compiler les tests" ON)
+option(REKA_ADVANCED_WARNINGS_AS_ERRORS "Traiter les avertissements de notre code comme des erreurs" OFF)
+set(REKA_ADVANCED_VST2_SDK_DIR "" CACHE PATH "Dossier du SDK VST2 (facultatif, voir docs/BUILD.md)")
+
+# Posés par la CI. Un programme compilé à la main garde 0 : il ne se compare pas aux versions en ligne.
+set(REKA_ADVANCED_BUILD 0 CACHE STRING "Numéro de compilation, pour les mises à jour automatiques")
+set(REKA_ADVANCED_FEED "https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/"
+    CACHE STRING "Release où chercher les mises à jour, terminée par /")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,8 +30,13 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(cmake/Dependencies.cmake)
 include(cmake/Warnings.cmake)
 
+# Décodeur vidéo de l'introduction, en C et sans dépendance.
+add_library(pl_mpeg STATIC third_party/pl_mpeg/pl_mpeg.c)
+target_include_directories(pl_mpeg SYSTEM PUBLIC third_party/pl_mpeg)
+set_target_properties(pl_mpeg PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # --- Cœur : modèle, DSP, racks, routage. Aucune dépendance à JUCE. ------------------------------
-add_library(mixeur2027_core STATIC
+add_library(reka_advanced_core STATIC
     src/core/model/ConsoleState.cpp
     src/core/model/SceneSerializer.cpp
     src/core/dsp/ConsoleEngine.cpp
@@ -35,6 +45,7 @@ add_library(mixeur2027_core STATIC
     src/core/dj/DjEngine.cpp
     src/core/media/AudioAnalysis.cpp
     src/core/media/DiskRecorder.cpp
+    src/core/media/MpegClip.cpp
     src/core/media/WavWriter.cpp
     src/core/rack/Rack.cpp
     src/core/rack/RackSlot.cpp
@@ -47,39 +58,42 @@ add_library(mixeur2027_core STATIC
     src/control/HeadphoneLibrary.cpp
     src/control/MediaPool.cpp
     src/control/StudioController.cpp
+    src/control/UpdateInfo.cpp
     src/routing/BackendFactory.cpp
     src/routing/RouterMixEngine.cpp
     src/routing/SimulatedBackend.cpp
+    src/routing/SystemSound.cpp
     # Compilé partout : sa logique est testée sous Linux avec un faux Voicemeeter.
     src/routing/voicemeeter/VmrLibraryWindows.cpp
     src/routing/voicemeeter/VoicemeeterBackend.cpp)
-target_include_directories(mixeur2027_core PUBLIC src)
-target_link_libraries(mixeur2027_core PUBLIC Threads::Threads PRIVATE nlohmann_json::nlohmann_json)
-set_target_properties(mixeur2027_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-mixeur2027_enable_warnings(mixeur2027_core)
+target_include_directories(reka_advanced_core PUBLIC src)
+target_link_libraries(reka_advanced_core PUBLIC Threads::Threads PRIVATE nlohmann_json::nlohmann_json pl_mpeg)
+set_target_properties(reka_advanced_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+reka_advanced_enable_warnings(reka_advanced_core)
 
 if(WIN32)
-    target_link_libraries(mixeur2027_core PRIVATE advapi32)
+    target_link_libraries(reka_advanced_core PRIVATE advapi32 winmm)
 else()
-    target_sources(mixeur2027_core PRIVATE
+    target_sources(reka_advanced_core PRIVATE
         src/routing/linux/JackGraph.cpp
         src/routing/linux/PipeWireGraph.cpp
-        src/routing/linux/PipeWireJackBackend.cpp)
-    target_link_libraries(mixeur2027_core PRIVATE ${CMAKE_DL_LIBS})
+        src/routing/linux/PipeWireJackBackend.cpp
+        src/routing/linux/PipeWireSound.cpp)
+    target_link_libraries(reka_advanced_core PRIVATE ${CMAKE_DL_LIBS})
     if(PipeWire_FOUND)
-        target_link_libraries(mixeur2027_core PRIVATE PkgConfig::PipeWire)
-        target_compile_definitions(mixeur2027_core PRIVATE C1202_HAVE_PIPEWIRE=1)
+        target_link_libraries(reka_advanced_core PRIVATE PkgConfig::PipeWire)
+        target_compile_definitions(reka_advanced_core PRIVATE C1202_HAVE_PIPEWIRE=1)
     else()
-        target_compile_definitions(mixeur2027_core PRIVATE C1202_HAVE_PIPEWIRE=0)
+        target_compile_definitions(reka_advanced_core PRIVATE C1202_HAVE_PIPEWIRE=0)
     endif()
 endif()
 
-if(MIXEUR2027_BUILD_APP)
+if(REKA_ADVANCED_BUILD_APP)
     add_subdirectory(src/host)
     add_subdirectory(src/app)
 endif()
 
-if(MIXEUR2027_BUILD_TESTS)
+if(REKA_ADVANCED_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()

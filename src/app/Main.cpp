@@ -1,12 +1,17 @@
 // Point d'entrée. Options :
 //   --demo          moteur simulé, sans Voicemeeter ni serveur audio (découverte, captures d'écran)
 //   --banana        avec --demo : les voies et bus de Voicemeeter Banana
+//   --sans-intro    sans la vidéo d'ouverture
+//   --apres-mise-a-jour   usage interne : attend que l'ancien programme soit fermé
 //   --scan-plugin   usage interne : ce processus analyse un seul plugin puis se termine
 #include "core/model/SceneSerializer.h"
 #include "host/AudioFiles.h"
+#include "host/RunningProgram.h"
+#include "host/Updater.h"
 #include "host/WebFetcher.h"
 #include "routing/SimulatedBackend.h"
 #include "routing/voicemeeter/VoicemeeterLayout.h"
+#include "ui/IntroView.h"
 #include "ui/MainView.h"
 
 #include <Assets.h>
@@ -17,19 +22,20 @@ namespace c1202
 {
 namespace
 {
-// L'application s'est appelée « Console 1202 ». Au premier lancement sous son nom actuel, elle copie ses
-// anciens réglages, sans toucher aux originaux. Une copie interrompue ne laisse pas de dossier à moitié rempli.
+// L'application s'est appelée « Console 1202 », puis « Mixeur 2027 ». Au premier lancement sous son nom actuel, elle
+// copie ses anciens réglages, sans toucher aux originaux. Une copie interrompue ne laisse pas de dossier à moitié rempli.
 juce::File dataFolder (bool demo)
 {
     const auto root   = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
-    const auto folder = root.getChildFile (demo ? "Mixeur2027-demo" : "Mixeur2027");
-    if (const auto previous = root.getChildFile ("Console1202"); ! demo && ! folder.exists() && previous.isDirectory())
-    {
-        const auto copy = root.getChildFile ("Mixeur2027-copie");
-        copy.deleteRecursively();
-        if (previous.copyDirectoryTo (copy))
-            copy.moveFileTo (folder);
-    }
+    const auto folder = root.getChildFile (demo ? "RekaAdvanced-demo" : "RekaAdvanced");
+    for (const auto* name : { "Mixeur2027", "Console1202" }) // le plus récent d'abord
+        if (const auto previous = root.getChildFile (name); ! demo && ! folder.exists() && previous.isDirectory())
+        {
+            const auto copy = root.getChildFile ("RekaAdvanced-copie");
+            copy.deleteRecursively();
+            if (previous.copyDirectoryTo (copy))
+                copy.moveFileTo (folder);
+        }
     return folder;
 }
 
@@ -40,8 +46,10 @@ juce::File recordingsFolder (const juce::File& data, bool demo)
     if (demo)
         return data.getChildFile ("Enregistrements");
     const auto music = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
-    const auto folder = music.getChildFile ("Mixeur 2027"), previous = music.getChildFile ("Console 1202");
-    return ! folder.exists() && previous.isDirectory() ? previous : folder;
+    for (const auto* name : { "REKA Advanced", "Mixeur 2027", "Console 1202" })
+        if (const auto folder = music.getChildFile (name); folder.isDirectory())
+            return folder;
+    return music.getChildFile ("REKA Advanced");
 }
 
 // Textes du sélecteur de fichiers de JUCE, utilisé sous Linux quand ni zenity ni kdialog n'est installé.
@@ -68,6 +76,8 @@ countries: fr be ch ca lu
 "Overwrite" = "Remplacer"
 )";
 
+constexpr const char* kAfterUpdateFlag = "--apres-mise-a-jour";
+
 // Fermeture de session Linux ou Ctrl+C : on quitte proprement, en enregistrant.
 volatile std::sig_atomic_t stopRequested = 0;
 } // namespace
@@ -75,15 +85,18 @@ volatile std::sig_atomic_t stopRequested = 0;
 class Application final : public juce::JUCEApplication, private juce::Timer
 {
 public:
-    const juce::String getApplicationName() override { return "Mixeur 2027"; }
-    const juce::String getApplicationVersion() override { return MIXEUR2027_VERSION; }
+    const juce::String getApplicationName() override { return "REKA Advanced"; }
+    const juce::String getApplicationVersion() override { return REKA_ADVANCED_VERSION; }
 
     // Une seule console à la fois : deux instances se disputeraient les inserts et les périphériques
     // virtuels. L'analyse de plugins et la démonstration ne sont pas concernées.
     bool moreThanOneInstanceAllowed() override
     {
         const auto arguments = getCommandLineParameterArray();
-        return arguments.contains (PluginScanner::kChildFlag) || arguments.contains ("--demo");
+        if (arguments.contains (PluginScanner::kChildFlag) || arguments.contains ("--demo"))
+            return true;
+        presence.enter (arguments.contains (kAfterUpdateFlag) ? 15000 : 0);
+        return false;
     }
     void anotherInstanceStarted (const juce::String&) override { if (window != nullptr) window->toFront (true); }
 
@@ -96,6 +109,7 @@ public:
             return quit();
         }
 
+        runningProgram(); // retenu avant toute mise à jour
         juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (ui::utf8 (kFrench), false));
         const bool demo = arguments.contains ("--demo");
         folder = dataFolder (demo);
@@ -130,10 +144,17 @@ public:
             controller->loadScene (*session.state, true);
 
         headphones = std::make_unique<HeadphoneLibrary> (createWebFetcher(), folder.getChildFile ("autoeq").getChildFile ("INDEX.md").getFullPathName().toStdString());
-        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, recordings.getChildFile ("Sets DJ"));
+        updater    = std::make_unique<Updater> (BuildInfo { REKA_ADVANCED_VERSION, REKA_ADVANCED_BUILD, REKA_ADVANCED_FEED }, runningProgram());
+        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, *updater, recordings.getChildFile ("Sets DJ"));
         view->onSettingsChanged = [this] { saveSettings(); };
-        window = std::make_unique<Window> (*view);
-        view->raiseRackWindow();
+        view->onRestart         = [this] { restarting = true; quit(); };
+
+        // La console se met en marche derrière la vidéo : à la fin, elle est prête.
+        if (settings.intro && ! arguments.contains ("--sans-intro"))
+            intro = std::make_unique<ui::IntroView> (assets::intro_mpg, (std::size_t) assets::intro_mpgSize);
+        if (intro != nullptr && ! intro->isPlayable())
+            intro.reset();
+        window = std::make_unique<Window> (*view, intro.get());
         controller->start();
 
         juce::StringArray folders;
@@ -148,8 +169,10 @@ public:
                 controller->loadMissingPlugins();
         };
         host->scanner().scan (folders);
-        if (crashed)
-            offerPluginsAfterCrash();
+        if (intro != nullptr)
+            intro->onFinished = [this, crashed] (std::optional<juce::KeyPress> key) { showConsole (crashed, key); };
+        else
+            showConsole (crashed, {});
         for (const int signal : { SIGTERM, SIGINT })
             std::signal (signal, [] (int) { stopRequested = 1; });
         startTimer (kTickMs);
@@ -170,7 +193,9 @@ public:
         saveDj();
         pluginWindows.closeAll();
         window.reset();
+        intro.reset();
         view.reset();
+        updater.reset();
         headphones.reset();
         studio.reset();
         dj.reset();
@@ -179,6 +204,8 @@ public:
         host.reset();
         backend.reset();
         runningMarker().deleteFile();
+        if (restarting)
+            startUpdatedProgram();
     }
 
     void systemRequestedQuit() override { quit(); }
@@ -187,8 +214,9 @@ private:
     class Window final : public juce::DocumentWindow
     {
     public:
-        explicit Window (juce::Component& content)
-            : juce::DocumentWindow ("Mixeur 2027", ui::colour::chassis, juce::DocumentWindow::allButtons)
+        // `opening`, s'il y en a une, est montrée d'abord, à la taille de `content`.
+        Window (juce::Component& content, juce::Component* opening)
+            : juce::DocumentWindow ("REKA Advanced", ui::colour::chassis, juce::DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
             setContentNonOwned (&content, true);
@@ -200,6 +228,8 @@ private:
             if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
                 area = area.withSize (std::min (getWidth(), (int) display->userBounds.getWidth()), std::min (getHeight(), (int) display->userBounds.getHeight() - 30));
             centreWithSize (area.getWidth(), area.getHeight());
+            if (opening != nullptr)
+                setContentNonOwned (opening, false);
             setVisible (true);
             if (auto* peer = getPeer()) // Linux ; sous Windows, l'icône vient du .exe
                 peer->setIcon (juce::ImageFileFormat::loadFrom (assets::logo512_png, assets::logo512_pngSize));
@@ -231,12 +261,53 @@ private:
         // Le travail du studio est mis à l'abri dans les secondes qui suivent.
         if (sinceLastSave % 5000 == 0 && studio->revision() != savedRevision)
             saveStudio();
+        checkForUpdates();
         if ((sinceLastSave += kTickMs) >= 60000)
         {
             sinceLastSave = 0;
             saveSession();
             saveDj();
         }
+    }
+
+    // La vidéo est finie, ou il n'y en a pas.
+    void showConsole (bool crashed, std::optional<juce::KeyPress> key)
+    {
+        if (intro != nullptr)
+        {
+            window->setContentNonOwned (view.get(), false);
+            intro.reset();
+            view->grabKeyboardFocus();
+            if (key && key->isKeyCode (juce::KeyPress::F12Key)) // l'urgence n'attend pas la fin de la vidéo
+                view->keyPressed (*key);
+        }
+        view->raiseRackWindow();
+        if (crashed)
+            offerPluginsAfterCrash();
+    }
+
+    // Peu après l'ouverture, puis toutes les six heures.
+    void checkForUpdates()
+    {
+        if (previousProgramLeft && sinceUpdateCheck % 2000 == 0)
+            previousProgramLeft = ! Updater::removePrevious (runningProgram());
+        sinceUpdateCheck += kTickMs;
+        if (sinceUpdateCheck >= nextUpdateCheck)
+        {
+            sinceUpdateCheck = 0;
+            nextUpdateCheck  = 6 * 3600 * 1000;
+            updater->check();
+        }
+    }
+
+    // Tout est enregistré et le son est rendu. Le nouveau programme attend encore la fin de celui-ci.
+    void startUpdatedProgram() const
+    {
+        juce::StringArray command { runningProgram().getFullPathName() };
+        command.addArray (getCommandLineParameterArray());
+        command.removeString (kAfterUpdateFlag);
+        command.add (kAfterUpdateFlag);
+        juce::ChildProcess().start (command, 0);
     }
 
     void offerPluginsAfterCrash()
@@ -266,7 +337,9 @@ private:
     }
 
     static constexpr int kTickMs = 250;
-    int sinceLastSave = 0;
+    int sinceLastSave = 0, sinceUpdateCheck = 0, nextUpdateCheck = 8000;
+    bool previousProgramLeft = true, restarting = false;
+    juce::InterProcessLock presence { "RekaAdvanced-ouvert" }; // rendu tout à la fin, après le verrou de JUCE
     juce::File folder;
     AppSettings settings;
     std::unique_ptr<IAudioRouterBackend> backend;
@@ -280,7 +353,9 @@ private:
     std::unique_ptr<DjController> dj;
     std::unique_ptr<StudioController> studio;
     std::unique_ptr<HeadphoneLibrary> headphones;
+    std::unique_ptr<Updater> updater;
     std::unique_ptr<ui::MainView> view;
+    std::unique_ptr<ui::IntroView> intro;
     std::unique_ptr<Window> window;
 };
 } // namespace c1202

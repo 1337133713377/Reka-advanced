@@ -137,17 +137,24 @@ void Theme::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, b
 }
 
 // --- Marque ----------------------------------------------------------------------------------
-Brand::Brand() : logo (juce::Drawable::createFromImageData (assets::logo_svg, assets::logo_svgSize)) {}
+Brand::Brand() : logo (juce::ImageFileFormat::loadFrom (assets::rekamark_png, assets::rekamark_pngSize)) {}
+
+void Brand::drawLogo (juce::Graphics& g, juce::Rectangle<float> area) const
+{
+    g.setOpacity (1.0f);
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImage (logo, area, juce::RectanglePlacement::centred);
+}
 
 void Brand::draw (juce::Graphics& g, juce::Rectangle<int> area) const
 {
     const auto text = area.removeFromBottom (area.getHeight() / 4).toFloat();
-    logo->drawWithin (g, area.toFloat(), juce::RectanglePlacement::centred, 1.0f);
+    drawLogo (g, area.toFloat());
 
     juce::AttributedString name;
     const auto bold = font (std::min (17.0f, text.getHeight() * 0.85f), true);
-    name.append ("MIXEUR ", bold, colour::silkscreen);
-    name.append ("2027", bold, colour::accent);
+    name.append ("REKA ", bold, colour::brandGreen);
+    name.append ("ADVANCED", bold, colour::silkscreen);
     name.setJustification (juce::Justification::centred);
     name.setWordWrap (juce::AttributedString::none);
     name.draw (g, text);

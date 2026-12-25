@@ -35,7 +35,7 @@ double pitch (const AudioData& audio)
 
 TEST_CASE ("fichiers audio : WAV, AIFF, FLAC, OGG et MP3")
 {
-    const auto folder = juce::File::createTempFile ("mixeur2027-audio");
+    const auto folder = juce::File::createTempFile ("reka-advanced-audio");
     folder.createDirectory();
     std::string error;
 

@@ -1,7 +1,20 @@
+# Compile et teste sous Windows et Linux, puis publie. Même principe que REKA : le dernier programme va dans la
+# release « build-latest », avec la description que lisent les programmes déjà installés pour se mettre à jour.
 name: Compilation et tests
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]          # un tag « v0.2.0 » publie aussi une release numérotée
+    paths:                # la documentation seule ne fait pas une mise à jour (ne filtre pas les tags)
+      - "src/**"
+      - "assets/**"
+      - "third_party/**"
+      - "cmake/**"
+      - "packaging/**"
+      - "tests/**"
+      - "CMakeLists.txt"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:
@@ -10,6 +23,13 @@ permissions:
 concurrency: # un nouvel envoi remplace la compilation en cours
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # Le numéro de compilation : un programme se met à jour quand celui en ligne est plus grand.
+  BUILD_OPTIONS: >-
+    -DREKA_ADVANCED_WARNINGS_AS_ERRORS=ON
+    -DREKA_ADVANCED_BUILD=${{ github.run_number }}
+    -DREKA_ADVANCED_FEED=https://github.com/${{ github.repository }}/releases/download/build-latest/
 
 jobs:
   linux:
@@ -26,7 +46,7 @@ jobs:
             libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
             libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
       - name: Configuration
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIXEUR2027_WARNINGS_AS_ERRORS=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $BUILD_OPTIONS
       - name: Compilation
         run: cmake --build build
       - name: Tests
@@ -35,11 +55,11 @@ jobs:
         continue-on-error: true
         run: | # le témoin curl distingue une panne de GitHub d'un défaut chez nous
           curl -sSI https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md | head -n 1
-          build/tests/mixeur2027_host_tests --no-skip "--test-case=*AutoEq*"
+          build/tests/reka_advanced_host_tests --no-skip "--test-case=*AutoEq*"
       - uses: actions/upload-artifact@v4
         with:
-          name: mixeur2027-linux-x86_64
-          path: build/src/app/Mixeur2027_artefacts/Release/Mixeur2027
+          name: reka-advanced-linux-x86_64
+          path: build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced
 
   windows:
     runs-on: windows-latest
@@ -47,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configuration
-        run: cmake -S . -B build -A x64 -DMIXEUR2027_WARNINGS_AS_ERRORS=ON
+        run: cmake -S . -B build -A x64 $env:BUILD_OPTIONS.Split(' ')
       - name: Compilation
         run: cmake --build build --config Release --parallel
       - name: Tests
@@ -56,13 +76,82 @@ jobs:
         continue-on-error: true
         run: |
           curl.exe -sSI https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md | Select-Object -First 1
-          build/tests/Release/mixeur2027_host_tests.exe --no-skip "--test-case=*AutoEq*"
-      - name: Le programme s'ouvre sans les composants Visual C++
+          build/tests/Release/reka_advanced_host_tests.exe --no-skip "--test-case=*AutoEq*"
+      - name: Le programme s'ouvre sans les composants Visual C++, et porte nos noms
         run: |
-          $exe = 'build/src/app/Mixeur2027_artefacts/Release/Mixeur2027.exe'
+          $exe = 'build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced.exe'
           if (-not (Select-String -Path $exe -Pattern 'KERNEL32.dll' -SimpleMatch -Quiet)) { throw 'la recherche ne lit pas les dépendances' }
           if (Select-String -Path $exe -Pattern 'VCRUNTIME140', 'MSVCP140' -SimpleMatch -Quiet) { throw 'dépend de Visual C++' }
+          $info = (Get-Item $exe).VersionInfo
+          $info | Format-List ProductName, ProductVersion, FileDescription, CompanyName, LegalCopyright
+          if ($info.CompanyName -ne 'Regrettable et Zerka') { throw 'crédits absents' }
+      - name: La vidéo d'ouverture passe, puis la console s'affiche
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Photo($nom) {
+            $zone = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $image = New-Object System.Drawing.Bitmap $zone.Width, $zone.Height
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($zone.Location, [System.Drawing.Point]::Empty, $zone.Size)
+            $image.Save("$PWD\$nom.png")
+          }
+          $app = Start-Process 'build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced.exe' '--demo' -PassThru
+          Start-Sleep 13; Photo 'intro'
+          Start-Sleep 9;  Photo 'console'
+          if ($app.HasExited) { throw "fermée toute seule, code $($app.ExitCode)" }
+          if ($app.MainWindowTitle -ne 'REKA Advanced') { throw "fenêtre absente : « $($app.MainWindowTitle) »" }
+          Stop-Process $app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-windows
+          path: "*.png"
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: mixeur2027-windows-x64
-          path: build/src/app/Mixeur2027_artefacts/Release/Mixeur2027.exe
+          name: reka-advanced-windows-x64
+          path: build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced.exe
+
+  publication:
+    name: Publication (mises à jour automatiques)
+    needs: [linux, windows]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: reka-advanced-windows-x64, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: reka-advanced-linux-x86_64, path: dist }
+      - name: Descriptions de la mise à jour
+        run: |
+          mv dist/RekaAdvanced dist/RekaAdvanced-linux-x86_64
+          python3 packaging/describe_update.py dist
+      - name: Release numérotée (tag « v… »)
+        if: github.ref_type == 'tag'
+        run: |
+          gh release delete "$GITHUB_REF_NAME" --yes || true
+          gh release create "$GITHUB_REF_NAME" dist/RekaAdvanced.exe dist/RekaAdvanced-linux-x86_64 \
+            --verify-tag --latest --title "REKA Advanced $GITHUB_REF_NAME" --generate-notes
+      - name: Release « build-latest »
+        run: |
+          # Commune à toutes les branches, comme REKA. Un programme plus récent déjà publié est gardé.
+          if gh release download build-latest -p version.json -D en-ligne 2>/dev/null; then
+            online=$(python3 -c "import json; print(json.load(open('en-ligne/version.json'))['build'])")
+            if [ "$online" -gt "$GITHUB_RUN_NUMBER" ]; then
+              echo "build-latest contient déjà la compilation $online : rien à publier"; exit 0
+            fi
+          fi
+          gh release delete build-latest --yes --cleanup-tag || true
+          gh release create build-latest dist/* --prerelease --target "$GITHUB_SHA" \
+            --title "REKA Advanced — dernière version (build $GITHUB_RUN_NUMBER)" \
+            --notes "Construit automatiquement depuis $GITHUB_REF_NAME, $GITHUB_SHA. REKA Advanced s'y met à jour tout seul.
+
+          - **Windows** : téléchargez **RekaAdvanced.exe** et lancez-le. Il faut Voicemeeter Banana ou Potato.
+          - **Linux** : **RekaAdvanced-linux-x86_64**, voir [le guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/GUIDE.md#sans-compiler).
+
+          Développé par Regrettable et Zerka."

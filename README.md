@@ -1,6 +1,10 @@
-<img src="assets/logo.svg" width="112" alt="Logo : un M dont les jambes sont deux faders">
+<img src="assets/reka-mark.png" width="260" alt="Logo RK de REKA Advanced">
 
-# Mixeur 2027
+# REKA Advanced
+
+**[Télécharger pour Windows](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced.exe)** · [pour Linux](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced-linux-x86_64) ·
+un seul fichier, rien à installer, mises à jour automatiques. Développé par **Regrettable et Zerka**, comme
+[REKA](https://github.com/1337133713377/reka).
 
 Console de mixage virtuelle pour Windows et Linux, d'après l'ergonomie de la **the t.mix
 xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
@@ -23,6 +27,7 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
   [AutoEq](https://github.com/jaakkopasanen/AutoEq), appliquée à la sortie de votre choix.
 - **Le mélangeur toujours là** : à côté du studio et des platines, il reste affiché avec son bouton
   COUPER TOUT. Changer de vue n'arrête rien de ce qui joue.
+- **Toujours à jour** : une nouvelle version est signalée en bas à droite, et s'installe d'un clic.
 
 ## Studio
 
@@ -76,19 +81,19 @@ sudo apt install -y build-essential cmake ninja-build pkg-config git \
   libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
   libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
 
-git clone https://github.com/Zerka-JS/m-langeur-de-son.git
-cd m-langeur-de-son
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIXEUR2027_BUILD_TESTS=OFF
+git clone https://github.com/1337133713377/Reka-advanced.git
+cd Reka-advanced
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DREKA_ADVANCED_BUILD_TESTS=OFF
 cmake --build build
-sudo cmake --install build --component mixeur2027
+sudo cmake --install build --component reka-advanced
 
-Mixeur2027
+RekaAdvanced
 ```
 
 ### Windows
 
-Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), redémarrez, puis lancez `Mixeur2027.exe` :
-[où le télécharger](docs/GUIDE.md#installer-sous-windows).
+Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), redémarrez, puis lancez
+[`RekaAdvanced.exe`](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced.exe) : [le détail](docs/GUIDE.md#installer-sous-windows).
 
 ## Documentation
 
@@ -114,6 +119,9 @@ Aucune licence n'est encore choisie pour ce dépôt ; JUCE impose l'AGPLv3 ou un
 
 Les profils de casque viennent d'[AutoEq](https://github.com/jaakkopasanen/AutoEq) (licence MIT), téléchargés à
 la demande et non fournis ici.
+
+La vidéo d'ouverture est lue par [PL_MPEG](https://github.com/phoboslab/pl_mpeg), de Dominic Szablewski (licence MIT),
+dont une copie est dans `third_party`.
 
 Projet indépendant, sans lien avec Thomann, VB-Audio ni Steinberg. « the t.mix », « Voicemeeter » et
 « VST » appartiennent à leurs propriétaires respectifs. Voicemeeter est un donationware : ce projet

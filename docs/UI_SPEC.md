@@ -28,6 +28,13 @@ Changer de vue n'arrête rien : un morceau, une prise ou un set continuent.
 « Rack détaillé » ajoute à n'importe quelle vue le panneau `RackView`, ancré à droite (380 px) ou dans
 sa propre fenêtre.
 
+## L'ouverture
+
+La vidéo remplit la fenêtre, sans être déformée ni coupée. Un clic ou une touche la passe ; F12 la passe et coupe tout. Elle finit en
+fondu vers la console. *Réglages > Vidéo au démarrage* la retire.
+
+Une mise à jour ne s'impose jamais : un bouton vert apparaît à droite de la barre d'état, et sa fenêtre ne s'ouvre que sur un clic.
+
 ## Le mixeur
 
 Même principe que la table de mixage de REAPER : tout ce qui a un fader a sa colonne, avec sa liste

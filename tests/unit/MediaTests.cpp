@@ -1,7 +1,13 @@
 #include "AudioHelpers.h"
 #include "core/dsp/SincReader.h"
+#include "core/media/MpegClip.h"
+#include "routing/SystemSound.h"
 
 #include <doctest/doctest.h>
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
 
 using namespace c1202;
 using namespace c1202::test;
@@ -114,6 +120,92 @@ TEST_CASE ("les fichiers se chargent une fois, et un échec n'est pas définitif
     disk.files["b"] = makeRamp (1.0);
     const auto retried = pool.request ("b");
     CHECK (waitUntil ([&] { return retried->isReady(); }));
+}
+
+// --- Introduction ---------------------------------------------------------------------------
+namespace
+{
+std::string readIntro()
+{
+    std::ifstream file (C1202_INTRO, std::ios::binary);
+    return { std::istreambuf_iterator<char> (file), {} };
+}
+} // namespace
+
+TEST_CASE ("la vidéo d'ouverture : durée, images et son")
+{
+    const auto data = readIntro();
+    MpegClip clip (data.data(), data.size());
+    REQUIRE (clip.isValid());
+    CHECK (clip.width() == 1600);
+    CHECK (clip.height() == 900);
+    CHECK (clip.seconds() == doctest::Approx (15.0).epsilon (0.01));
+
+    const auto sound = clip.decodeSound();
+    CHECK (sound.sampleRate == 48000);
+    CHECK ((double) sound.stereo.size() / 2.0 / 48000.0 == doctest::Approx (15.0).epsilon (0.01));
+    const auto [low, high] = std::minmax_element (sound.stereo.begin(), sound.stereo.end());
+    CHECK (*high > 0.3f);
+    CHECK (*low < -0.3f);
+
+    // Une image par 24e de seconde, et pas de retour en arrière.
+    CHECK (clip.advanceTo (0.0));
+    CHECK_FALSE (clip.advanceTo (0.02));
+    CHECK (clip.advanceTo (0.05));
+    CHECK_FALSE (clip.advanceTo (0.01));
+
+    // À la fin, le logo : vert à gauche, rouge à droite, dans les deux formats de pixels.
+    CHECK (clip.advanceTo (14.5));
+    for (const int pixel : { 3, 4 })
+    {
+        CAPTURE (pixel);
+        const int line = 1600 * pixel + 64;
+        std::vector<std::uint8_t> image ((std::size_t) (line * 900), 7);
+        clip.copyFrame (image.data(), line, pixel);
+        const auto at = [&] (int x, int y) { return &image[(std::size_t) (y * line + x * pixel)]; };
+        const auto *green = at (350, 200), *red = at (850, 250);
+        CHECK (green[1] > green[0] + 50);
+        CHECK (green[1] > green[2] + 50);
+        CHECK (red[2] > red[0] + 100);
+        CHECK (red[2] > red[1] + 100);
+        CHECK (image[(std::size_t) (1600 * pixel + 10)] == 7); // rien au-delà de la ligne
+    }
+
+    clip.advanceTo (60.0);
+    CHECK (clip.isFinished());
+    CHECK_FALSE (clip.advanceTo (61.0));
+}
+
+TEST_CASE ("une vidéo illisible ou coupée ne bloque rien")
+{
+    const std::string noise (5000, 'x');
+    MpegClip bad (noise.data(), noise.size());
+    CHECK_FALSE (bad.isValid());
+    CHECK_FALSE (bad.advanceTo (1.0));
+    CHECK (bad.decodeSound().stereo.empty());
+
+    const auto data = readIntro().substr (0, 500000);
+    MpegClip cut (data.data(), data.size());
+    cut.advanceTo (60.0);
+    CHECK (cut.isFinished());
+}
+
+TEST_CASE ("le son en mémoire, tel que Windows le lit")
+{
+    const auto wav = wavInMemory ({ 0.0f, 1.0f, -1.0f, 2.0f }, 48000);
+    REQUIRE (wav.size() == 44u + 8u);
+    const auto number = [&wav] (std::size_t at, int bytes) { std::uint32_t v = 0; for (int i = 0; i < bytes; ++i) v |= (std::uint32_t) (std::uint8_t) wav[at + (std::size_t) i] << (8 * i); return v; };
+    CHECK (std::string (wav.data(), 4) == "RIFF");
+    CHECK (number (4, 4) == 44u);
+    CHECK (std::string (wav.data() + 8, 8) == "WAVEfmt ");
+    CHECK (number (22, 2) == 2u);
+    CHECK (number (24, 4) == 48000u);
+    CHECK (number (28, 4) == 192000u);
+    CHECK (number (40, 4) == 8u);
+    CHECK ((std::int16_t) number (44, 2) == 0);
+    CHECK ((std::int16_t) number (46, 2) == 32767);
+    CHECK ((std::int16_t) number (48, 2) == -32767);
+    CHECK ((std::int16_t) number (50, 2) == 32767); // au-delà du maximum : écrêté, pas retourné
 }
 
 TEST_SUITE_END();

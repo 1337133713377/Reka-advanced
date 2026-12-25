@@ -68,7 +68,9 @@ std::string AppSettings::toJson() const
                   { "view", kModes[(size_t) mode] },
                   { "studioProject", studioProject },
                   { "rackShown", rackShown },
-                  { "rackDetached", rackDetached } }
+                  { "rackDetached", rackDetached },
+                  { "intro", intro },
+                  { "skippedBuild", skippedBuild } }
         .dump (2, ' ', false, Json::error_handler_t::replace);
 }
 
@@ -112,6 +114,8 @@ AppSettings AppSettings::fromJson (std::string_view text)
         s.studioProject = it->get<std::string>();
     readBool ("rackShown", s.rackShown);
     readBool ("rackDetached", s.rackDetached);
+    readBool ("intro", s.intro);
+    s.skippedBuild = get (root, "skippedBuild", 0);
     return s;
 }
 } // namespace c1202

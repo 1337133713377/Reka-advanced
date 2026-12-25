@@ -26,7 +26,7 @@ bool pumpUntil (const std::function<bool()>& condition, int timeoutMs = 20000)
 
 struct Fixture
 {
-    juce::File root = juce::File::createTempFile ("mixeur2027-host");
+    juce::File root = juce::File::createTempFile ("reka-advanced-host");
     juce::File plugins = root.getChildFile ("plugins"), data = root.getChildFile ("data");
 
     Fixture() { plugins.createDirectory(); }
@@ -235,7 +235,7 @@ TEST_CASE ("scène ouverte avant l'analyse : le plugin arrive ensuite, sauf si l
     slot.kind = SlotState::Kind::plugin;
     slot.plugin.format = "VST3";
     slot.plugin.name = "Console Test";
-    slot.plugin.manufacturer = "Mixeur 2027";
+    slot.plugin.manufacturer = "REKA Advanced";
     auto scene = ConsoleState::makeDefault();
     scene.master.insert.slots = { slot };
 

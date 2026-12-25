@@ -138,11 +138,16 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     a.pluginFolders = { "/opt/vst3" };
     a.mode = MainMode::dj;
     a.studioProject = "/projets/été.c1202studio";
+    a.intro = false;
+    a.skippedBuild = 12;
     const auto b = AppSettings::fromJson (a.toJson());
     CHECK (b.devices == a.devices);
     CHECK (b.pluginFolders == a.pluginFolders);
     CHECK (b.mode == MainMode::dj);
     CHECK (b.studioProject == a.studioProject);
+    CHECK_FALSE (b.intro);
+    CHECK (b.skippedBuild == 12);
+    CHECK (AppSettings::fromJson ("{}").intro); // réglages d'avant la vidéo
     CHECK (AppSettings::fromJson ("{{{").mode == MainMode::mixer);
     CHECK (AppSettings::fromJson (R"({"consoleView":true})").mode == MainMode::console); // version précédente
     CHECK (AppSettings::fromJson (R"({"view":"inconnue"})").mode == MainMode::mixer);
