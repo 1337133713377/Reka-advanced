@@ -134,9 +134,11 @@ jobs:
       - name: Release numérotée (tag « v… »)
         if: github.ref_type == 'tag'
         run: |
-          gh release delete "$GITHUB_REF_NAME" --yes || true
-          gh release create "$GITHUB_REF_NAME" dist/RekaAdvanced.exe dist/RekaAdvanced-linux-x86_64 \
-            --verify-tag --latest --title "REKA Advanced $GITHUB_REF_NAME" --generate-notes
+          # Une release créée à la main sur le site garde son titre et son texte : on y dépose les programmes.
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "REKA Advanced $GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/RekaAdvanced.exe dist/RekaAdvanced-linux-x86_64 --clobber
       - name: Release « build-latest »
         run: |
           # Commune à toutes les branches, comme REKA. Un programme plus récent déjà publié est gardé.
