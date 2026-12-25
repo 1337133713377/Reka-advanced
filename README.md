@@ -108,7 +108,7 @@ Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), red
 
 ## État
 
-Version 0.1. Le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
+Version 0.0.1. Le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
 essayer avec de vraies cartes son. La logique Voicemeeter, Banana et Potato, est testée contre un simulateur, **pas encore
 contre un vrai Voicemeeter** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(RekaAdvanced VERSION 0.1.0 LANGUAGES C CXX)
+project(RekaAdvanced VERSION 0.0.1 LANGUAGES C CXX)
 
 if(NOT (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     message(FATAL_ERROR "REKA Advanced ne prend en charge que Windows et Linux.")

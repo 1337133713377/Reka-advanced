@@ -564,7 +564,7 @@ seul : voir [Linux](#mettre-à-jour).
 - Aux platines, changer la vitesse change aussi la hauteur du son, comme sur un vinyle.
 - **+48 V** n'est qu'un témoin : l'alimentation du micro se commute sur votre carte son.
 - Sous Linux, JACK seul fonctionne, mais sans entrées virtuelles visibles par les autres applications.
-- Version 0.1 : la partie Voicemeeter est testée contre un simulateur, et reste à éprouver sur de vraies machines.
+- Version 0.0.1 : la partie Voicemeeter est testée contre un simulateur, et reste à éprouver sur de vraies machines.
 
 Pour aller plus loin : [compilation et options](BUILD.md) · [fonctionnement interne](ARCHITECTURE.md) · [compromis techniques](COMPROMIS.md) ·
 [interface en détail](UI_SPEC.md) · [plan de tests](TEST_PLAN.md)
