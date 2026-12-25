@@ -3,7 +3,7 @@
 # REKA Advanced
 
 **[Télécharger pour Windows](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced.exe)** · [pour Linux](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced-linux-x86_64) ·
-un seul fichier, rien à installer, mises à jour automatiques. Développé par **Regrettable et Zerka**, comme
+ un seul fichier, rien à installer, mises à jour automatiques. Développé par **Regrettable et Zerka**, comme
 [REKA](https://github.com/1337133713377/reka).
 
 Console de mixage virtuelle pour Windows et Linux, d'après l'ergonomie de la **the t.mix
