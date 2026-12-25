@@ -1,0 +1,31 @@
+# Copie les derniers programmes publiés (release « build-latest ») dans une release créée à la main sur le site.
+# À lancer depuis l'onglet Actions, bouton « Run workflow », en donnant le tag de la release.
+name: Remplir une release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release à remplir, par exemple v0.0.1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Copie, après vérification de l'empreinte
+        run: |
+          gh release download build-latest -D programmes
+          cd programmes
+          for description in version.json version-linux.json; do
+            echo "$(jq -r .sha256 $description)  $(jq -r .file $description)" | sha256sum --check
+          done
+          gh release upload "$TAG" RekaAdvanced.exe RekaAdvanced-linux-x86_64 --clobber
