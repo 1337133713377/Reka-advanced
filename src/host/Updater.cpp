@@ -17,6 +17,17 @@ juce::File sibling (const juce::File& program, const char* word)
 {
     return program.getSiblingFile (program.getFileNameWithoutExtension() + "." + word + program.getFileExtension());
 }
+
+bool writeProgram (const juce::File& file, const std::string& data)
+{
+    if (! file.replaceWithData (data.data(), data.size()))
+        return false;
+   #if JUCE_WINDOWS
+    return true; // rien à permettre, et JUCE y répond toujours par un échec
+   #else
+    return file.setExecutePermission (true);
+   #endif
+}
 } // namespace
 
 Updater::Updater (BuildInfo b, juce::File p) : current (std::move (b)), program (std::move (p)) {}
@@ -116,8 +127,7 @@ juce::String Updater::replaceProgram (const juce::File& program, const std::stri
     const auto failed = [&program] { return juce::String::fromUTF8 ("Impossible de remplacer le programme dans ") + program.getParentDirectory().getFullPathName() + "."; };
     const auto fresh = sibling (program, "new"), old = sibling (program, "old");
     // Écrit d'abord en entier, à côté : les deux renommages qui suivent sont immédiats.
-    if (! removePrevious (program) || ! fresh.replaceWithData (data.data(), data.size()) || ! fresh.setExecutePermission (true)
-        || ! program.moveFileTo (old))
+    if (! removePrevious (program) || ! writeProgram (fresh, data) || ! program.moveFileTo (old))
     {
         fresh.deleteFile();
         return failed();

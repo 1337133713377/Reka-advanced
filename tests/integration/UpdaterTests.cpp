@@ -5,6 +5,7 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <filesystem>
 #include <map>
 
 using namespace c1202;
@@ -122,11 +123,39 @@ TEST_CASE_FIXTURE (Fixture, "mise à jour : trouvée, téléchargée, vérifiée
     CHECK (program.loadFileAsString().toStdString() == fresh);
     CHECK (old.loadFileAsString() == "ancien");
    #if JUCE_LINUX
-    CHECK (juce::ChildProcess().start (juce::StringArray { program.getFullPathName() }, 0)); // exécutable
+    const auto rights = std::filesystem::status (program.getFullPathName().toStdString()).permissions();
+    CHECK ((rights & std::filesystem::perms::owner_exec) != std::filesystem::perms::none);
    #endif
 
     CHECK (Updater::removePrevious (program));
     CHECK (Updater::removePrevious (program)); // déjà parti
+    CHECK (filesLeft() == 1);
+}
+
+// Lancé à part par le test suivant : un programme ouvert, jusqu'à ce qu'on l'arrête.
+TEST_CASE ("temoin" * doctest::skip()) { juce::Thread::sleep (30000); }
+
+TEST_CASE_FIXTURE (Fixture, "mise à jour : le programme est remplacé pendant qu'il tourne")
+{
+    REQUIRE (juce::File::getSpecialLocation (juce::File::currentExecutableFile).copyFileTo (program));
+    program.setExecutePermission (true); // Linux : la copie l'a perdu
+    juce::ChildProcess running;
+    REQUIRE (running.start (juce::StringArray { program.getFullPathName(), "--no-skip", "--test-case=temoin" }, 0));
+    juce::Thread::sleep (1000);
+    REQUIRE (running.isRunning());
+
+    CHECK (Updater::replaceProgram (program, fresh) == "");
+    CHECK (program.loadFileAsString().toStdString() == fresh);
+    CHECK (running.isRunning());
+   #if JUCE_WINDOWS
+    CHECK_FALSE (Updater::removePrevious (program)); // encore ouvert : l'application y reviendra
+   #endif
+    running.kill();
+    running.waitForProcessToFinish (5000);
+    bool removed = false;
+    for (int i = 0; i < 50 && ! (removed = Updater::removePrevious (program)); ++i)
+        juce::Thread::sleep (100);
+    CHECK (removed);
     CHECK (filesLeft() == 1);
 }
 
