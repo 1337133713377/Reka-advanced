@@ -128,7 +128,7 @@ juce::String ScanPanel::describe (const PluginScanner::Progress& p) const
         return text;
     }
     if (p.walk.folders == 0) // rien depuis l'ouverture
-        return utf8 ("Prêt à chercher les VST2, VST3, .reka et .rekafx");
+        return utf8 ("Prêt à chercher les VST2, VST3, .reka, .rekafx et .rpp");
     text << utf8 (p.cancelled ? "Analyse interrompue" : "Analyse terminée") << dot << counted (p.walk.found, "trouvé", "trouvés");
     if (p.added > 0)
         text << dot << counted (p.added, "nouveau", "nouveaux");

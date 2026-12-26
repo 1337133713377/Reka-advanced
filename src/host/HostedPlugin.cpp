@@ -1,8 +1,36 @@
 #include "HostedPlugin.h"
 
+#include <cstring>
+
 namespace c1202
 {
-HostedPlugin::HostedPlugin (std::unique_ptr<juce::AudioPluginInstance> p) : plugin (std::move (p))
+namespace
+{
+// Un VST2 sans bloc de réglages : REAPER note à la place la valeur de chaque paramètre, ce qu'on ne peut savoir qu'une
+// fois le plugin ouvert. `state` est un FXB, où ces valeurs se présentent comme un bloc. Rend faux si ce n'est pas le cas.
+bool restoreParameters (juce::AudioPluginInstance& plugin, const juce::MemoryBlock& state)
+{
+    constexpr size_t kHeader = 160, kValue = sizeof (float);
+    const auto& parameters = plugin.getParameters();
+    const auto* data = static_cast<const char*> (state.getData());
+    if (parameters.isEmpty() || state.getSize() != kHeader + (size_t) parameters.size() * kValue || std::memcmp (data + 8, "FBCh", 4) != 0)
+        return false;
+
+    const auto* client = plugin.getVSTClient();
+    if (juce::MemoryBlock block; client == nullptr || client->getChunkData (block, false))
+        return false;
+    for (int i = 0; i < parameters.size(); ++i)
+    {
+        float value = 0.0f;
+        std::memcpy (&value, data + kHeader + (size_t) i * kValue, kValue);
+        if (value >= 0.0f && value <= 1.0f)
+            parameters.getUnchecked (i)->setValue (value);
+    }
+    return true;
+}
+} // namespace
+
+HostedPlugin::HostedPlugin (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& name) : plugin (std::move (p)), displayName (name.toStdString())
 {
     plugin->addListener (this);
     plugin->setPlayHead (this);
@@ -82,10 +110,14 @@ std::string HostedPlugin::saveState()
 
 bool HostedPlugin::restoreState (const std::string& base64)
 {
-    juce::MemoryOutputStream state;
-    if (! juce::Base64::convertFromBase64 (state, juce::String (base64)))
-        return false;
-    plugin->setStateInformation (state.getData(), (int) state.getDataSize());
+    juce::MemoryBlock state;
+    {
+        juce::MemoryOutputStream out (state, false);
+        if (! juce::Base64::convertFromBase64 (out, juce::String (base64)))
+            return false;
+    }
+    if (! restoreParameters (*plugin, state))
+        plugin->setStateInformation (state.getData(), (int) state.getSize());
     return true;
 }
 

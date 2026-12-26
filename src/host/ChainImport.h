@@ -13,7 +13,7 @@ enum class EffectPresence
 {
     ready,
     missing,    // pas installé, ou pas encore trouvé
-    unsupported // VST2 dans une version compilée sans lui, effet propre à REAPER, instrument
+    unsupported // effet propre à REAPER, ou instrument
 };
 
 struct ImportedEffect

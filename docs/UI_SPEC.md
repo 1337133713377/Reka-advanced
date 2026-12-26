@@ -220,7 +220,11 @@ Fenêtre à part, ouverte par la barre d'outils ou Ctrl+L. De haut en bas :
 
 ### `ChainPanel`, « Charger une chaîne »
 Une carte par entrée du fichier : ses effets en pastilles (vert : prêt, gris : contourné, rouge : absent) et la voie où ils iront.
-Entrée charge, Échap ferme. Rien ne change dans la console avant CHARGER.
+Un clic sur une pastille lui donne une autre voie, montrée par une flèche. Entrée charge, Échap ferme. Rien ne change dans la console avant
+CHARGER.
+
+Pour un projet REAPER, le titre devient « Répartir les VST d'un projet REAPER », avec deux boutons : « Répartir dans l'ordre » et « Tout retirer ».
+Une piste sans voie est estompée. Au départ, seuls le master et les pistes qui portent le nom d'une voie sont placés.
 
 ### `SettingsPanel`, « Réglages »
 Quatre pages : Périphériques, Plugins, Apparence, À propos / Licence. Les anciennes entrées du menu Réglages mènent à leur page.

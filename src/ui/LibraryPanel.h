@@ -1,5 +1,5 @@
-// La bibliothèque : tout ce que l'analyse a trouvé, plugins VST2 et VST3, sauvegardes .reka et chaînes .rekafx, avec une
-// recherche immédiate. Double-clic ou Entrée : un plugin rejoint une voie, une chaîne s'ouvre pour être chargée.
+// La bibliothèque : tout ce que l'analyse a trouvé, plugins VST2 et VST3, sauvegardes .reka, chaînes .rekafx et projets
+// REAPER .rpp, avec une recherche immédiate. Double-clic ou Entrée : un plugin rejoint une voie, une chaîne s'ouvre pour être chargée.
 #pragma once
 
 #include "ScanPanel.h"
@@ -15,7 +15,7 @@ public:
     ~LibraryPanel() override;
 
     std::function<void()> onSettingsChanged, onScanStarted;
-    std::function<void (const juce::File&)> onOpenChain; // .reka ou .rekafx
+    std::function<void (const juce::File&)> onOpenChain; // .reka, .rekafx ou .rpp
     std::function<void (SlotState, juce::Component& anchor)> onAddPlugin;
 
     void resized() override;
@@ -25,7 +25,7 @@ public:
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void filesDropped (const juce::StringArray&, int, int) override;
 
-    static bool isChainFile (const juce::String& path) { return path.endsWithIgnoreCase (".reka") || path.endsWithIgnoreCase (".rekafx"); }
+    static bool isChainFile (const juce::String& path) { return path.endsWithIgnoreCase (".reka") || path.endsWithIgnoreCase (".rekafx") || path.endsWithIgnoreCase (".rpp"); }
 
     Toasts toasts;
 

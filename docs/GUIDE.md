@@ -333,25 +333,27 @@ ou une fenêtre à part. Changer de vue n'arrête jamais le son.
 **16 effets internes**, sans rien installer : HALL 1 et 2, ROOM 1 et 2, PLATE 1 et 2, SPRING, DELAY 1 et 2, CHORUS 1 et 2, FLANGER, PHASER,
 GATED REV, FLANGER+REV, VOCAL ECHO.
 
-**Vos VST3** sont cherchés tout seuls au démarrage dans les dossiers du système :
+**Vos VST3 et vos VST2** sont cherchés tout seuls au démarrage dans les dossiers du système :
 
-| Linux | Windows |
-|---|---|
-| `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3` | `C:\Program Files\Common Files\VST3` |
+| | Linux | Windows |
+|---|---|---|
+| VST3 | `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3` | `C:\Program Files\Common Files\VST3` |
+| VST2 | `~/.vst`, `/usr/lib/vst`, `/usr/local/lib/vst` | `C:\Program Files\VstPlugins`, `C:\Program Files\Steinberg\VstPlugins`, `C:\Program Files\Common Files\VST2` |
 
 Sur Fedora et openSUSE, `lib64` remplace `lib` dès que `/usr/lib64/vst3` existe. Dans le doute, `~/.vst3` marche partout.
 
-Pour un autre dossier, ou tout l'ordinateur : la [bibliothèque](#bibliothèque).
+Beaucoup de VST2 s'installent ailleurs. Pour un autre dossier, ou tout l'ordinateur : la [bibliothèque](#bibliothèque).
 
 - Sous Linux, il faut la **version Linux** du plugin : un VST de Windows ne s'y charge pas.
-- Les VST2 (`.dll` seuls) et les plugins 32 bits ne sont pas pris en charge dans les versions fournies.
+- Les plugins **32 bits** ne se chargent pas : installez leur version 64 bits.
+- Les effets de REAPER (ReaEQ, ReaComp...) se chargent hors de REAPER avec **ReaPlugs**, le paquet gratuit de son éditeur.
 - Une **ligne rouge** signale un plugin absent ou en panne ; laissez la souris dessus pour lire pourquoi.
 
 ---
 
 ## Bibliothèque
 
-Tous vos plugins et toutes vos chaînes d'effets REKA, au même endroit. Bouton **Bibliothèque** en haut, ou **Ctrl+L**.
+Tous vos plugins, vos chaînes d'effets REKA et vos projets REAPER, au même endroit. Bouton **Bibliothèque** en haut, ou **Ctrl+L**.
 
 ![Bibliothèque](images/bibliotheque.png)
 
@@ -376,7 +378,7 @@ La console joue pendant ce temps, et vous pouvez fermer la fenêtre : un message
 | Geste | Effet |
 |---|---|
 | Taper dans la recherche | nom, éditeur, dossier, ou effet contenu dans une chaîne ; les accents ne comptent pas |
-| VST3, VST2, .reka, .rekafx | afficher ou cacher ce type |
+| VST3, VST2, .reka, .rekafx, .rpp | afficher ou cacher ce type |
 | Tous les dossiers | n'en garder qu'un |
 | Clic sur un titre de colonne | trier |
 | Double-clic, Entrée | ajouter le plugin à une voie, ou ouvrir la chaîne |
@@ -401,9 +403,29 @@ REKA Advanced en reprend les chaînes d'effets : l'ordre, les bypass, les surnom
 - Un plugin **absent** garde sa place et ses réglages. Installez-le, analysez : il se charge tout seul.
 - Les fichiers que REKA enregistre avec **REAPER** ou **Equalizer APO** s'ouvrent aussi, sans les réglages dans le second cas. Les effets
   propres à REAPER (JS, CLAP) et les instruments sont signalés et laissés de côté. Avec **FL Studio**, REKA ne joint pas les effets au fichier.
-- Un **VST2** ne se charge que si l'application a été compilée avec lui ; sinon il reste rouge.
 - Les niveaux, les sorties et les volumes de REKA ne sont pas repris : seulement les effets.
 - Un `.reka` enregistré par REKA Advanced est une [scène](#scènes-et-fichiers) : l'ouvrir remet toute la console.
+
+---
+
+## Ouvrir un projet REAPER
+
+Un `.rpp` est un projet REAPER. REKA Advanced y prend les effets **VST3 et VST2** de chaque piste et du master, avec leurs réglages, leur
+ordre, leur surnom et leur bypass. Le projet n'est jamais modifié.
+
+![Répartir les VST d'un projet REAPER](images/projet-reaper.png)
+
+1. **Ouvrez-le** : **Ctrl+O**, double-clic dans la [bibliothèque](#bibliothèque), ou déposez-le sur la fenêtre.
+2. **Répartissez les pistes** : à droite, la voie de chacune, ou « Ne pas charger ». **Répartir dans l'ordre** met la piste 1 sur la voie 1, la 2
+   sur la voie 2, et le master sur le master. Une piste qui porte le nom d'une voie y est déjà placée.
+3. **Déplacez un seul VST** si besoin : cliquez dessus et choisissez une autre voie, un bus d'effets ou le master.
+4. **CHARGER**, avec ou sans **Remplacer les effets déjà en place**. **Annuler**, dans le message, revient à ce que vous aviez.
+
+- Deux pistes sur la même voie : leurs effets se suivent, dans l'ordre du projet.
+- **Rouge** : ce VST n'est pas sur cet ordinateur. Il garde sa place et ses réglages, et se charge une fois installé et analysé.
+- **Laissés de côté**, et comptés en haut : les instruments, les effets JS, CLAP et autres formats. Les clips, volumes, envois et
+  automations du projet ne sont pas repris.
+- Les copies de secours de REAPER (`.rpp-bak`) n'apparaissent pas dans la bibliothèque : renommez-en une en `.rpp` pour l'ouvrir.
 
 ---
 
@@ -591,7 +613,7 @@ seul : voir [Linux](#mettre-à-jour).
 | F5 | analyser |
 | Échap | annuler l'analyse, ou effacer la recherche |
 | Haut, Bas, Entrée | choisir, utiliser |
-| Ctrl+O | ouvrir un fichier `.reka` ou `.rekafx` |
+| Ctrl+O | ouvrir un fichier `.reka`, `.rekafx` ou `.rpp` |
 
 | Réglages | |
 |---|---|
@@ -651,14 +673,17 @@ La console compte les **décrochages** en bas à droite, et propose **Stabiliser
 | Il montre une autre application | mettez-la en pause : le lecteur suit celle qui joue |
 | Pas de pochette | l'application n'en donne pas, ou, sous Linux, elle est en ligne et la connexion manque |
 
-### Plugins et fichiers .reka
+### Plugins, fichiers .reka et projets REAPER
 
 | Symptôme | Quoi faire |
 |---|---|
 | REKA dit « Ce fichier n'est pas une sauvegarde REKA » | c'est une scène de REKA Advanced : ouvrez-la ici |
 | Un plugin n'apparaît pas | dans la [bibliothèque](#bibliothèque), ajoutez son dossier et analysez ; vérifiez qu'aucun filtre n'est éteint |
 | Il apparaît avec un point rouge | lisez la raison à droite, réinstallez-le, puis **Réessayer** |
-| Un `.dll` n'apparaît pas | il n'est pas un VST2, ou il est en 32 bits |
+| Un `.dll` n'apparaît pas | ce n'est pas un VST2 |
+| « Plugin 32 bits : non pris en charge » | installez la version 64 bits du plugin |
+| ReaEQ, ReaComp ou un autre effet de REAPER reste rouge | installez **ReaPlugs**, gratuit, puis analysez |
+| « aucun VST dans ce projet » | ses pistes n'ont que des instruments ou des effets d'un autre format |
 | « Ce fichier de REKA est abîmé » | il est incomplet : reprenez l'original |
 | Une chaîne faite avec Equalizer APO s'ouvre sans ses réglages | Equalizer APO ne les donne pas : réglez les effets, puis enregistrez une scène |
 

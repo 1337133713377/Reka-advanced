@@ -49,12 +49,7 @@ std::vector<LibraryItem> PluginHost::library() const
         item.kind     = file.format == "VST3" ? scan::FileKind::vst3 : scan::FileKind::vst2;
         item.path     = path.toStdString();
         item.modified = file.modified;
-        if (item.kind == scan::FileKind::vst2 && ! kVst2Supported)
-        {
-            item.status = LibraryItem::Status::unsupported;
-            item.note   = "Trouvé, mais cette version de REKA Advanced ne charge que les VST3.";
-        }
-        else if (file.problem.isNotEmpty())
+        if (file.problem.isNotEmpty())
         {
             item.status = LibraryItem::Status::blocked;
             item.note   = file.problem.toStdString();
@@ -83,7 +78,7 @@ std::vector<LibraryItem> PluginHost::library() const
     for (const auto& [path, entry] : knownChains.entries())
     {
         LibraryItem item;
-        item.kind     = path.endsWithIgnoreCase (".rekafx") ? scan::FileKind::rekafx : scan::FileKind::reka;
+        item.kind     = ChainCatalog::kindOf (path);
         item.name     = juce::File (path).getFileNameWithoutExtension().toStdString();
         item.path     = path.toStdString();
         item.modified = entry.stamp;
@@ -141,11 +136,6 @@ std::shared_ptr<IRackEffect> PluginHost::loadPlugin (SlotState& slot, std::strin
         error = "Non chargé : la dernière session s'est arrêtée brutalement.";
         return nullptr;
     }
-    if (slot.plugin.format == "VST" && ! kVst2Supported)
-    {
-        error = "Cette version de REKA Advanced est compilée sans la prise en charge de VST2.";
-        return nullptr;
-    }
     const auto* found = knownPlugins.find (slot.plugin);
     if (found == nullptr)
     {
@@ -163,7 +153,7 @@ std::shared_ptr<IRackEffect> PluginHost::loadPlugin (SlotState& slot, std::strin
     {
         if (auto instance = formats.createPluginInstance (description, 48000.0, 512, message))
         {
-            effect = std::make_shared<HostedPlugin> (std::move (instance));
+            effect = std::make_shared<HostedPlugin> (std::move (instance), description.name);
             if (! slot.pluginState.empty())
                 effect->restoreState (slot.pluginState);
         }

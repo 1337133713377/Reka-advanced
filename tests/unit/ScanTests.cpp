@@ -40,6 +40,8 @@ TEST_CASE ("un fichier se reconnaît à son nom")
     CHECK (kind ("DELAY.VST3", true) == FileKind::vst3);
     CHECK (kind ("Scène.reka") == FileKind::reka);
     CHECK (kind ("Voix.RekaFx") == FileKind::rekafx);
+    CHECK (kind ("Mixage.RPP") == FileKind::rpp);
+    CHECK_FALSE (kind ("Mixage.rpp-bak")); // REAPER en laisse une à côté de chaque projet
     CHECK (kind ((std::string ("vieux") + kLibraryExtension).c_str()) == FileKind::vst2);
     CHECK_FALSE (kind ("scène.reka", true));
     CHECK_FALSE (kind (".vst3"));
@@ -106,8 +108,11 @@ TEST_CASE ("l'en-tête d'un programme dit s'il est un plugin")
             read (damaged);
         }
     }
-    CHECK (read (fakePe ({ "main" }))->vst2);
-    CHECK_FALSE (read (fakePe ({ "main", "a", "b", "c", "d" }))->vst2); // un programme comme un autre
+    for (const auto& make : { +[] (const std::vector<std::string>& exports) { return fakePe (exports); }, +[] (const std::vector<std::string>& exports) { return fakeElf (exports); } })
+    {
+        CHECK (read (make ({ "main" }))->vst2);
+        CHECK_FALSE (read (make ({ "main", "a", "b", "c", "d" }))->vst2); // un programme comme un autre
+    }
     CHECK (read (fakePe ({ "VSTPluginMain" }, 0x14c))->machine == PluginBinary::Machine::x86);
     CHECK_FALSE (read ({}));
     CHECK_FALSE (read (std::vector<char> (4096, 'x')));
@@ -115,7 +120,7 @@ TEST_CASE ("l'en-tête d'un programme dit s'il est un plugin")
     CHECK_FALSE (readPluginBinary (folder.path));
 }
 
-TEST_CASE ("un VST3 impossible à charger est expliqué sans être lancé")
+TEST_CASE ("un plugin impossible à charger est expliqué sans être lancé")
 {
     const TemporaryFolder folder ("vst3");
     const auto file = folder.path / "A.vst3";
@@ -143,6 +148,17 @@ TEST_CASE ("un VST3 impossible à charger est expliqué sans être lancé")
     writeFile (bundle / "Contents" / "x86_64-linux" / "B.so", fakeLibrary ({ "GetPluginFactory" }));
    #endif
     CHECK (vst3Problem (bundle).empty());
+
+    writeFile (file, fakeLibrary ({ "VSTPluginMain" }));
+    CHECK (vst2Problem (file).empty());
+   #if defined(_WIN32)
+    writeFile (file, fakePe ({ "VSTPluginMain" }, 0x14c));
+   #else
+    auto old = fakeElf ({ "VSTPluginMain" }, 3);
+    old[4] = 1; // 32 bits
+    writeFile (file, old);
+   #endif
+    CHECK (vst2Problem (file).find ("32 bits") != std::string::npos);
 }
 
 TEST_CASE ("le parcours trouve tout, une seule fois")

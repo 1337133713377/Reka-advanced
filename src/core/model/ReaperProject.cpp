@@ -218,14 +218,26 @@ public:
             if (*line == ">")
                 break;
             if (line->front() != '<')
+            {
+                if (const auto parts = words (*line); word (parts, 0) == "MASTER_FX")
+                    master.track.enabled = word (parts, 1) != "0";
                 continue;
+            }
             const auto name = word (words (line->substr (1)), 0);
             if (name == "TRACK")
                 readTrack();
+            else if (name == "MASTERFXLIST")
+                readChain (master.main, true, master.track.unreadableStates, 0);
             else if (name == "EXTSTATE")
                 readLabels();
             else
                 lines.skipBlock();
+        }
+        if (! master.main.empty())
+        {
+            master.track.name     = "Master";
+            master.track.isMaster = true;
+            tracks.push_back (std::move (master));
         }
         std::vector<ReaperTrack> result;
         for (auto& t : tracks)
@@ -422,6 +434,7 @@ private:
 
     Lines lines;
     std::vector<Pending> tracks;
+    Pending master;
     std::map<std::string, std::string> labels;
 };
 } // namespace

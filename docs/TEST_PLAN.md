@@ -8,7 +8,7 @@ chaque envoi.
 | Suite | Vérifie | Windows | Linux |
 |---|---|:-:|:-:|
 | `unit.scene` | aller-retour JSON exact, fichiers abîmés ou incomplets, valeurs hors plage, accents | ✓ | ✓ |
-| `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés ; scène écrite en `.reka` et relue | ✓ | ✓ |
+| `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés ; scène écrite en `.reka` et relue ; projets `.rpp` : pistes, master, VST gardés, autres formats laissés de côté | ✓ | ✓ |
 | `unit.scan` | dossiers écartés, liens brisés et en boucle, dossiers interdits, raccourcis Windows, en-têtes des plugins, annulation, mémoire des fichiers déjà vus | ✓ | ✓ |
 | `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés | ✓ | ✓ |
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic, retard changé sans claquer | ✓ | ✓ |
@@ -27,9 +27,9 @@ chaque envoi.
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT ; son de l'ouverture hors de la console | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
 | `integration.Scanner` | vraie analyse : plugins bon, planteur et figé, seconde passe sans rien rouvrir, annulation, fichiers effacés ou modifiés, catalogue gardé | ✓ | ✓ |
-| `integration.Chains` | `.reka` ouvert puis chargé dans un vrai plugin VST3, réglages retrouvés, plugin absent gardé en place ; scène enregistrée en `.reka` et rouverte, ancienne scène `.json`, dossier interdit | ✓ | ✓ |
+| `integration.Chains` | `.rpp` réparti sur les voies, VST2 et VST3 ensemble ; `.reka` ouvert puis chargé dans un vrai plugin VST3, réglages retrouvés, plugin absent gardé en place ; scène enregistrée en `.reka` et rouverte, ancienne scène `.json`, dossier interdit | ✓ | ✓ |
 | `integration.NowPlaying` | vrai D-Bus et faux lecteur sous Linux, vrais contrôles média sous Windows : morceau, pochette, commandes | ✓ | ✓ |
-| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
+| `integration.PluginHost` | vrais plugins VST3 et VST2, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
 
@@ -118,6 +118,8 @@ faux Voicemeeter.
 | P10 | Ouvrir un `.reka` enregistré sur ce PC par REKA, puis Annuler | mêmes effets, mêmes réglages ; l'annulation rend la console d'avant |
 | P11 | Déposer un `.rekafx` sur la fenêtre, et un dossier dans la liste de la bibliothèque | la chaîne s'ouvre ; le dossier s'ajoute |
 | P12 | Passer les six thèmes, une fenêtre de plugin et une plaque détachée ouvertes, puis relancer | tout change aussitôt, le choix est retrouvé |
+| P13 | Ouvrir un vrai `.rpp`, « Répartir dans l'ordre », envoyer un VST sur un bus d'effets, CHARGER | mêmes effets et mêmes réglages que dans REAPER ; Annuler rend la console d'avant |
+| P14 | Sous Windows, plusieurs VST2 du commerce : fenêtre, son, scène enregistrée et rouverte | ils se comportent comme les VST3 |
 
 ## 5. Studio et platines, avec une vraie carte son
 

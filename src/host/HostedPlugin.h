@@ -12,10 +12,10 @@ namespace c1202
 class HostedPlugin final : public IRackEffect, private juce::AudioProcessorListener, private juce::AudioPlayHead
 {
 public:
-    explicit HostedPlugin (std::unique_ptr<juce::AudioPluginInstance>);
+    HostedPlugin (std::unique_ptr<juce::AudioPluginInstance>, const juce::String& name);
     ~HostedPlugin() override;
 
-    std::string name() const override { return plugin->getName().toStdString(); }
+    std::string name() const override { return displayName; }
     void prepare (double sampleRate, int maxBlockSize) override;
     void process (float* const* stereo, int numSamples) noexcept override;
     int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
@@ -32,6 +32,7 @@ private:
     juce::Optional<PositionInfo> getPosition() const override;
 
     std::unique_ptr<juce::AudioPluginInstance> plugin;
+    const std::string displayName;
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
     std::atomic<int> latency { 0 };

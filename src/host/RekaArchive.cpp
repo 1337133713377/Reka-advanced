@@ -4,6 +4,8 @@ namespace c1202
 {
 namespace
 {
+constexpr juce::int64 kMaxProject = 256 << 20; // les réglages des plugins y sont écrits en toutes lettres
+
 reka::ArchiveReader readerOf (juce::ZipFile& zip)
 {
     return [&zip] (const char* name, std::size_t limit) -> reka::Member
@@ -38,6 +40,14 @@ reka::LoadResult loadRekaFile (const juce::File& file)
 {
     if (auto error = whyUnreadable (file); ! error.empty())
         return { {}, std::move (error) };
+    if (file.hasFileExtension ("rpp"))
+    {
+        if (file.getSize() > kMaxProject)
+            return { {}, "Ce projet REAPER est trop gros." };
+        juce::MemoryBlock text;
+        file.loadFileAsData (text);
+        return reka::readProject ({ static_cast<const char*> (text.getData()), text.getSize() }, file.getFileNameWithoutExtension().toStdString());
+    }
     juce::ZipFile zip (file);
     if (zip.getNumEntries() == 0)
         return { {}, "Ce fichier ne vient pas de REKA, ou il est abîmé." };

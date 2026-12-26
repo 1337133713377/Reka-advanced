@@ -15,9 +15,16 @@ cette contrainte.
 - **Une scène est un `.reka`, mais pas une sauvegarde de REKA.** Même archive, autre contenu : REKA refuse le fichier avec un message clair. Le lui
   faire accepter obligerait à inventer des niveaux et des réglages, et son import remplacerait ceux de la personne.
 - **Seules les chaînes d'effets sont reprises**, pas les niveaux ni les sorties : les deux consoles n'ont pas les mêmes voies.
-- **VST2** : reconnu et listé, chargé seulement dans une version compilée avec son SDK.
 - **Pas d'association de fichiers** : un `.reka` s'ouvre depuis l'application ou en le déposant sur sa fenêtre, pas d'un double-clic dans
   l'explorateur.
+
+## Projets REAPER
+
+- **Seuls les effets VST3 et VST2 sont repris**, piste par piste. Ni clips, ni volumes, ni envois, ni automations : REKA Advanced n'est pas REAPER.
+- Les effets rangés dans un conteneur de REAPER sont mis à la suite des autres. Ceux de l'entrée d'une piste ne sont pas repris.
+- Un VST2 qui n'enregistre pas ses réglages d'un bloc retrouve la valeur de chacun de ses paramètres.
+- Les réglages passent d'un ordinateur à l'autre tant que le plugin est le même. Certains plugins changent de format entre leur version VST2 et
+  VST3 : la version installée doit être celle du projet.
 
 ## Lecteur de musique
 
@@ -34,13 +41,15 @@ cette contrainte.
 
 ## VST2
 
-Steinberg ne délivre plus de licence VST2 depuis 2018 et son SDK ne peut pas être redistribué. Le
-dépôt ne le contient donc pas, et n'indique pas où le trouver.
+Steinberg ne délivre plus de licence VST2 depuis 2018 et ne distribue plus son SDK. **Le dépôt n'en contient aucun fichier.** Il a sa propre
+description de l'interface, écrite pour REKA Advanced : les nombres et les structures dont un hôte a besoin
+(`src/host/vst2`), comme [REKA](https://github.com/1337133713377/reka) en a déjà une. JUCE s'en sert pour charger les plugins.
 
-- Sans SDK : VST3 seul. L'application le dit dans Réglages, et une scène contenant un VST2 reste lisible.
-- Avec un SDK obtenu sous une licence encore valable : `-DREKA_ADVANCED_VST2_SDK_DIR=<dossier>`.
-
-Le code VST2 passe par JUCE, comme le VST3, mais **il n'a pas été compilé ni testé** faute de SDK.
+- C'est un choix courant chez les logiciels libres, mais pas une autorisation de Steinberg. Avant une distribution commerciale, faites-le
+  vérifier par un juriste. Pour s'en passer, il suffit de retirer `JUCE_PLUGINHOST_VST` de `src/host/CMakeLists.txt`.
+- **64 bits seulement.** Charger un plugin 32 bits demanderait un second programme et un pont entre les deux.
+- **Essayé** avec 214 plugins libres sous Linux : son, réglages enregistrés puis relus, et 16 fenêtres ouvertes. Sous Windows, avec les plugins de test
+  de la CI seulement.
 
 ## Interfaces de plugins sous Linux : X11 ou Wayland
 

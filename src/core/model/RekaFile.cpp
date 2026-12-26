@@ -228,7 +228,7 @@ void readBackup (const ArchiveReader& archive, Document& doc, std::string kind)
         for (std::size_t t = 0; t < tracks.size() && doc.strips.size() < kMaxStrips; ++t)
             if (! used[t] && ! tracks[t].effects.empty())
             {
-                doc.strips.push_back ({ tracks[t].name, kUnassigned, tracks[t].enabled, std::move (tracks[t].effects) });
+                doc.strips.push_back ({ tracks[t].name, kUnassigned, tracks[t].enabled, std::move (tracks[t].effects), false });
                 unreadable += tracks[t].unreadableStates;
             }
         for (auto& s : doc.strips)
@@ -320,7 +320,7 @@ std::vector<Strip> pluginsOf (const ConsoleState& s)
     std::vector<Strip> strips;
     const auto add = [&strips] (const std::string& name, int strip, std::initializer_list<const RackState*> racks)
     {
-        Strip result { name, strip, true, {} };
+        Strip result { name, strip, true, {}, false };
         for (const auto* rack : racks)
             for (const auto& slot : rack->slots)
                 if (slot.kind == SlotState::Kind::plugin)
@@ -380,6 +380,60 @@ LoadResult read (const ArchiveReader& archive, const std::string& fileName)
     catch (const std::exception&) // mémoire épuisée par un fichier piégé
     {
         return { {}, "Ce fichier de REKA est abîmé." };
+    }
+}
+
+LoadResult readProject (std::string_view text, const std::string& fileName)
+{
+    try
+    {
+        if (! isReaperProject (text))
+            throw Failure { "Ce fichier n'est pas un projet REAPER, ou il est abîmé." };
+        Document doc;
+        doc.isBackup = doc.isProject = true;
+        doc.name     = cleanText (fileName, 60);
+        doc.host     = "reaper";
+        int leftOut = 0, instruments = 0, unreadable = 0, lost = 0;
+        for (auto& track : readReaperProject (text))
+        {
+            Strip strip { std::move (track.name), kUnassigned, track.enabled, {}, track.isMaster };
+            for (auto& effect : track.effects)
+                if (effect.instrument)
+                    ++instruments;
+                else if (! effect.isPlugin())
+                    ++leftOut;
+                else
+                    strip.effects.push_back (std::move (effect));
+            if (strip.effects.empty())
+                continue;
+            const auto room = doc.strips.size() < kMaxTracks ? kMaxEffects : 0;
+            if (strip.effects.size() > room)
+            {
+                lost += (int) (strip.effects.size() - room);
+                strip.effects.resize (room);
+                if (room == 0)
+                    continue;
+            }
+            unreadable += (int) std::ranges::count_if (strip.effects, [] (const Effect& e) { return e.state.empty(); });
+            doc.strips.push_back (std::move (strip));
+        }
+        if (leftOut > 0)
+            doc.notes.push_back (plural (leftOut, "effet laissé de côté, qui n'est pas un VST", "effets laissés de côté, qui ne sont pas des VST"));
+        if (lost > 0)
+            doc.notes.push_back (plural (lost, "VST en trop, laissé de côté", "VST en trop, laissés de côté") + " : " + std::to_string (kMaxEffects) + " par piste et " + std::to_string (kMaxTracks) + " pistes au plus");
+        if (instruments > 0)
+            doc.notes.push_back (plural (instruments, "instrument laissé de côté", "instruments laissés de côté"));
+        if (unreadable > 0)
+            doc.notes.push_back (plural (unreadable, "VST sans réglages lisibles : il reprendra ceux d'origine", "VST sans réglages lisibles : ils reprendront ceux d'origine"));
+        return { std::move (doc), {} };
+    }
+    catch (const Failure& failure)
+    {
+        return { {}, failure.message };
+    }
+    catch (const std::exception&) // mémoire épuisée par un fichier piégé
+    {
+        return { {}, "Ce projet REAPER est abîmé." };
     }
 }
 

@@ -5,7 +5,6 @@
 #include "core/util/Base64.h"
 #include "host/ChainCatalog.h"
 #include "host/ChainImport.h"
-#include "host/PluginFormats.h"
 #include "host/RekaArchive.h"
 #include "routing/SimulatedBackend.h"
 
@@ -55,7 +54,7 @@ TEST_CASE_FIXTURE (HostFixture, "une sauvegarde de REKA revient dans la console 
     CHECK (rack.slots[2].plugin.name == "Absent");
     CHECK_FALSE (rack.slots[2].pluginState.empty()); // gardé pour le jour où le plugin sera là
     CHECK (ChainImporter (host.catalog()).presenceOf (doc.strips[0].effects[0]) == EffectPresence::ready);
-    CHECK (ChainImporter (host.catalog()).presenceOf (doc.strips[0].effects[2]) == (kVst2Supported ? EffectPresence::missing : EffectPresence::unsupported));
+    CHECK (ChainImporter (host.catalog()).presenceOf (doc.strips[0].effects[2]) == EffectPresence::missing);
     CHECK (ChainImporter (host.catalog()).rack (doc.strips[2]).bypass);
 
     SimulatedBackend backend;
@@ -105,6 +104,54 @@ TEST_CASE_FIXTURE (HostFixture, "une chaîne partagée et un projet REAPER donne
     REQUIRE (effect != nullptr);
     CHECK (gainOf (*effect) == doctest::Approx (0.13f)); // 0,125, au pas de ce réglage
     CHECK (strips[6].name == "Ailleurs");
+}
+
+TEST_CASE_FIXTURE (HostFixture, "un projet REAPER se répartit sur les voies, VST2 et VST3 avec leurs réglages")
+{
+    install (C1202_TEST_PLUGIN);
+    install (C1202_TEST_VST2_GAIN);
+    install (C1202_TEST_VST2_BLOC);
+    PluginHost host (data);
+    scan (host);
+    const auto result = loadRekaFile (sampleFile ("projet.rpp"));
+    CAPTURE (result.error);
+    REQUIRE (result);
+    const auto& strips = result.document->strips;
+    REQUIRE (strips.size() == 4); // ni la piste vide, ni celle de l'instrument
+    CHECK (strips[0].name == "Voix principale");
+    CHECK_FALSE (strips[1].enabled);
+    CHECK (strips[3].isMaster);
+    CHECK (result.document->notes.size() == 2);
+
+    const ChainImporter importer (host.catalog());
+    const auto level = [&host] (SlotState slot)
+    {
+        std::string error;
+        const auto effect = host.loadPlugin (slot, error);
+        CAPTURE (error);
+        REQUIRE (effect != nullptr);
+        effect->prepare (48000.0, 256);
+        std::vector<float> l (256, 1.0f), r (256, 1.0f);
+        float* stereo[2] { l.data(), r.data() };
+        for (int i = 0; i < 4; ++i)
+        {
+            std::ranges::fill (l, 1.0f);
+            effect->process (stereo, 256);
+        }
+        return l[200];
+    };
+    const auto voice = importer.rack (strips[0]);
+    REQUIRE (voice.slots.size() == 2);
+    CHECK (voice.slots[0].plugin.name == "Vieux Gain");
+    CHECK (level (voice.slots[0]) == doctest::Approx (0.75f)); // un VST2 qui donne ses paramètres un à un
+    CHECK (level (voice.slots[1]) == doctest::Approx (0.25f)); // un VST3
+    const auto guitar = importer.rack (strips[1]);
+    REQUIRE (guitar.slots.size() == 2);
+    CHECK (guitar.bypass);
+    CHECK (guitar.slots[0].bypass);
+    CHECK (level (guitar.slots[0]) == doctest::Approx (0.625f)); // un VST2 qui donne un bloc
+    CHECK (importer.presenceOf (strips[1].effects[1]) == EffectPresence::missing);
+    CHECK (level (importer.rack (strips[3]).slots.at (0)) == doctest::Approx (0.5f));
 }
 
 TEST_CASE ("Banana et Equalizer APO")

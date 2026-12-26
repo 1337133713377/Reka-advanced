@@ -8,8 +8,8 @@
 
 namespace c1202::scan
 {
-enum class FileKind { vst3, vst2, reka, rekafx };
-inline constexpr int kNumKinds = 4;
+enum class FileKind { vst3, vst2, reka, rekafx, rpp }; // .rpp : projet REAPER
+inline constexpr int kNumKinds = 5;
 
 using NameView = std::basic_string_view<std::filesystem::path::value_type>;
 

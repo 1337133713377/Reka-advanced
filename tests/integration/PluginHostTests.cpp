@@ -1,4 +1,4 @@
-// Hébergement VST3 de bout en bout : analyse, plantages, chargement, audio, état, fenêtres.
+// Hébergement VST2 et VST3 de bout en bout : analyse, plantages, chargement, audio, état, fenêtres.
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 
@@ -105,6 +105,62 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
     }
     else
         MESSAGE ("pas d'écran : fenêtre non testée");
+}
+
+TEST_CASE ("un VST2 se charge, traite le son et retrouve ses réglages")
+{
+    Fixture f;
+    f.install (C1202_TEST_VST2_GAIN);
+    f.install (C1202_TEST_VST2_BLOC);
+    PluginHost host (f.data);
+    f.scan (host);
+    CHECK (host.catalog().blocked().empty());
+    const auto plugins = host.catalog().plugins();
+    REQUIRE (plugins.size() == 2);
+    for (const auto& description : plugins)
+    {
+        CAPTURE (description.name);
+        CHECK (description.pluginFormatName == "VST");
+        CHECK (juce::StringArray { "Vieux Gain", "Vieux Bloc" }.contains (description.name)); // et non celui du fichier
+        CHECK (description.manufacturerName == "REKA Advanced");
+        CHECK_FALSE (description.isInstrument);
+        auto slot = PluginHost::slotFor (description);
+        std::string error;
+        const auto effect = host.loadPlugin (slot, error);
+        CAPTURE (error);
+        REQUIRE (effect != nullptr);
+
+        constexpr int kBlock = 128;
+        const auto level = [] (IRackEffect& e)
+        {
+            std::vector<float> l (kBlock, 1.0f), r (kBlock, -1.0f);
+            float* stereo[2] { l.data(), r.data() };
+            e.process (stereo, kBlock);
+            CHECK (r[5] == -l[5]);
+            return l[5];
+        };
+        effect->prepare (48000.0, kBlock);
+        CHECK (effect->latencySamples() == 32);
+        CHECK (level (*effect) == doctest::Approx (0.5f));
+
+        dynamic_cast<HostedPlugin&> (*effect).instance().getParameters()[0]->setValue (0.75f);
+        CHECK (level (*effect) == doctest::Approx (0.75f));
+        slot.pluginState = effect->saveState();
+        const auto second = host.loadPlugin (slot, error);
+        REQUIRE (second != nullptr);
+        second->prepare (44100.0, kBlock);
+        CHECK (level (*second) == doctest::Approx (0.75f));
+        CHECK (second->name() == description.name.toStdString());
+
+        if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+            continue;
+        PluginWindows windows;
+        windows.show (*effect, "Test");
+        pumpUntil ([] { return false; }, 200);
+        CHECK (windows.isOpen (*effect));
+        windows.close (*effect);
+        CHECK_FALSE (windows.isOpen (*effect));
+    }
 }
 
 TEST_CASE ("une scène venue de l'autre OS retrouve le plugin ; un plugin absent est expliqué")

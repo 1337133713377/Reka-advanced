@@ -1,6 +1,6 @@
-// La bibliothèque montrée à l'utilisateur : plugins VST2 et VST3, scènes et sauvegardes .reka, chaînes .rekafx, dans une seule
-// liste. La recherche porte sur le nom, l'éditeur, le dossier et les effets contenus, sans accents ni majuscules ; les
-// textes sont préparés une fois pour toutes, une frappe ne coûte donc qu'un parcours.
+// La bibliothèque montrée à l'utilisateur : plugins VST2 et VST3, scènes et sauvegardes .reka, chaînes .rekafx et projets
+// REAPER .rpp, dans une seule liste. La recherche porte sur le nom, l'éditeur, le dossier et les effets contenus, sans
+// accents ni majuscules ; les textes sont préparés une fois pour toutes, une frappe ne coûte donc qu'un parcours.
 #pragma once
 
 #include "core/scan/ScanFilter.h"
@@ -18,7 +18,6 @@ struct LibraryItem
     {
         ready,
         pending,     // trouvé, pas encore vérifié
-        unsupported, // VST2, dans une version compilée sans lui
         blocked      // abîmé, incomplet, ou qui a planté pendant l'analyse
     };
 
@@ -32,7 +31,7 @@ struct LibraryItem
     std::string id;                    // du plugin, quand un fichier en contient plusieurs
     bool scene = false;                // .reka enregistré par REKA Advanced : toute la console
 
-    bool isChain() const noexcept { return kind == scan::FileKind::reka || kind == scan::FileKind::rekafx; }
+    bool isChain() const noexcept { return kind != scan::FileKind::vst3 && kind != scan::FileKind::vst2; }
 };
 
 const char* kindName (scan::FileKind); // « VST3 », « .rekafx »...
@@ -43,7 +42,7 @@ struct LibraryQuery
 
     std::string text;   // tous les mots doivent s'y trouver
     std::string folder; // vide : partout ; sinon ce dossier et ses sous-dossiers
-    std::array<bool, scan::kNumKinds> kinds { true, true, true, true };
+    std::array<bool, scan::kNumKinds> kinds { true, true, true, true, true };
     Sort sort = Sort::name;
     bool descending = false;
 

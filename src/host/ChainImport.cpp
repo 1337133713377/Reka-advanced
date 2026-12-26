@@ -1,6 +1,5 @@
 #include "ChainImport.h"
 
-#include "PluginFormats.h"
 #include "core/util/Base64.h"
 #include "core/util/TextFold.h"
 
@@ -178,7 +177,7 @@ const juce::PluginDescription* ChainImporter::findInstalled (const reka::Effect&
 
 EffectPresence ChainImporter::presenceOf (const reka::Effect& effect) const
 {
-    if (! effect.isPlugin() || (effect.kind == "VST2" && ! kVst2Supported))
+    if (! effect.isPlugin())
         return EffectPresence::unsupported;
     return findInstalled (effect) != nullptr ? EffectPresence::ready : EffectPresence::missing;
 }

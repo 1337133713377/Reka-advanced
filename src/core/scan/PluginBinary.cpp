@@ -55,6 +55,9 @@ std::string_view textAt (const std::vector<char>& data, std::size_t offset)
     return end == nullptr ? std::string_view() : std::string_view (start, (std::size_t) (end - start));
 }
 
+// Les VST2 d'avant la version 2.4 n'exportent que « main », comme bien d'autres programmes : ils n'exportent alors que lui, ou presque.
+constexpr int kFewExports = 4;
+
 void noteExport (PluginBinary& info, std::string_view name)
 {
     info.vst2 = info.vst2 || name == "VSTPluginMain";
@@ -100,7 +103,7 @@ std::optional<PluginBinary> readPe (Reader& file, std::uint32_t headerAt)
         {
             const auto name = textAt (table, std::size_t { at<std::uint32_t> (table, std::size_t { namesAt } - exportsAt + i * std::size_t { 4 }) } - exportsAt);
             noteExport (info, name);
-            info.vst2 = info.vst2 || (count <= 4 && name == "main"); // plugins d'avant le SDK 2.4
+            info.vst2 = info.vst2 || (count <= kFewExports && name == "main");
         }
         return info;
     }
@@ -137,9 +140,18 @@ std::optional<PluginBinary> readElf (Reader& file, const std::vector<char>& head
         if (! file.read (at<std::uint64_t> (sections, base + 24), (std::size_t) std::min<std::uint64_t> (at<std::uint64_t> (sections, base + 32), kMaxTable), symbols)
             || ! file.read (at<std::uint64_t> (sections, names + 24), (std::size_t) std::min<std::uint64_t> (at<std::uint64_t> (sections, names + 32), kMaxTable), strings))
             return std::nullopt;
+        int count = 0;
+        bool hasMain = false;
         for (std::size_t i = 0; i + 24 <= symbols.size(); i += 24)
-            if (at<std::uint16_t> (symbols, i + 6) != 0) // défini ici, et non demandé à une autre bibliothèque
-                noteExport (info, textAt (strings, at<std::uint32_t> (symbols, i)));
+        {
+            if (at<std::uint16_t> (symbols, i + 6) == 0) // demandé à une autre bibliothèque
+                continue;
+            const auto name = textAt (strings, at<std::uint32_t> (symbols, i));
+            noteExport (info, name);
+            count  += at<std::uint8_t> (symbols, i + 4) >> 4 == 1 ? 1 : 0; // sans ce que le compilateur ajoute de lui-même
+            hasMain = hasMain || name == "main";
+        }
+        info.vst2 = info.vst2 || (hasMain && count <= kFewExports); // Distrho, entre autres
         return info;
     }
     return info;
@@ -155,6 +167,18 @@ constexpr auto kThisSystem = PluginBinary::System::windows;
 #else
 constexpr auto kThisSystem = PluginBinary::System::linux;
 #endif
+
+// Un programme d'un autre système ou d'un autre processeur ne se chargera jamais.
+std::string whyForeign (const std::optional<PluginBinary>& info)
+{
+    if (! info)
+        return "Fichier endommagé ou illisible.";
+    if (info->system != kThisSystem)
+        return info->system == PluginBinary::System::windows ? "Plugin Windows : il ne se charge pas sous Linux." : "Plugin Linux : il ne se charge pas sous Windows.";
+    if (info->machine == PluginBinary::Machine::x86)
+        return "Plugin 32 bits : non pris en charge. Installez sa version 64 bits si elle existe.";
+    return info->runsHere() ? std::string() : "Prévu pour un autre processeur.";
+}
 } // namespace
 
 bool PluginBinary::runsHere() const noexcept { return system == kThisSystem && machine == kThisMachine; }
@@ -197,16 +221,10 @@ std::string vst3Problem (const std::filesystem::path& path)
         }
     }
     const auto info = readPluginBinary (binary);
-    if (! info)
-        return "Fichier endommagé ou illisible.";
-    if (info->system != kThisSystem)
-        return info->system == PluginBinary::System::windows ? "Plugin Windows : il ne se charge pas sous Linux." : "Plugin Linux : il ne se charge pas sous Windows.";
-    if (info->machine == PluginBinary::Machine::x86)
-        return "Plugin 32 bits : non pris en charge.";
-    if (! info->runsHere())
-        return "Prévu pour un autre processeur.";
-    if (! info->vst3)
-        return "Ce fichier porte le nom d'un VST3, mais n'en est pas un.";
-    return {};
+    if (auto problem = whyForeign (info); ! problem.empty())
+        return problem;
+    return info->vst3 ? std::string() : "Ce fichier porte le nom d'un VST3, mais n'en est pas un.";
 }
+
+std::string vst2Problem (const std::filesystem::path& path) { return whyForeign (readPluginBinary (path)); }
 } // namespace c1202::scan

@@ -68,7 +68,6 @@ mais résiste moins bien à la charge.
 | `REKA_ADVANCED_VERSION` | vide | numéro de version, posé par la CI ; vide : celui de `project()` |
 | `REKA_ADVANCED_BUILD` | `0` | numéro de compilation, posé par la CI ; `0` : pas de mise à jour automatique |
 | `REKA_ADVANCED_FEED` | release `build-latest` | où chercher les mises à jour |
-| `REKA_ADVANCED_VST2_SDK_DIR` | vide | active VST2 ; voir [COMPROMIS.md](COMPROMIS.md) |
 
 ## Numéro de version
 

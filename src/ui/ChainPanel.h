@@ -1,5 +1,6 @@
-// Un fichier .reka ou .rekafx, prêt à être chargé : ses effets, ceux qui manquent sur cet ordinateur, et la voie que
-// chaque chaîne va rejoindre. Rien ne change dans la console avant le bouton CHARGER.
+// Un fichier .reka, .rekafx ou .rpp, prêt à être chargé : ses effets, ceux qui manquent sur cet ordinateur, et la voie que
+// chaque entrée ou piste va rejoindre. Un clic sur un effet lui donne une autre voie, ou l'écarte. Rien ne change dans la
+// console avant le bouton CHARGER.
 #pragma once
 
 #include "Theme.h"
@@ -25,6 +26,7 @@ public:
 private:
     class StripRow;
     void updateButton();
+    void spread(); // une piste par voie, dans l'ordre
     void load();
 
     PluginHost& host;
@@ -34,6 +36,7 @@ private:
     juce::Component list;
     juce::Viewport viewport;
     juce::ToggleButton replace { utf8 ("Remplacer les effets déjà en place") };
+    juce::TextButton inOrder { utf8 ("Répartir dans l'ordre") }, nowhere { "Tout retirer" };
     juce::TextButton cancel { "Annuler" }, confirm { "CHARGER" };
 };
 } // namespace c1202::ui

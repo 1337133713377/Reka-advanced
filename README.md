@@ -18,10 +18,12 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 - **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes.
 - **VST dans chaque colonne** : voies, retour USB, quatre bus d'effets et master. Les effets
   s'ajoutent, se glissent d'une colonne à l'autre, en série ou en parallèle, latence compensée.
-- **Bibliothèque** : tous vos VST et toutes vos chaînes REKA, trouvés en un instant dans vos dossiers ou sur tout le PC,
+- **VST3 et VST2** : les deux se chargent, en 64 bits, sans rien ajouter.
+- **Bibliothèque** : tous vos VST, toutes vos chaînes REKA et tous vos projets REAPER, trouvés en un instant dans vos dossiers ou sur tout le PC,
   avec recherche immédiate.
 - **Fichiers `.reka` et `.rekafx`** : les chaînes d'effets de [REKA](https://github.com/1337133713377/reka) s'ouvrent
   ici, plugins et réglages compris. **Ctrl+S** enregistre toute votre console dans un `.reka`.
+- **Projets REAPER (`.rpp`)** : l'application en sort les VST, avec leurs réglages, et vous les répartissez sur les colonnes de votre choix.
 - **Lecteur de musique** : sous le logo, la pochette, le titre et l'artiste de ce qui joue dans Spotify, Deezer ou le navigateur,
   avec précédent, pause et suivant.
 - **Studio** : pistes, clips, enregistrement, automation et export, à la manière d'un Cubase simplifié.
@@ -36,7 +38,7 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 - **Six thèmes** : sombre, clair, néon, bois, nordique ou à fort contraste, appliqués d'un clic à toute l'application.
 - **Toujours à jour** : une nouvelle version est signalée en bas à droite, et s'installe d'un clic.
 
-[Installer](#installer) · [Bibliothèque](#trouver-ses-vst) · [Fichiers .reka](#ouvrir-un-fichier-reka) · [Thèmes](#thèmes) ·
+[Installer](#installer) · [Bibliothèque](#trouver-ses-vst) · [Fichiers .reka](#ouvrir-un-fichier-reka) · [Projets REAPER](#ouvrir-un-projet-reaper) · [Thèmes](#thèmes) ·
 [Studio](#studio) · [Platines DJ](#platines-dj) · [Raccourcis](#raccourcis) · [Compiler](#compiler) · [Documentation](#documentation) · [Licence](#licence)
 
 ## Trouver ses VST
@@ -49,8 +51,8 @@ Bouton **Bibliothèque**, ou **Ctrl+L**.
    cochez **Scanner tout le PC**, tous les disques de l'ordinateur sont parcourus.
 2. **ANALYSER** (F5). La progression, le nombre d'éléments trouvés, le chemin en cours de lecture et le temps écoulé s'affichent
    en direct. **ANNULER** arrête tout, et garde ce qui est déjà trouvé. La console continue de jouer pendant ce temps.
-3. **Chercher.** Tapez un nom, un éditeur, un dossier, ou un effet contenu dans une chaîne. Les boutons VST3, VST2, .reka et
-   .rekafx filtrent par type, le menu par dossier, et un clic sur une colonne trie.
+3. **Chercher.** Tapez un nom, un éditeur, un dossier, ou un effet contenu dans une chaîne. Les boutons VST3, VST2, .reka,
+   .rekafx et .rpp filtrent par type, le menu par dossier, et un clic sur une colonne trie.
 4. **Utiliser.** Double-clic ou Entrée : un plugin rejoint la voie de votre choix, une chaîne s'ouvre.
 
 | | |
@@ -78,6 +80,18 @@ REAPER ou Equalizer APO s'ouvrent aussi ; les effets propres à ces logiciels, e
 
 **Ctrl+S** enregistre aussi vos propres scènes en `.reka` : toute la console, à rouvrir ou à partager. Elles s'ouvrent dans
 REKA Advanced, à partir de la version 0.0.3, mais pas dans REKA, dont la console est différente.
+
+## Ouvrir un projet REAPER
+
+![Répartir les VST d'un projet REAPER](docs/images/projet-reaper.png)
+
+**Ctrl+O**, un double-clic dans la bibliothèque, ou déposez le `.rpp` sur la fenêtre. Seuls les effets **VST3 et VST2** sont pris, avec
+leurs réglages, leur ordre et leur bypass.
+
+- **Une piste, une voie** : choisissez la colonne de chaque piste. **Répartir dans l'ordre** met la piste 1 sur la voie 1, la 2 sur
+  la voie 2, et ainsi de suite.
+- **Un seul VST ailleurs** : cliquez dessus et donnez-lui une autre colonne, un bus d'effets par exemple.
+- **CHARGER** : tout se met en place. **Annuler** revient en arrière. Le projet REAPER n'est jamais modifié.
 
 ## Thèmes
 
@@ -200,7 +214,7 @@ Options, dépannage et compilation hors ligne : [BUILD.md](docs/BUILD.md).
 
 Les premières versions : le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
 essayer avec de vraies cartes son. La logique Voicemeeter, Banana et Potato, est testée contre un simulateur, **pas encore
-contre un vrai Voicemeeter** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
+contre un vrai Voicemeeter**. Les VST2 sont essayés avec 214 vrais plugins sous Linux, et avec des plugins de test sous Windows. Le détail est dans le plan de tests.
 
 ## Licence
 

@@ -59,7 +59,7 @@ inline std::vector<char> fakeElf (const std::vector<std::string>& exports, uint1
     for (size_t i = 0; i < exports.size(); ++i)
     {
         const auto at = b.append (exports[i]);
-        b.put<uint32_t> (kSymbols + (i + 1) * 24, (uint32_t) (at - strings)).put<uint16_t> (kSymbols + (i + 1) * 24 + 6, 1);
+        b.put<uint32_t> (kSymbols + (i + 1) * 24, (uint32_t) (at - strings)).put<uint8_t> (kSymbols + (i + 1) * 24 + 4, 0x12).put<uint16_t> (kSymbols + (i + 1) * 24 + 6, 1);
     }
     b.put<uint32_t> (kSections + 64 + 4, 11).put<uint64_t> (kSections + 64 + 24, kSymbols).put<uint64_t> (kSections + 64 + 32, (exports.size() + 1) * 24).put<uint32_t> (kSections + 64 + 40, 2);
     b.put<uint32_t> (kSections + 128 + 4, 3).put<uint64_t> (kSections + 128 + 24, strings).put<uint64_t> (kSections + 128 + 32, b.data.size() - strings);

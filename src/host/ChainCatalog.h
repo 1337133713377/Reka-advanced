@@ -1,8 +1,9 @@
-// Fichiers .reka et .rekafx trouvés sur cet ordinateur, avec la liste de leurs effets. Les réglages n'y sont pas : ils
-// sont relus dans le fichier au moment de le charger. Sur le thread de messages uniquement.
+// Fichiers .reka, .rekafx et .rpp trouvés sur cet ordinateur, avec la liste de leurs effets. Les réglages n'y
+// sont pas : ils sont relus dans le fichier au moment de le charger. Sur le thread de messages uniquement.
 #pragma once
 
 #include "core/model/RekaFile.h"
+#include "core/scan/ScanFilter.h"
 
 #include <juce_core/juce_core.h>
 
@@ -32,6 +33,7 @@ public:
     std::uint32_t revision() const noexcept { return changes; }
     void save(); // sans effet si rien n'a changé
 
+    static scan::FileKind kindOf (const juce::String& path); // d'après son extension
     static Entry read (const juce::File&); // ouvre le fichier ; de n'importe quel thread
 
 private:

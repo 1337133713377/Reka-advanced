@@ -22,7 +22,7 @@ namespace c1202
 {
 namespace
 {
-constexpr char kCacheMark[] = "REKA-ANALYSE-1";
+constexpr char kCacheMark[] = "REKA-ANALYSE-2";
 constexpr double kExploringShare = 0.6; // part du parcours dans la barre d'avancement
 
 juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
@@ -111,7 +111,7 @@ juce::StringArray PluginScanner::standardFolders() const
     for (int i = 0; i < paths.getNumPaths(); ++i)
         folders.addIfNotAlreadyThere (paths[i].getFullPathName());
 
-    // Les VST2, même si cette version ne les charge pas : la bibliothèque les montre.
+    // Les dossiers de VST2 que JUCE ne connaît pas.
    #if JUCE_WINDOWS
     const auto programs = juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory);
     for (const auto* name : { "VSTPlugins", "Steinberg\\VSTPlugins", "Common Files\\VST2", "Common Files\\Steinberg\\VST2" })
@@ -141,8 +141,6 @@ void PluginScanner::run()
         for (const auto& f : found)
         {
             if (! isPlugin (f.kind) || threadShouldExit())
-                continue;
-            if (f.kind == scan::FileKind::vst2 && ! kVst2Supported)
                 continue;
             Candidate c { formatOf (f.kind), utf8 (fromFoundPath (f.path)), 0, f.modified };
             c.stamp = PluginCatalog::stampOf (juce::File (c.path));
@@ -217,7 +215,7 @@ bool PluginScanner::explore (std::vector<scan::FoundFile>& found)
     for (const auto& [path, stamp] : knownPlugins)
         check (path, path.endsWithIgnoreCase (".vst3") ? scan::FileKind::vst3 : scan::FileKind::vst2);
     for (const auto& [path, stamp] : knownChains)
-        check (path, path.endsWithIgnoreCase (".rekafx") ? scan::FileKind::rekafx : scan::FileKind::reka);
+        check (path, ChainCatalog::kindOf (path));
     const std::scoped_lock lock (mutex);
     gone.addArray (lost);
     return true;
@@ -289,12 +287,12 @@ PluginScanner::Outcome PluginScanner::openInChild (const Candidate& candidate)
     auto& file = outcome.file;
 
     // Un fichier qui n'est manifestement pas un plugin d'ici ne mérite pas un processus.
-    if (candidate.format == "VST3")
-        if (const auto problem = scan::vst3Problem (toPath (candidate.path.toStdString())); ! problem.empty())
-        {
-            file.problem = utf8 (problem);
-            return outcome;
-        }
+    const auto path = toPath (candidate.path.toStdString());
+    if (const auto problem = candidate.format == "VST3" ? scan::vst3Problem (path) : scan::vst2Problem (path); ! problem.empty())
+    {
+        file.problem = utf8 (problem);
+        return outcome;
+    }
 
     // Le résultat passe par un fichier : beaucoup de plugins écrivent n'importe quoi sur la sortie standard.
     const juce::TemporaryFile output (".xml");
@@ -436,8 +434,13 @@ std::optional<int> PluginScanner::runChildIfRequested (const juce::StringArray& 
             juce::OwnedArray<juce::PluginDescription> found;
             format->findAllTypesForFile (found, arguments[flag + 2]);
             juce::XmlElement xml ("SCAN");
-            for (const auto* d : found)
+            for (auto* d : found)
+            {
+                // Pour un VST2, JUCE prend le nom du fichier : « libMultiEncoder » au lieu de « MultiEncoder ».
+                if (d->pluginFormatName == "VST" && ! d->hasSharedContainer)
+                    std::swap (d->name, d->descriptiveName);
                 xml.addChildElement (d->createXml().release());
+            }
             return xml.writeTo (juce::File (arguments[flag + 3])) ? 0 : 3;
         }
     return 4;

@@ -82,6 +82,8 @@ std::optional<FileKind> kindOf (NameView name, bool isFolder)
         return FileKind::reka;
     if (endsWith (name, ".rekafx"))
         return FileKind::rekafx;
+    if (endsWith (name, ".rpp"))
+        return FileKind::rpp;
    #if defined(_WIN32)
     if (endsWith (name, ".dll"))
    #else
