@@ -34,6 +34,10 @@ public:
     // Correction du casque ou des enceintes branchés sur A1..A5. Dernier maillon : un enregistrement n'en garde rien.
     using OutputEqs = std::array<EqSettings, kNumHardwareBuses>;
     void setOutputEqs (const OutputEqs& eqs) { outputEqs.write (eqs); }
+    // Les plugins calculent à part, avec une marge (voir Rack). Vrai au départ.
+    void setPluginsProtected (bool);
+    bool pluginsProtected() const noexcept { return protectPlugins; }
+    std::uint32_t lateCount() const noexcept; // retards de plugins rattrapés
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
     Rack& fxRack (int bus) { return fxRacks[(size_t) bus]; }
     Rack& usbReturnRack() { return usbRack; }
@@ -52,8 +56,8 @@ public:
 
     float readChannelPeak (int channel) noexcept { return channelMeters[(size_t) channel].read(); }
     float readFxPeak (int bus) noexcept { return fxMeters[(size_t) bus].read(); }
-    // Part de la durée d'un bloc consommée par la console (moyenne glissante).
-    float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); }
+    // Part de la durée d'un bloc consommée par la console, ou par son rack le plus chargé (moyenne glissante).
+    float cpuLoad() const noexcept;
 
     // --- Thread audio ------------------------------------------------------------------------
     void processStrips (const StripBlock&) noexcept override;
@@ -95,11 +99,21 @@ private:
     void processChannel (size_t index, const ChannelParams&, const StripBlock&, bool usbAvailable, int maxPre, int maxPost) noexcept;
     void updateEq (Channel&, const ChannelParams&, int numSamples, bool force) noexcept;
     void welcomeGuests (const StripBlock&) noexcept;
+    template <typename Self, typename Visitor> static void forEachRack (Self& self, Visitor&& visit)
+    {
+        for (auto& r : self.preRacks) visit (r);
+        for (auto& r : self.postRacks) visit (r);
+        for (auto& r : self.fxRacks) visit (r);
+        visit (self.usbRack);
+        visit (self.master);
+    }
 
     TripleBuffer<Params> params;
     TripleBuffer<OutputEqs> outputEqs;
     std::array<ParametricEq, kNumHardwareBuses> correction;
+    std::array<dsp::PeakGuard, kNumBuses> guards;
     Params active {}; // thread audio
+    bool protectPlugins = true;
 
     std::array<Rack, spec::kNumChannels> preRacks, postRacks;
     std::array<Rack, kNumFxBuses> fxRacks;
@@ -132,6 +146,7 @@ private:
     std::vector<float> guestScratch;
     bool cueWanted = false; // PFL d'une voie, ou écoute demandée par un invité
     double blockSeconds = 0.0;
+    int period = 0; // du bloc en cours
     std::atomic<float> load { 0.0f };
     std::atomic<int> lastBlock { 0 };
 };

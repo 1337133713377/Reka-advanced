@@ -58,6 +58,7 @@ add_library(reka_advanced_core STATIC
     src/core/media/WavWriter.cpp
     src/core/rack/Rack.cpp
     src/core/rack/RackSlot.cpp
+    src/core/rack/RackWorker.cpp
     src/core/scan/DiskWalker.cpp
     src/core/scan/PluginBinary.cpp
     src/core/scan/ScanFilter.cpp

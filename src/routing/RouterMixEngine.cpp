@@ -38,11 +38,11 @@ void RouterMixEngine::process (const float* const* inputs, float* const* outputs
     lastBlock.store (numSamples, std::memory_order_relaxed);
 
     for (int offset = 0; offset < numSamples; offset += kChunk)
-        processChunk (inputs, outputs, offset, std::min (kChunk, numSamples - offset));
+        processChunk (inputs, outputs, offset, std::min (kChunk, numSamples - offset), numSamples);
     blocks.fetch_add (1, std::memory_order_relaxed);
 }
 
-void RouterMixEngine::processChunk (const float* const* inputs, float* const* outputs, int offset, int n) noexcept
+void RouterMixEngine::processChunk (const float* const* inputs, float* const* outputs, int offset, int n, int period) noexcept
 {
     const auto& p      = shared.read();
     const auto audible = audibleStrips (p.strips);
@@ -51,6 +51,7 @@ void RouterMixEngine::processChunk (const float* const* inputs, float* const* ou
 
     StripBlock stripBlock;
     stripBlock.numSamples = n;
+    stripBlock.period     = period;
     stripBlock.sampleRate = sr;
     for (size_t s = 0; s < strips.size(); ++s)
     {
@@ -72,11 +73,14 @@ void RouterMixEngine::processChunk (const float* const* inputs, float* const* ou
     busBlock.numSamples = n;
     busBlock.sampleRate = sr;
     for (size_t b = 0; b < buses.size(); ++b)
+    {
         for (size_t side = 0; side < 2; ++side)
         {
             std::fill_n (buses[b][side].data(), n, 0.0f);
             busBlock.channels[b][side] = buses[b][side].data();
         }
+        busBlock.gain[b] = faderGain (p.buses[b].gainDb);
+    }
     for (size_t s = 0; s < strips.size(); ++s)
         faders[s].mix (stripBlock.channels[s], audible[s] ? stripBlock.faderGain[s] : 0.0f, p.strips[s].routes, busBlock);
     if (console != nullptr)

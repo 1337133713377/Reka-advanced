@@ -146,6 +146,47 @@ TEST_CASE ("changer de programme en cours de route ne produit pas de saut")
     CHECK (biggestStep < 0.12f);
 }
 
+TEST_CASE ("saturation : rien ne dépasse le plafond, sans déformer ni toucher ce qui est en dessous")
+{
+    dsp::PeakGuard guard;
+    guard.prepare (test::kRate);
+    int position = 0;
+    const auto play = [&] (float level, double seconds, float ceiling = 1.0f)
+    {
+        std::vector<float> all;
+        for (int b = 0; b < (int) (seconds * test::kRate / 128); ++b)
+        {
+            std::vector<float> l (128), r (128);
+            for (size_t i = 0; i < l.size(); ++i)
+            {
+                l[i] = level * (float) std::sin (2.0 * std::numbers::pi * 200.0 * position++ / test::kRate);
+                r[i] = 0.5f * l[i];
+            }
+            guard.process (l.data(), r.data(), 128, ceiling);
+            CHECK (std::abs (r[64] - 0.5f * l[64]) < 1.0e-6f); // l'image stéréo ne bouge pas
+            all.insert (all.end(), l.begin(), l.end());
+        }
+        return all;
+    };
+    const auto peak = [] (const std::vector<float>& v) { return std::abs (*std::max_element (v.begin(), v.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); })); };
+
+    CHECK (peak (play (1.0f, 0.2)) == doctest::Approx (1.0f).epsilon (0.001));
+    CHECK (guard.currentGain() == 1.0f); // le plein niveau passe intact
+    const auto loud = play (2.5f, 0.5);
+    CHECK (peak (loud) <= 1.0001f);
+    // Une fois le gain posé, l'onde garde sa forme. Coupée net à 1, son écart à la sinusoïde serait mille fois plus grand.
+    const std::vector<float> settled { loud.begin() + 4800, loud.end() };
+    CHECK (test::worstClick (settled, 200.0) < 0.002);
+    CHECK (peak (settled) > 0.95f);
+
+    play (0.5f, 1.0);
+    CHECK (guard.currentGain() == 1.0f); // et tout revient
+    play (2.0f, 1.0, 4.0f);
+    CHECK (peak (play (2.0f, 0.1, 4.0f)) == doctest::Approx (2.0f).epsilon (0.001)); // le fader du bus baissera assez
+    play (1.0f, 0.1, 0.5f);
+    CHECK (peak (play (1.0f, 0.1, 0.5f)) <= 0.5001f);
+}
+
 TEST_CASE ("les conversions UTF-16 couvrent accents et caractères rares")
 {
     const std::string text = "Périphérique – 高音質 🎚";

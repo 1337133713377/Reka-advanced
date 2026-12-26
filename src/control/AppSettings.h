@@ -29,6 +29,7 @@ struct AppSettings
     bool rackDetached = false;
     bool intro = true;         // vidéo d'ouverture
     bool musicPlayer = true;   // lecteur du mixeur, sous le logo
+    bool soundProtection = true; // contre les craquements (voir ConsoleController::setSoundProtected)
     int skippedBuild = 0;      // mise à jour ignorée : la suivante sera proposée
 
     std::string toJson() const;

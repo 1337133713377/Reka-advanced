@@ -69,10 +69,17 @@ Les plugins VST Linux dessinent dans une fenêtre X11 que l'hôte leur fournit. 
 | Linux | PipeWire ; l'application demande 512 échantillons | `PIPEWIRE_LATENCY=128/48000 RekaAdvanced` |
 
 **Décrochages sous Windows** : l'API de Voicemeeter ne les annonce pas. La console les compte elle-même, quand elle a mis plus de temps que
-le bloc n'en dure, ou quand le bloc suivant arrive bien trop tard. Un craquement né après Voicemeeter, dans la carte ou son pilote, lui échappe.
+le bloc n'en dure, quand le bloc suivant arrive bien trop tard, ou quand des échantillons manquent par rapport à l'heure. Un craquement né après Voicemeeter, dans la carte ou son pilote, lui échappe.
 
 À 48 kHz, un bloc de 512 dure 10,7 ms, un bloc de 128, 2,7 ms. Plus il est court, moins un plugin a
-de temps pour calculer. La console n'ajoute aucun bloc.
+de temps pour calculer.
+
+**Protection contre les craquements** : chaque rack qui contient un plugin ajoute un bloc de retard (256 échantillons au moins, soit 5,3 ms), et
+davantage s'il est souvent en retard. Une voix qui passe par un VST de sa voie, puis un autre du master, compte donc deux marges. C'est le prix
+d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Elle s'éteint dans « Retour de la voix et délais ». Elle ne peut rien contre un craquement né
+dans la carte son, son pilote ou un autre logiciel.
+
+**Au-dessus du maximum**, la console baisse le son un court instant au lieu de le laisser saturer. Un enregistrement du studio garde le niveau d'avant.
 
 **Le retour de la voix affiché est un minimum** : délai ajouté à la sortie, tampon du micro, tampon de la
 sortie et latence des effets. En WDM partagé, Windows livre le micro au mieux toutes les 10 ms ; le mode

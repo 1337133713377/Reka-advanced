@@ -111,6 +111,23 @@ TEST_CASE ("PDC : des inserts de latences différentes restent alignés")
     CHECK (test::nonZeroPositions (out) == std::vector<size_t> { 0, 45, 300 });
 }
 
+TEST_CASE ("trop fort : la sortie ne sature pas, en tenant compte du fader du bus")
+{
+    EngineHarness h;
+    h.engine.setState (neutral());
+    for (const int strip : { 5, 7 })
+        h.setInput (strip, 0.9f, 0.9f);
+    h.busGain[A1] = 1.0f;
+    h.settle();
+    CHECK (h.last (A1) == doctest::Approx (1.0f).epsilon (0.001));
+    h.busGain[A1] = 0.5f;
+    h.settle (400);
+    CHECK (h.last (A1) == doctest::Approx (1.8f).epsilon (0.001));
+    h.busGain[A1] = 2.0f;
+    h.settle (400);
+    CHECK (h.last (A1) == doctest::Approx (0.5f).epsilon (0.001));
+}
+
 TEST_CASE ("PDC : le retour d'effet est aligné avec le signal direct")
 {
     EngineHarness h;

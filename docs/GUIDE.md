@@ -441,7 +441,10 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 ### Sous Windows
 1. Cliquez sur les **millisecondes** à côté de A1, A2 ou A3.
 2. Cliquez sur **RETARD AU MINIMUM**. Le son se coupe un instant, c'est normal.
-3. **Ça craque ?** Cliquez sur **LE SON CRAQUE ?**, dans la même fenêtre. Chaque clic allonge les tampons d'un cran.
+3. **Ça craque ?** Rien à faire : la console allonge les tampons toute seule, et un message le dit. Pour ne pas attendre, cliquez sur **LE SON CRAQUE ?**
+
+La **protection contre les craquements**, dans la même fenêtre, donne aussi un bloc d'avance aux VST : 5 ms environ par rack qui en contient. L'éteindre
+les rend, au risque de craquements.
 
 | Réglage | À savoir |
 |---|---|
@@ -660,10 +663,12 @@ seul : voir [Linux](#mettre-à-jour).
 
 ### Le son craque
 
-La console compte les **décrochages** en bas à droite, et propose **Stabiliser** quand il y en a plusieurs de suite.
+La console s'en occupe : un VST en retard ne coupe pas le son, un son trop fort ne sature pas, et les tampons s'allongent tout seuls quand le son
+décroche plusieurs fois. Vérifiez que **Protection contre les craquements** est cochée dans *Réglages > Retour de la voix et délais...*
 
-1. **Sous Windows**, *Réglages > Retour de la voix et délais...*, puis **LE SON CRAQUE ?** Recliquez si ça craque encore. En ASIO, allongez
-   plutôt le tampon dans le panneau de votre carte son. **Sous Linux** : `PIPEWIRE_LATENCY=1024/48000 RekaAdvanced`.
+Si ça continue, regardez les **décrochages**, en bas à droite :
+
+1. **Sous Linux**, essayez `PIPEWIRE_LATENCY=1024/48000 RekaAdvanced`.
 2. **Le compteur monte** : l'ordinateur ne suit pas. Dans *Rack détaillé*, retirez l'effet dont le CPU est le plus haut.
 3. **Le compteur ne bouge pas** : le défaut vient d'ailleurs. Appuyez sur **SANS EFFETS** ; si le bruit s'arrête, un effet en est la cause.
    Sinon, essayez un autre port USB, sans multiprise, et réglez Windows et Voicemeeter sur la même fréquence, par exemple 48 000 Hz.

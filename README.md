@@ -119,7 +119,7 @@ l'autre platine.
 
 Cliquez sur les millisecondes affichées à côté de A1, A2 ou A3, ou Réglages > Retour de la voix et délais.
 RETARD AU MINIMUM fait tout d'un coup : délais à zéro, tampons au plus court, cartes sorties du pilote MME.
-Si le son craque, cliquez sur **LE SON CRAQUE ?** dans la même fenêtre : les tampons s'allongent d'un cran. Un tampon de 512 échantillons dure 10,7 ms, et il en faut un pour le
+Si le son décroche, la console allonge les tampons toute seule, et un VST en retard ne coupe plus le son. Un tampon de 512 échantillons dure 10,7 ms, et il en faut un pour le
 micro et un pour la sortie.
 
 ## Corriger le son du casque

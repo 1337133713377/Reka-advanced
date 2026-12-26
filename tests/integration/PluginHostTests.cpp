@@ -63,12 +63,37 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
     CHECK_FALSE (f.data.getChildFile ("plugin-en-chargement.txt").existsAsFile());
 
     constexpr int kBlock = 256;
-    Rack rack;
-    rack.setEntries ({ { std::make_shared<RackSlot> (effect), false } });
-    rack.prepare (48000.0, kBlock);
-    CHECK (rack.latencySamples() == 64);
     std::vector<float> l (kBlock), r (kBlock);
     float* stereo[2] { l.data(), r.data() };
+    const auto slotInRack = std::make_shared<RackSlot> (effect);
+    {
+        // Comme dans la console : le plugin calcule à part, un bloc plus tard.
+        Rack apart;
+        apart.setEntries ({ { slotInRack, false } });
+        apart.prepare (48000.0, kBlock);
+        CHECK (apart.latencySamples() == kBlock + 64);
+        std::vector<float> heard;
+        for (int b = 0; b < 4; ++b)
+        {
+            std::fill (l.begin(), l.end(), 0.0f);
+            std::fill (r.begin(), r.end(), 0.0f);
+            l[0] = b == 0 ? 1.0f : 0.0f;
+            apart.process (stereo, kBlock);
+            heard.insert (heard.end(), l.begin(), l.end());
+            apart.waitUntilIdle();
+        }
+        CHECK (apart.lateCount() == 0);
+        CHECK (heard[kBlock + 64] == doctest::Approx (0.5f));
+        CHECK (heard[64] == 0.0f);
+    }
+
+    Rack rack; // la suite, bloc par bloc, sans attendre
+    rack.setProtected (false);
+    rack.setEntries ({ { slotInRack, false } });
+    rack.prepare (48000.0, kBlock);
+    CHECK (rack.latencySamples() == 64);
+    std::fill (l.begin(), l.end(), 0.0f);
+    std::fill (r.begin(), r.end(), 0.0f);
     l[0] = 1.0f;
     r[0] = -1.0f;
     rack.process (stereo, kBlock);

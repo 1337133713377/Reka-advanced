@@ -270,6 +270,64 @@ private:
     bool started = false;
 };
 
+// Garde-fou contre la saturation : au-delà du plafond, une carte son coupe le haut des ondes, et ça craque. Le gain
+// baisse à l'instant où il le faut, puis remonte en douceur. Sans retard, et rien n'est touché sous le plafond.
+class PeakGuard
+{
+public:
+    void prepare (double sampleRate) noexcept
+    {
+        hold    = std::max (1, static_cast<int> (0.01 * sampleRate)); // couvre une demi-période de 50 Hz
+        release = 1.0f - static_cast<float> (std::exp (-1.0 / (0.08 * sampleRate)));
+        ceiling.prepare (sampleRate);
+        ceiling.snap (1.0f);
+        gain = 1.0f;
+        held = 0;
+    }
+
+    void process (float* left, float* right, int numSamples, float highest) noexcept
+    {
+        ceiling.setTarget (highest);
+        if (gain == 1.0f)
+        {
+            float peak = 0.0f;
+            for (int i = 0; i < numSamples; ++i)
+                peak = std::max ({ peak, std::abs (left[i]), std::abs (right[i]) });
+            if (peak <= std::min (highest, ceiling.value()))
+            {
+                ceiling.snap (highest);
+                return;
+            }
+        }
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float top = ceiling.next(), peak = std::max (std::abs (left[i]), std::abs (right[i]));
+            if (const float needed = peak > top ? top / peak : 1.0f; needed < 1.0f && needed <= gain)
+            {
+                gain = needed;
+                held = hold;
+            }
+            else if (held > 0)
+                --held;
+            else
+            {
+                gain += (1.0f - gain) * release;
+                gain = gain > 0.9995f ? 1.0f : gain;
+                gain = std::min (gain, needed);
+            }
+            left[i] *= gain;
+            right[i] *= gain;
+        }
+    }
+
+    float currentGain() const noexcept { return gain; }
+
+private:
+    Smoothed ceiling;
+    float gain = 1.0f, release = 0.0f;
+    int hold = 1, held = 0;
+};
+
 // Crête maximale depuis la dernière lecture par l'UI.
 class PeakMeter
 {

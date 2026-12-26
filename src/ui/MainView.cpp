@@ -174,6 +174,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     };
     for (size_t b = 0; b < settings.outputEq.size(); ++b)
         console.setOutputEq ((int) b, settings.outputEq[b].eq);
+    console.setSoundProtected (settings.soundProtection);
 
     sceneButton.onClick     = [this] { showSceneMenu(); };
     settingsButton.onClick  = [this] { showSettingsMenu(); };
@@ -275,21 +276,23 @@ void MainView::timerCallback()
     wasConnected = connected;
 }
 
-// Le son décroche plusieurs fois de suite : on propose le remède, sans rien changer soi-même.
+// Le son décroche plusieurs fois de suite : la console y remédie elle-même, et le dit.
 void MainView::watchDropouts()
 {
-    const auto& s = console.status();
-    if (! dropouts.update (s.state == RouterState::running, s.xruns, juce::Time::getMillisecondCounterHiRes() / 1000.0))
-        return;
-    auto t = console.backend().timing();
-    if (! t || ! t->steady()) // rien à rallonger : le diagnostic et le guide donnent les autres pistes
-        return;
-    notify (Toasts::Kind::warning, utf8 ("Le son décroche. Des tampons plus longs l'évitent, contre quelques millisecondes de retard. Le son sera coupé un instant."), "Stabiliser",
-            [safe = SafePointer (this)]
-            {
-                if (safe != nullptr && safe->console.steadySound())
-                    safe->notify (Toasts::Kind::success, utf8 ("Tampons rallongés. S'il craque encore : Réglages, Retour de la voix et délais."));
-            });
+    using Help = ConsoleController::SoundHelp;
+    switch (console.watchSound (juce::Time::getMillisecondCounterHiRes() / 1000.0))
+    {
+        case Help::none:
+            return;
+        case Help::lengthened:
+            return notify (Toasts::Kind::success, utf8 ("Le son décrochait : les tampons viennent d'être rallongés, rien à faire. Le son s'est coupé un instant."));
+        case Help::offered:
+            return notify (Toasts::Kind::warning, utf8 ("Le son décroche. Des tampons plus longs l'évitent, contre quelques millisecondes de retard. Le son sera coupé un instant."), "Stabiliser",
+                           [safe = SafePointer (this)] { if (safe != nullptr) safe->console.steadySound(); });
+        case Help::exhausted:
+            return notify (Toasts::Kind::warning, utf8 ("Le son décroche encore, alors que les tampons sont au plus long. La cause est du côté de la carte son ou de Windows."), "Diagnostic",
+                           [safe = SafePointer (this)] { if (safe != nullptr) safe->statusBar.onClick(); });
+    }
 }
 
 void MainView::show (MainMode mode)
@@ -807,6 +810,7 @@ void MainView::openTiming()
         timingWindow->setContentOwned (new LatencyPanel (console, [this]
                                        {
                                            settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
+                                           settings.soundProtection = console.isSoundProtected();
                                            if (onSettingsChanged)
                                                onSettingsChanged();
                                        }), true);

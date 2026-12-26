@@ -15,7 +15,11 @@ public:
     // Thread de messages, traitement audio suspendu.
     virtual void prepare (double sampleRate, int maxBlockSize) = 0;
 
-    // Thread audio. Le résultat remplace l'entrée ; le mixage dry/wet est fait par le slot.
+    // Vrai pour un effet dont la durée de calcul n'est pas garantie : un plugin. Son rack travaille alors à part,
+    // avec un peu d'avance, pour qu'un retard ne s'entende pas.
+    virtual bool mayStall() const noexcept { return false; }
+
+    // Thread audio, ou celui du rack. Le résultat remplace l'entrée ; le mixage dry/wet est fait par le slot.
     virtual void process (float* const* stereo, int numSamples) noexcept = 0;
 
     // Tout thread.

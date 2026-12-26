@@ -34,7 +34,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     setUp (hint, 13.0f, false, colour::silkscreen);
     hint.setJustificationType (juce::Justification::topLeft);
     hint.setMinimumHorizontalScale (1.0f); // à la ligne plutôt que resserré
-    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive })
+    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive, &protection })
         addAndMakeVisible (child);
     minimise.setTooltip (utf8 ("D'un coup : aucun délai, tampons au plus court, micros et sorties par WDM plutôt que MME"));
     setTinted (minimise, colour::confirm);
@@ -52,6 +52,15 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     steady.onClick = [this]
     {
         console.steadySound();
+        refresh();
+    };
+
+    protection.setTooltip (utf8 ("Les plugins calculent à part, avec un bloc d'avance : l'un d'eux peut être en retard sans que ça craque. Et si le son décroche, "
+                                 "les tampons s'allongent tout seuls. Éteinte, le retour de la voix gagne quelques millisecondes."));
+    protection.onClick = [this]
+    {
+        console.setSoundProtected (protection.getToggleState());
+        onDriverChanged();
         refresh();
     };
 
@@ -176,8 +185,11 @@ void LatencyPanel::refresh()
         show (outputs[b], adjustable && status.layout.buses[b]);
     for (size_t i = 0; i < inputs.size(); ++i)
         show (inputs[i], adjustable && ! used.inputs[i].name.empty());
+    const auto rescued = console.engine().lateCount();
+    protection.setToggleState (console.isSoundProtected(), juce::dontSendNotification);
+    protection.setButtonText (utf8 ("Protection contre les craquements") + (rescued > 0 ? utf8 ("  ·  retards d'effets rattrapés : ") + juce::String (rescued) : juce::String()));
     for (auto* child : getChildren())
-        if (child != &total && child != &breakdown && child != &hint)
+        if (child != &total && child != &breakdown && child != &hint && child != &protection)
             child->setVisible (adjustable);
     for (size_t i = 0; i < inputs.size(); ++i)
         fillDevice (inputs[i], used.inputs[i]);
@@ -246,8 +258,7 @@ void LatencyPanel::refresh()
         same.setBuffers (kPresets[i]);
         presets[i].setToggleState (same == t, juce::dontSendNotification);
     }
-    auto steadier = t;
-    steady.setEnabled (steadier.steady());
+    steady.setEnabled (console.canSteadySound());
     swift.setToggleState (t.swiftInput, juce::dontSendNotification);
     exclusive.setToggleState (t.exclusiveInput, juce::dontSendNotification);
     say (hint, advice (t, used, heard));
@@ -279,7 +290,7 @@ juce::String LatencyPanel::advice (const EngineTiming& t, const EngineDevices& u
 int LatencyPanel::preferredHeight() const
 {
     const auto shown = [] (const auto& rows) { return (int) std::count_if (rows.begin(), rows.end(), [] (const Device& r) { return r.shown; }); };
-    return adjustable ? 510 + kDeviceRow * (shown (outputs) + std::max (1, shown (inputs))) : 220;
+    return adjustable ? 536 + kDeviceRow * (shown (outputs) + std::max (1, shown (inputs))) : 246;
 }
 
 void LatencyPanel::resized()
@@ -290,7 +301,11 @@ void LatencyPanel::resized()
     total.setBounds (top.removeFromTop (28));
     breakdown.setBounds (top);
     if (! adjustable)
-        return hint.setBounds (area.withTrimmedTop (12));
+    {
+        area.removeFromTop (12);
+        protection.setBounds (area.removeFromTop (26));
+        return hint.setBounds (area.withTrimmedTop (8));
+    }
 
     const auto place = [] (Device& row, juce::Rectangle<int> line)
     {
@@ -345,6 +360,7 @@ void LatencyPanel::resized()
             buffers[d + side].setBounds (half.reduced (0, 2));
         }
     }
+    protection.setBounds (area.removeFromTop (26));
     swift.setBounds (area.removeFromTop (26));
     exclusive.setBounds (area.removeFromTop (26));
     area.removeFromTop (8);

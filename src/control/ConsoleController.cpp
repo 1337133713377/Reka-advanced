@@ -287,13 +287,51 @@ void ConsoleController::minimiseDelay()
             router.selectDriver (false, (int) b, AudioDriver::wdm);
 }
 
-bool ConsoleController::steadySound()
+std::optional<EngineTiming> ConsoleController::wantedSteady() const
 {
     auto t = router.timing();
-    if (! t || ! t->steady())
+    const bool asio = ! asioRefused && router.devicesInUse().outputs[A1].driver == AudioDriver::asio;
+    return t && t->steady (asio ? lastStatus.blockSize : 0) ? t : std::nullopt;
+}
+
+bool ConsoleController::steadySound()
+{
+    const auto t = wantedSteady();
+    if (! t)
         return false;
+    constexpr auto asio = (size_t) AudioDriver::asio;
+    if (const int before = router.timing()->buffers[asio]; before != t->buffers[asio] && ! asioTrial)
+        asioTrial = AsioTrial { before };
     router.setTiming (*t);
     return true;
+}
+
+ConsoleController::SoundHelp ConsoleController::watchSound (double now)
+{
+    if (asioTrial)
+    {
+        if (asioTrial->since < 0.0)
+            asioTrial->since = now;
+        if (now - asioTrial->since >= kRestartSeconds)
+        {
+            // Plus de son : le pilote ne veut pas de cette taille. On lui rend la sienne, et on n'y revient pas.
+            if (auto t = router.timing(); t && lastStatus.state != RouterState::running)
+            {
+                t->buffers[(size_t) AudioDriver::asio] = asioTrial->before;
+                router.setTiming (*t);
+                asioRefused = true;
+            }
+            asioTrial.reset();
+        }
+    }
+    const bool automatic = isSoundProtected();
+    if (! dropouts.update (lastStatus.state == RouterState::running, lastStatus.xruns, now, automatic ? kRestartSeconds : DropoutWatch::kQuietSeconds))
+        return SoundHelp::none;
+    if (! automatic)
+        return canSteadySound() ? SoundHelp::offered : SoundHelp::none;
+    if (steadySound())
+        return SoundHelp::lengthened;
+    return router.timing() && ! std::exchange (exhaustedSaid, true) ? SoundHelp::exhausted : SoundHelp::none;
 }
 
 void ConsoleController::setOutputEq (int bus, EqSettings eq)

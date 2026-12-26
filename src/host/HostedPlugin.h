@@ -18,6 +18,7 @@ public:
     std::string name() const override { return displayName; }
     void prepare (double sampleRate, int maxBlockSize) override;
     void process (float* const* stereo, int numSamples) noexcept override;
+    bool mayStall() const noexcept override { return true; }
     int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
     std::string saveState() override;
     bool restoreState (const std::string& base64);

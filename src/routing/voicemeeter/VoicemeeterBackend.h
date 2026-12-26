@@ -4,6 +4,7 @@
 // qui lui manquent sont mélangées ici, pour que les platines et le studio puissent s'en servir quand même.
 #pragma once
 
+#include "PaceWatch.h"
 #include "VoicemeeterLayout.h"
 #include "routing/IAudioRouterBackend.h"
 #include "routing/StripFader.h"
@@ -92,7 +93,6 @@ private:
 
     static vmr::Long C1202_VMR_CALL audioCallback (void* user, vmr::Long command, void* data, vmr::Long extra);
     void handleAudio (vmr::Long command, void* data) noexcept;
-    void watchPace (Clock::time_point now, int numSamples, int sampleRate) noexcept;
     void processInputs (vmr::AudioBuffer&, const VoicemeeterLayout&, IRouterAudioProcessor&) noexcept;
     void processOutputs (vmr::AudioBuffer&, const VoicemeeterLayout&, IRouterAudioProcessor&) noexcept;
 
@@ -126,6 +126,7 @@ private:
     std::array<std::atomic<float>, kNumStrips> rtFader {};
     std::array<std::atomic<bool>, kNumStrips> rtAudible {};
     std::array<std::atomic<std::uint32_t>, kNumStrips> rtRoutes {}; // un bit par bus
+    std::array<std::atomic<float>, kNumBuses> rtBusGain {};
     std::array<std::atomic<bool>, kNumStrips> rtHushed {}; // voie de Voicemeeter à taire : solo sur une voie qu'il ignore
     std::atomic<std::uint64_t> audioBlocks { 0 };
     std::atomic<int> audioRate { 0 }, audioBlock { 0 };
@@ -142,8 +143,8 @@ private:
     std::array<dsp::Smoothed, kNumStrips> hush;
     double faderRate = 0.0;
     bool stripsDone = false; // processInputs() a rempli localStrips pour ce bloc
-    Clock::time_point lastBlockStart {};
-    Clock::duration blockWork {}, blockLength {}; // du bloc précédent
+    PaceWatch pace;
+    Clock::duration blockWork {}; // du bloc précédent
 
     std::uint64_t lastSeenBlocks = 0;
     Clock::time_point lastAudioProgress {}, lastAudioStart {}, lastTimingRead {}, lastTimingWrite {}, lastDeviceWrite {}, lastDeviceRead {};
