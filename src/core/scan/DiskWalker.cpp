@@ -136,10 +136,8 @@ bool DiskWalker::run (const WalkRequest& request, const std::function<void (Foun
     const auto drives = roots.size();
     for (const auto& folder : request.folders)
     {
+        const auto root = realFolder (folder);
         std::error_code error;
-        auto root = fs::weakly_canonical (folder, error);
-        if (error || root.empty())
-            root = folder;
         if (! fs::is_directory (root, error))
         {
             ++(error == std::errc::permission_denied ? denied : brokenLinks);
@@ -357,6 +355,13 @@ void DiskWalker::readFolder (Crew& crew, const Job& job, std::vector<Job>& next,
     for (auto i = firstChild; i < next.size(); ++i)
         next[i].weight = share;
     fraction.fetch_add (share, std::memory_order_relaxed);
+}
+
+fs::path realFolder (const fs::path& folder)
+{
+    std::error_code error;
+    auto real = fs::weakly_canonical (folder, error);
+    return error || real.empty() ? folder : real;
 }
 
 std::unordered_set<std::string> foreignMounts (std::string_view mounts)

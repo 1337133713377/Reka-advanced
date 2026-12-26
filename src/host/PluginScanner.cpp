@@ -43,16 +43,14 @@ PluginScanner::~PluginScanner()
 void PluginScanner::scan (const juce::StringArray& folders, bool wholeComputer)
 {
     Request wanted { folders, wholeComputer };
-    queued.reset();
-    if (! progress().running)
-        waitForThreadToExit (5000); // il a déjà rendu son résultat : personne ne lirait plus la demande en attente
-    if (isThreadRunning())
+    if (progress().running)
     {
-        queued = std::move (wanted);
+        queued = std::move (wanted); // lue par handleAsyncUpdate, qui passera forcément une dernière fois
         signalThreadShouldExit();
         stop.request_stop();
         return;
     }
+    waitForThreadToExit (5000); // il a tout rendu et s'arrête à peine
     start (std::move (wanted));
 }
 
@@ -66,6 +64,7 @@ void PluginScanner::start (Request wanted)
     {
         const std::scoped_lock lock (mutex);
         state = {};
+        ended = false;
         state.running = state.exploring = true;
         state.wholeComputer = request.wholeComputer;
     }
@@ -83,7 +82,7 @@ PluginScanner::Progress PluginScanner::progress() const
 {
     const std::scoped_lock lock (mutex);
     auto p = state;
-    if (! p.running)
+    if (! p.running || ended)
         return p;
     p.seconds = (double) (juce::Time::currentTimeMillis() - startedAt) / 1000.0;
     if (p.exploring)
@@ -163,9 +162,10 @@ void PluginScanner::run()
         if (state.exploring)
             state.walk = walker.progress();
         state.cancelled = threadShouldExit();
-        state.running   = state.exploring = false;
+        state.exploring = false;
         state.seconds   = (double) (juce::Time::currentTimeMillis() - startedAt) / 1000.0;
         state.fraction  = state.cancelled ? state.fraction : 1.0;
+        ended           = true;
     }
     triggerAsyncUpdate();
 }
@@ -383,12 +383,17 @@ void PluginScanner::handleAsyncUpdate()
         newPlugins.swap (foundPlugins);
         newChains.swap (foundChains);
         lost.swapWith (gone);
-        finished = ! state.running;
+        finished = ended;
     }
     plugins.forget (lost);
     chains.forget (lost);
     plugins.store (std::move (newPlugins));
     chains.store (std::move (newChains));
+    if (finished)
+    {
+        const std::scoped_lock lock (mutex);
+        state.running = false;
+    }
 
     // Une longue analyse interrompue brutalement ne perd que ses dernières secondes.
     if (const auto now = juce::Time::currentTimeMillis(); finished || now - lastSave > 4000)

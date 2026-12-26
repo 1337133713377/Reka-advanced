@@ -3,6 +3,7 @@
 #include "ChainImport.h"
 #include "HostedPlugin.h"
 #include "PluginFormats.h"
+#include "core/util/Paths.h"
 
 namespace c1202
 {
@@ -107,20 +108,24 @@ std::vector<LibraryItem> PluginHost::library() const
 
 void PluginHost::forgetFolder (const juce::String& folder, const juce::StringArray& remaining)
 {
-    auto others = folderScanner.standardFolders();
-    others.addArray (remaining);
-    const auto covers = [] (const juce::String& outer, const juce::File& file) { return file.isAChildOf (juce::File (outer)); };
-    const auto leaves = [&] (const juce::String& path)
+    // Les catalogues nomment les fichiers comme le parcours, quel que soit le lien par lequel leur dossier a été choisi.
+    const auto real = [] (const juce::String& path) { return juce::File (juce::String::fromUTF8 (fromPath (scan::realFolder (toPath (path.toStdString()))).c_str())); };
+    auto kept = folderScanner.standardFolders();
+    kept.addArray (remaining);
+    std::vector<juce::File> others;
+    for (const auto& path : kept)
+        others.push_back (real (path));
+    const auto removed = real (folder);
+    const auto leaves = [&] (const juce::File& file)
     {
-        const juce::File file (path);
-        return covers (folder, file) && std::none_of (others.begin(), others.end(), [&] (const juce::String& other) { return covers (other, file); });
+        return file.isAChildOf (removed) && std::none_of (others.begin(), others.end(), [&file] (const juce::File& other) { return file.isAChildOf (other); });
     };
     juce::StringArray gone;
     for (const auto& [path, entry] : knownPlugins.entries())
-        if (leaves (path))
+        if (leaves (juce::File (path)))
             gone.add (path);
     for (const auto& [path, entry] : knownChains.entries())
-        if (leaves (path))
+        if (leaves (juce::File (path)))
             gone.add (path);
     knownPlugins.forget (gone);
     knownChains.forget (gone);

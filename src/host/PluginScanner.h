@@ -21,7 +21,8 @@ class PluginScanner final : private juce::Thread, private juce::AsyncUpdater
 public:
     struct Progress
     {
-        bool running = false, cancelled = false;
+        bool running = false;       // jusqu'à ce que tous les résultats soient dans les catalogues
+        bool cancelled = false;
         bool exploring = false;     // parcours du disque ; ensuite, vérification des plugins
         bool wholeComputer = false;
         scan::WalkProgress walk;    // ce que le parcours a lu et trouvé
@@ -82,6 +83,7 @@ private:
 
     mutable std::mutex mutex;
     Progress state;
+    bool ended = false; // le thread a fini ; ses derniers résultats attendent peut-être d'être remis
     juce::int64 startedAt = 0;
     juce::StringArray opened; // plugins ouverts en ce moment, dans leurs processus
     std::vector<PluginCatalog::ScannedFile> foundPlugins;

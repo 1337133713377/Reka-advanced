@@ -112,6 +112,22 @@ TEST_CASE_FIXTURE (HostFixture, "analyse suivante : ajouts, modifications et dis
     CHECK (host.library().empty());
 }
 
+TEST_CASE_FIXTURE (HostFixture, "un dossier choisi par un lien emporte aussi ce qu'il contenait")
+{
+    write (plugins.getChildFile ("B.vst3"));
+    const auto link = root.getChildFile ("lien");
+    if (! plugins.createSymbolicLink (link, true)) // Windows le réserve aux administrateurs et aux développeurs
+        return;
+    PluginHost host (data);
+    host.scanner().systemFolders = false;
+    host.scanner().scan ({ link.getFullPathName() });
+    REQUIRE (pumpUntil ([&] { return ! host.scanner().progress().running && host.library().size() == 1; }));
+    host.forgetFolder (link.getFullPathName(), { plugins.getFullPathName() });
+    CHECK (host.library().size() == 1); // choisi aussi sous son vrai nom
+    host.forgetFolder (link.getFullPathName(), {});
+    CHECK (host.library().empty());
+}
+
 TEST_CASE_FIXTURE (HostFixture, "une analyse annulée garde ce qu'elle a trouvé, et la suivante termine le travail")
 {
     install (C1202_TEST_PLUGIN);
@@ -159,19 +175,30 @@ TEST_CASE_FIXTURE (HostFixture, "une nouvelle demande remplace l'analyse en cour
     CHECK (find (host.library(), "B")->status == LibraryItem::Status::blocked);
 }
 
-TEST_CASE_FIXTURE (HostFixture, "deux cents analyses à la suite")
+TEST_CASE_FIXTURE (HostFixture, "deux cents analyses à la suite : à la fin de chacune, tout est dans la bibliothèque")
 {
-    write (plugins.getChildFile ("B.vst3"));
     PluginHost host (data);
     host.scanner().systemFolders = false;
-    int finished = 0;
+    int finished = 0, incomplete = 0;
+    const auto name = [&] { return "P" + std::to_string (finished); };
+    const auto next = [&]
+    {
+        write (plugins.getChildFile (juce::String (name()) + ".vst3"));
+        host.scanner().scan ({ plugins.getFullPathName() });
+    };
     host.scanner().onProgress = [&]
     {
-        if (! host.scanner().progress().running && ++finished < 200)
-            host.scanner().scan ({ plugins.getFullPathName() });
+        if (host.scanner().progress().running)
+            return;
+        const auto items = host.library();
+        const auto* item = find (items, name());
+        incomplete += item == nullptr || item->status != LibraryItem::Status::blocked ? 1 : 0;
+        if (++finished < 200)
+            next();
     };
-    host.scanner().scan ({ plugins.getFullPathName() });
-    CHECK (pumpUntil ([&] { return finished == 200; }));
+    next();
+    CHECK (pumpUntil ([&] { return finished >= 200; }));
+    CHECK (incomplete == 0);
 }
 
 // À la main : reka_advanced_host_tests --test-case="tout l'ordinateur*" --no-skip

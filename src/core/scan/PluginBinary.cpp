@@ -1,5 +1,7 @@
 #include "PluginBinary.h"
 
+#include "core/util/Paths.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -189,7 +191,7 @@ std::string vst3Problem (const std::filesystem::path& path)
             std::string others;
             error.clear();
             for (fs::directory_iterator it (path / "Contents", error), end; ! error && it != end; it.increment (error))
-                if (const auto name = it->path().filename().string(); name.find ('-') != std::string::npos || name == "MacOS")
+                if (const auto name = fromFoundPath (it->path().filename()); name.find ('-') != std::string::npos || name == "MacOS")
                     others += (others.empty() ? "" : ", ") + name;
             return others.empty() ? (arm ? std::string() : "Plugin incomplet : son programme est absent.") : arm && windows ? std::string() : "Prévu pour un autre système (" + others + ").";
         }
