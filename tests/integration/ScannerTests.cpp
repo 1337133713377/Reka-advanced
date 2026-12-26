@@ -2,7 +2,6 @@
 #include "FakeBinary.h"
 #include "HostFixture.h"
 
-#include "host/PluginFormats.h"
 
 using namespace c1202;
 
@@ -45,7 +44,7 @@ TEST_CASE_FIXTURE (HostFixture, "la bibliothèque réunit plugins et chaînes, e
     CHECK (progress.fraction == 1.0);
     CHECK (progress.walk.found == 8);
     CHECK (progress.added == 8);
-    CHECK (progress.failed == (kVst2Supported ? 4 : 3));
+    CHECK (progress.failed == 5);
 
     const auto items = host.library();
     CHECK (items.size() == 8);
@@ -65,15 +64,13 @@ TEST_CASE_FIXTURE (HostFixture, "la bibliothèque réunit plugins et chaînes, e
     REQUIRE (find (items, "Voix radio") != nullptr);
     CHECK (find (items, "Voix radio")->kind == scan::FileKind::rekafx);
 
-    for (const auto* name : { "Vide", "Abîmé", "Faux", "Dossier" })
+    for (const auto* name : { "Vide", "Abîmé", "Faux", "Dossier", "Ancien" })
     {
         CAPTURE (name);
         REQUIRE (find (items, name) != nullptr);
         CHECK (find (items, name)->status == LibraryItem::Status::blocked);
         CHECK_FALSE (find (items, name)->note.empty());
     }
-    REQUIRE (find (items, "Ancien") != nullptr);
-    CHECK (find (items, "Ancien")->status == (kVst2Supported ? LibraryItem::Status::blocked : LibraryItem::Status::unsupported));
     CHECK (find (items, "Ancien")->modified > 0);
 
     // Tout est gardé d'un lancement à l'autre, et rien n'est rouvert.

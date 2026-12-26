@@ -18,7 +18,6 @@ struct LibraryItem
     {
         ready,
         pending,     // trouvé, pas encore vérifié
-        unsupported, // VST2, dans une version compilée sans lui
         blocked      // abîmé, incomplet, ou qui a planté pendant l'analyse
     };
 

@@ -10,7 +10,6 @@ endif()
 option(REKA_ADVANCED_BUILD_APP       "Compiler l'application (télécharge JUCE)" ON)
 option(REKA_ADVANCED_BUILD_TESTS     "Compiler les tests" ON)
 option(REKA_ADVANCED_WARNINGS_AS_ERRORS "Traiter les avertissements de notre code comme des erreurs" OFF)
-set(REKA_ADVANCED_VST2_SDK_DIR "" CACHE PATH "Dossier du SDK VST2 (facultatif, voir docs/BUILD.md)")
 
 # Posés par la CI. Un programme compilé à la main garde 0 : il ne se compare pas aux versions en ligne.
 set(REKA_ADVANCED_VERSION "" CACHE STRING "Numéro de version donné au programme ; vide : celui de project()")

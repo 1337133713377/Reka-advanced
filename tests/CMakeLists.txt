@@ -70,7 +70,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PipeWire_FOUND)
     endif()
 endif()
 
-# Hébergement VST3, avec un vrai plugin et deux plugins défaillants compilés ici.
+# Hébergement VST2 et VST3, avec de vrais plugins et deux plugins défaillants compilés ici.
 if(REKA_ADVANCED_BUILD_APP)
     juce_add_plugin(RekaAdvancedTestPlugin
         FORMATS VST3
@@ -98,6 +98,15 @@ if(REKA_ADVANCED_BUILD_APP)
             LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/broken/${kind}.vst3/Contents/${vst3_arch}>")
     endforeach()
 
+    foreach(kind IN ITEMS Gain Bloc)
+        add_library(RekaAdvancedTestVst2${kind} MODULE plugins/TestPluginVst2.cpp)
+        target_include_directories(RekaAdvancedTestVst2${kind} PRIVATE "${PROJECT_SOURCE_DIR}/src/host/vst2")
+        target_compile_definitions(RekaAdvancedTestVst2${kind} PRIVATE C1202_CHUNK=$<STREQUAL:${kind},Bloc>)
+        set_target_properties(RekaAdvancedTestVst2${kind} PROPERTIES PREFIX "" OUTPUT_NAME "Ancien ${kind}"
+            LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/vst2>")
+        reka_advanced_enable_warnings(RekaAdvancedTestVst2${kind})
+    endforeach()
+
     add_executable(reka_advanced_host_tests
         integration/AudioFileTests.cpp
         integration/ChainTests.cpp
@@ -108,9 +117,11 @@ if(REKA_ADVANCED_BUILD_APP)
     target_link_libraries(reka_advanced_host_tests PRIVATE reka_advanced_host doctest::doctest)
     target_compile_definitions(reka_advanced_host_tests PRIVATE "C1202_TEST_DATA=\"${CMAKE_CURRENT_SOURCE_DIR}/data\"")
     reka_advanced_enable_warnings(reka_advanced_host_tests)
-    add_dependencies(reka_advanced_host_tests RekaAdvancedTestPlugin_VST3 RekaAdvancedCrashingPlugin RekaAdvancedHangingPlugin)
+    add_dependencies(reka_advanced_host_tests RekaAdvancedTestPlugin_VST3 RekaAdvancedCrashingPlugin RekaAdvancedHangingPlugin RekaAdvancedTestVst2Gain RekaAdvancedTestVst2Bloc)
     target_compile_definitions(reka_advanced_host_tests PRIVATE
         "C1202_TEST_PLUGIN=\"$<TARGET_FILE_DIR:RekaAdvancedTestPlugin_VST3>/../..\""
+        "C1202_TEST_VST2_GAIN=\"$<TARGET_FILE:RekaAdvancedTestVst2Gain>\""
+        "C1202_TEST_VST2_BLOC=\"$<TARGET_FILE:RekaAdvancedTestVst2Bloc>\""
         "C1202_CRASHING_PLUGIN=\"${CMAKE_CURRENT_BINARY_DIR}/broken/Crashing.vst3\""
         "C1202_HANGING_PLUGIN=\"${CMAKE_CURRENT_BINARY_DIR}/broken/Hanging.vst3\"")
     target_include_directories(reka_advanced_host_tests PRIVATE unit)

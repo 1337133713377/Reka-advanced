@@ -5,7 +5,6 @@
 #include "core/util/Base64.h"
 #include "host/ChainCatalog.h"
 #include "host/ChainImport.h"
-#include "host/PluginFormats.h"
 #include "host/RekaArchive.h"
 #include "routing/SimulatedBackend.h"
 
@@ -55,7 +54,7 @@ TEST_CASE_FIXTURE (HostFixture, "une sauvegarde de REKA revient dans la console 
     CHECK (rack.slots[2].plugin.name == "Absent");
     CHECK_FALSE (rack.slots[2].pluginState.empty()); // gardé pour le jour où le plugin sera là
     CHECK (ChainImporter (host.catalog()).presenceOf (doc.strips[0].effects[0]) == EffectPresence::ready);
-    CHECK (ChainImporter (host.catalog()).presenceOf (doc.strips[0].effects[2]) == (kVst2Supported ? EffectPresence::missing : EffectPresence::unsupported));
+    CHECK (ChainImporter (host.catalog()).presenceOf (doc.strips[0].effects[2]) == EffectPresence::missing);
     CHECK (ChainImporter (host.catalog()).rack (doc.strips[2]).bypass);
 
     SimulatedBackend backend;

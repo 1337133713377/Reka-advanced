@@ -106,8 +106,11 @@ TEST_CASE ("l'en-tête d'un programme dit s'il est un plugin")
             read (damaged);
         }
     }
-    CHECK (read (fakePe ({ "main" }))->vst2);
-    CHECK_FALSE (read (fakePe ({ "main", "a", "b", "c", "d" }))->vst2); // un programme comme un autre
+    for (const auto& make : { +[] (const std::vector<std::string>& exports) { return fakePe (exports); }, +[] (const std::vector<std::string>& exports) { return fakeElf (exports); } })
+    {
+        CHECK (read (make ({ "main" }))->vst2);
+        CHECK_FALSE (read (make ({ "main", "a", "b", "c", "d" }))->vst2); // un programme comme un autre
+    }
     CHECK (read (fakePe ({ "VSTPluginMain" }, 0x14c))->machine == PluginBinary::Machine::x86);
     CHECK_FALSE (read ({}));
     CHECK_FALSE (read (std::vector<char> (4096, 'x')));
@@ -115,7 +118,7 @@ TEST_CASE ("l'en-tête d'un programme dit s'il est un plugin")
     CHECK_FALSE (readPluginBinary (folder.path));
 }
 
-TEST_CASE ("un VST3 impossible à charger est expliqué sans être lancé")
+TEST_CASE ("un plugin impossible à charger est expliqué sans être lancé")
 {
     const TemporaryFolder folder ("vst3");
     const auto file = folder.path / "A.vst3";
@@ -143,6 +146,15 @@ TEST_CASE ("un VST3 impossible à charger est expliqué sans être lancé")
     writeFile (bundle / "Contents" / "x86_64-linux" / "B.so", fakeLibrary ({ "GetPluginFactory" }));
    #endif
     CHECK (vst3Problem (bundle).empty());
+
+    writeFile (file, fakeLibrary ({ "VSTPluginMain" }));
+    CHECK (vst2Problem (file).empty());
+   #if defined(_WIN32)
+    writeFile (file, fakePe ({ "VSTPluginMain" }, 0x14c));
+   #else
+    writeFile (file, fakeElf ({ "VSTPluginMain" }, 3));
+   #endif
+    CHECK (vst2Problem (file).find ("32 bits") != std::string::npos);
 }
 
 TEST_CASE ("le parcours trouve tout, une seule fois")

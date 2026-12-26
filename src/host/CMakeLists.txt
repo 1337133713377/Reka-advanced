@@ -36,8 +36,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # Ne sert qu'à compiler juce_core, ici : les programmes JUCE ont déjà leur propre valeur.
-target_compile_definitions(reka_advanced_host PRIVATE JUCE_USE_CURL=${use_curl} JUCE_LOAD_CURL_SYMBOLS_LAZILY=1)
+target_compile_definitions(reka_advanced_host PRIVATE JUCE_USE_CURL=${use_curl} JUCE_LOAD_CURL_SYMBOLS_LAZILY=1 VST_LOGGING=0)
 target_compile_definitions(reka_advanced_host PUBLIC
+    JUCE_PLUGINHOST_VST=1
     JUCE_PLUGINHOST_VST3=1
     JUCE_WEB_BROWSER=0
     JUCE_MODAL_LOOPS_PERMITTED=1) # sert uniquement aux tests, pour faire tourner la boucle de messages
@@ -46,16 +47,8 @@ if(MSVC)
     target_compile_options(reka_advanced_host PRIVATE /utf-8) # les avertissements de JUCE ne sont pas les nôtres
 endif()
 
-if(REKA_ADVANCED_VST2_SDK_DIR)
-    if(NOT EXISTS "${REKA_ADVANCED_VST2_SDK_DIR}/pluginterfaces/vst2.x/aeffect.h")
-        message(FATAL_ERROR "REKA_ADVANCED_VST2_SDK_DIR ne contient pas pluginterfaces/vst2.x/aeffect.h.")
-    endif()
-    target_include_directories(reka_advanced_host SYSTEM PRIVATE "${REKA_ADVANCED_VST2_SDK_DIR}")
-    target_compile_definitions(reka_advanced_host PUBLIC JUCE_PLUGINHOST_VST=1)
-    message(STATUS "REKA Advanced : VST2 et VST3")
-else()
-    message(STATUS "REKA Advanced : VST3 seul (indiquez REKA_ADVANCED_VST2_SDK_DIR pour ajouter VST2)")
-endif()
+# JUCE veut les en-têtes VST2 sous ce nom ; les nôtres tiennent lieu du SDK, qui n'est plus distribué (docs/COMPROMIS.md).
+target_include_directories(reka_advanced_host SYSTEM PRIVATE vst2)
 
 target_include_directories(reka_advanced_host INTERFACE $<TARGET_PROPERTY:reka_advanced_host,INCLUDE_DIRECTORIES>)
 target_compile_definitions(reka_advanced_host INTERFACE $<FILTER:$<TARGET_PROPERTY:reka_advanced_host,COMPILE_DEFINITIONS>,EXCLUDE,JUCE_USE_CURL>)

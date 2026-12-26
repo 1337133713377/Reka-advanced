@@ -3,7 +3,6 @@
 #include "AboutPanel.h"
 #include "AppearancePanel.h"
 #include "ScanPanel.h"
-#include "host/PluginFormats.h"
 
 namespace c1202::ui
 {
@@ -191,8 +190,7 @@ private:
         shown = true;
         const auto plugins = host.catalog().plugins().size();
         const auto chains = host.chains().entries().size();
-        status.setText (juce::String (plugins) + (plugins < 2 ? " plugin" : " plugins") + utf8 ("  ·  ") + juce::String (chains) + utf8 (chains < 2 ? " chaîne d'effets" : " chaînes d'effets")
-                            + utf8 (kVst2Supported ? "  ·  VST2 et VST3" : "  ·  VST3 seul (compilé sans VST2)"), juce::dontSendNotification);
+        status.setText (juce::String (plugins) + (plugins < 2 ? " plugin" : " plugins") + utf8 ("  ·  ") + juce::String (chains) + utf8 (chains < 2 ? " chaîne d'effets" : " chaînes d'effets"), juce::dontSendNotification);
         juce::StringArray lines;
         for (const auto& f : host.catalog().blocked())
             lines.add (juce::File (f.path).getFileName() + " : " + f.problem);

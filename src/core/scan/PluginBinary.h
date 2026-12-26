@@ -25,4 +25,5 @@ std::optional<PluginBinary> readPluginBinary (const std::filesystem::path&);
 
 // Pourquoi ce .vst3, fichier ou dossier, ne peut pas marcher ici. Vide s'il mérite d'être essayé.
 std::string vst3Problem (const std::filesystem::path&);
+std::string vst2Problem (const std::filesystem::path&); // de même pour un .dll ou un .so
 } // namespace c1202::scan
