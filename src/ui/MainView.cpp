@@ -35,6 +35,12 @@ void showMessage (const juce::String& title, const juce::String& text)
 {
     juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon).withTitle (title).withMessage (text).withButton ("OK", 0), nullptr);
 }
+
+juce::File documentsFolder()
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    return folder.isDirectory() ? folder : juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+}
 } // namespace
 
 class MainView::RackWindow final
@@ -493,7 +499,7 @@ void MainView::newScene()
 
 void MainView::openScene()
 {
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène"), sceneFile, "*.reka;*.json"); // .json : scènes des premières versions
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène"), sceneFile != juce::File() ? sceneFile : documentsFolder(), "*.reka;*.json"); // .json : scènes des premières versions
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
     {
         const auto file = c.getResult();
@@ -529,12 +535,7 @@ void MainView::saveScene (bool chooseFile)
     if (! chooseFile && file != juce::File() && (file == sceneFile || ! file.exists()))
         return writeSceneTo (file);
     if (file == juce::File())
-    {
-        auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
-        if (! folder.isDirectory())
-            folder = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
-        file = folder.getChildFile (utf8 ("Scène.reka"));
-    }
+        file = documentsFolder().getChildFile (utf8 ("Scène.reka"));
     chooser = std::make_unique<juce::FileChooser> (utf8 ("Enregistrer la scène"), file, "*.reka");
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this] (const juce::FileChooser& c)

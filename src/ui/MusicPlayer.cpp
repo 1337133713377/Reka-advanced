@@ -191,6 +191,7 @@ void MusicPlayer::paint (juce::Graphics& g)
             s.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
             s.drawImage (cover.getClippedImage (cover.getBounds().withSizeKeepingCentre (cut, cut)).rescaled (side, side, juce::Graphics::highResamplingQuality), scaled.getBounds().toFloat());
         }
+        g.setOpacity (1.0f); // sinon l'image prend la transparence de la dernière couleur
         g.drawImage (scaled, frame);
     }
     else

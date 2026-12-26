@@ -8,7 +8,7 @@ chaque envoi.
 | Suite | Vérifie | Windows | Linux |
 |---|---|:-:|:-:|
 | `unit.scene` | aller-retour JSON exact, fichiers abîmés ou incomplets, valeurs hors plage, accents | ✓ | ✓ |
-| `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés | ✓ | ✓ |
+| `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés ; scène écrite en `.reka` et relue | ✓ | ✓ |
 | `unit.scan` | dossiers écartés, liens brisés et en boucle, dossiers interdits, raccourcis Windows, en-têtes des plugins, annulation, mémoire des fichiers déjà vus | ✓ | ✓ |
 | `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés | ✓ | ✓ |
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic, retard changé sans claquer | ✓ | ✓ |
@@ -21,12 +21,14 @@ chaque envoi.
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu ; vidéo d'ouverture : images, son, durée, fichier abîmé | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
+| `unit.nowplaying` | lecteur de musique : pause, commandes, pochettes, application fermée ou figée, avec un **faux système** | ✓ | ✓ |
 | `unit.update` | description des mises à jour, refus de celles qui sont abîmées ou mènent ailleurs | ✓ | ✓ |
 | `packaging.version` | numéro de version plus grand à chaque publication, refus sinon (si Python est installé) | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT ; son de l'ouverture hors de la console | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
 | `integration.Scanner` | vraie analyse : plugins bon, planteur et figé, seconde passe sans rien rouvrir, annulation, fichiers effacés ou modifiés, catalogue gardé | ✓ | ✓ |
-| `integration.Chains` | `.reka` ouvert puis chargé dans un vrai plugin VST3, réglages retrouvés, plugin absent gardé en place | ✓ | ✓ |
+| `integration.Chains` | `.reka` ouvert puis chargé dans un vrai plugin VST3, réglages retrouvés, plugin absent gardé en place ; scène enregistrée en `.reka` et rouverte, ancienne scène `.json`, dossier interdit | ✓ | ✓ |
+| `integration.NowPlaying` | vrai D-Bus et faux lecteur sous Linux, vrais contrôles média sous Windows : morceau, pochette, commandes | ✓ | ✓ |
 | `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
@@ -80,6 +82,8 @@ faux Voicemeeter.
 | W22 | Musique dans le VAIO, fenêtre réduite, puis un jeu en plein écran, dix minutes | aucun craquement ; décrochages inchangés en bas à droite |
 | W23 | Tampons à 128, puis charger le processeur | décrochages comptés, message **Stabiliser** ; un clic : tampons à 256, « swift » décoché |
 | W24 | Musique en cours : ajouter, déplacer, retirer des VST | aucun claquement |
+| W25 | Spotify, puis YouTube dans le navigateur : regarder le lecteur, puis ses trois boutons | pochette, titre et artiste justes ; l'application obéit |
+| W26 | Ctrl+S, fermer, rouvrir le `.reka` par Ctrl+O, puis en le déposant | même console ; une confirmation est demandée au dépôt |
 
 ## 3. Linux
 
@@ -93,6 +97,7 @@ faux Voicemeeter.
 | L6 | `PIPEWIRE_LATENCY=128/48000` | bloc de 128 affiché ; peu ou pas de décrochages |
 | L7 | Quitter | plus aucun périphérique « REKA Advanced » |
 | L8 | JACK seul, sans PipeWire | connexion, et avertissement sur les entrées virtuelles |
+| L9 | Spotify, VLC, Firefox : regarder le lecteur, puis ses trois boutons | pochette, titre et artiste justes ; l'application obéit |
 
 ## 4. Plugins
 

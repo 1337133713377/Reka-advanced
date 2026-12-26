@@ -92,6 +92,7 @@ Par défaut, les platines arrivent dans la voie 9/10 et les pistes du studio dan
 | Moteur de routage | connexion, reconnexion, `IsParametersDirty` | toucher à l'UI |
 | Analyse | conduit le parcours du disque, lit les chaînes, lance un processus par plugin | charger un plugin lui-même, toucher à l'UI |
 | Parcours du disque (4 à 16) | lisent les dossiers, à basse priorité | attendre l'UI |
+| Lecteur de musique | interroge le système, lit les pochettes, envoie les commandes | toucher à l'UI |
 
 Entre UI et audio, deux mécanismes sans verrou :
 
@@ -251,6 +252,21 @@ mêmes limites de taille que REKA : rien n'est cru sur parole. `ReaperProject` l
 `ChainImporter` retrouve chaque plugin sur cet ordinateur (identifiant, puis nom de fichier, puis nom et éditeur) et convertit ses réglages au
 format de JUCE. `loadChains` remplit les racks et rend leur contenu d'avant, dont se sert le bouton Annuler.
 
+**Une scène** est la même archive, avec `manifest.json` (`"app": "REKA Advanced"`, `"type": "scene"`) et `scene.json`. `loadSceneFile` lit aussi les
+anciennes scènes `.json`. Le fichier est écrit à côté, puis mis en place d'un coup : un disque plein ne détruit pas la scène d'avant.
+
+## Lecteur de musique
+
+`NowPlaying` a son propre thread : il interroge le système chaque seconde, et 250 ms après une commande. L'UI ne lit que le dernier état, sans jamais
+attendre une application. Il dort quand le mixeur n'est pas affiché ou que le lecteur est caché.
+
+| Système | Source |
+|---|---|
+| Windows | contrôles média du système (`GlobalSystemMediaTransportControlsSessionManager`) |
+| Linux | lecteurs [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/) par D-Bus. `libdbus-1` est chargée à l'exécution : sans elle, le lecteur reste vide |
+
+Une pochette ne dépasse pas 4 Mo. `DemoPlayer` fournit trois morceaux inventés à `--demo`.
+
 ## Thèmes
 
 `ThemeCatalog` associe à chaque `ThemeRole` une couleur par thème. L'UI n'emploie que des `colour::Role`, qui donnent la couleur du thème en
@@ -263,7 +279,7 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 
 | Fichier | Contenu | Portable |
 |---|---|---|
-| scène `*.json` | tous les réglages, racks et états de plugins | oui |
+| scène `*.reka` | tous les réglages, racks et états de plugins ; `*.json` jusqu'à la version 0.0.1, toujours lu | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
 | `settings.json` | périphériques, dossiers à analyser, thème, vue affichée, projet ouvert | non |
 | projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |
@@ -272,7 +288,7 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 | `plugins.xml` | catalogue et liste noire | non |
 | `chaines.xml` | fichiers `.reka` et `.rekafx` trouvés, avec leurs effets, sans les réglages | non |
 | `analyse.cache` | empreintes des bibliothèques qui ne sont pas des plugins | non |
-| `.reka`, `.rekafx` | de REKA, en lecture seule | oui |
+| `.reka`, `.rekafx` de REKA | chaînes d'effets, en lecture seule | oui |
 
 Effacer `plugins.xml`, `chaines.xml` ou `analyse.cache` ne perd rien : ils sont refaits à l'analyse suivante.
 
@@ -339,7 +355,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 ├── cmake/                    dépendances (JUCE, PipeWire, JSON, doctest), avertissements
 ├── src/
 │   ├── core/
-│   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer, lecture des .reka
+│   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer, fichiers .reka
 │   │   ├── scan/             parcours du disque, dossiers écartés, en-têtes des plugins, raccourcis
 │   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres, correction du casque
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV, vidéo d'ouverture
@@ -350,6 +366,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato
 │   │   └── linux/            backend PipeWire / JACK
+│   ├── nowplaying/           morceau en cours : Windows, MPRIS sous Linux
 │   ├── control/              ConsoleController, StudioController, DjController, réglages, bibliothèque, thèmes, chargement des chaînes, profils de casque, description des mises à jour
 │   ├── host/                 catalogues, analyse et chargement VST, import des chaînes, fenêtres, fichiers audio, téléchargement, mises à jour
 │   ├── ui/                   composants

@@ -12,11 +12,18 @@ cette contrainte.
 
 ## Fichiers .reka
 
-- **En lecture seule.** Écrire un `.reka` obligerait à inventer des niveaux et des réglages propres à REKA ; une scène garde tout, sans rien perdre.
+- **Une scène est un `.reka`, mais pas une sauvegarde de REKA.** Même archive, autre contenu : REKA refuse le fichier avec un message clair. Le lui
+  faire accepter obligerait à inventer des niveaux et des réglages, et son import remplacerait ceux de la personne.
 - **Seules les chaînes d'effets sont reprises**, pas les niveaux ni les sorties : les deux consoles n'ont pas les mêmes voies.
 - **VST2** : reconnu et listé, chargé seulement dans une version compilée avec son SDK.
 - **Pas d'association de fichiers** : un `.reka` s'ouvre depuis l'application ou en le déposant sur sa fenêtre, pas d'un double-clic dans
   l'explorateur.
+
+## Lecteur de musique
+
+- Il montre ce que les applications annoncent au système. Un programme qui n'annonce rien reste invisible.
+- Une pochette donnée par une adresse internet (Spotify sous Linux) est téléchargée à cette adresse. Rien d'autre n'est envoyé.
+- Une lecture par seconde, seulement quand le mixeur est affiché : un changement fait ailleurs apparaît donc avec une seconde de retard au plus.
 
 ## Analyse de tout l'ordinateur
 

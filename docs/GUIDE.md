@@ -303,6 +303,15 @@ Sur les sorties A, les **millisecondes** ouvrent le réglage du retour de la voi
 - **SANS EFFETS** contourne tous les effets, si l'un d'eux siffle ou sature.
 - **STOP LECTURE**, à côté des platines et du studio, les arrête sans couper vos micros.
 
+### Le lecteur de musique
+
+Sous le logo : la pochette, le titre et l'artiste du morceau en cours, avec **précédent**, **lecture ou pause** et **suivant**. Il commande
+l'application qui joue : Spotify, Deezer, VLC, YouTube dans le navigateur... Laissez la souris dessus pour lire un titre trop long.
+
+- Un bouton grisé n'est pas proposé par l'application. Beaucoup de sites n'ont pas de « précédent ».
+- Il ne change pas le son : pour entendre la musique dans la console, envoyez-la dans une de ses entrées.
+- Pour le cacher : *Réglages > Lecteur de musique, sous le logo*.
+
 **Les autres vues** : *Console fidèle* montre seulement les commandes de la console d'origine. *Rack détaillé* ouvre les effets dans un panneau
 ou une fenêtre à part. Changer de vue n'arrête jamais le son.
 
@@ -394,6 +403,7 @@ REKA Advanced en reprend les chaînes d'effets : l'ordre, les bypass, les surnom
   propres à REAPER (JS, CLAP) et les instruments sont signalés et laissés de côté. Avec **FL Studio**, REKA ne joint pas les effets au fichier.
 - Un **VST2** ne se charge que si l'application a été compilée avec lui ; sinon il reste rouge.
 - Les niveaux, les sorties et les volumes de REKA ne sont pas repris : seulement les effets.
+- Un `.reka` enregistré par REKA Advanced est une [scène](#scènes-et-fichiers) : l'ouvrir remet toute la console.
 
 ---
 
@@ -529,8 +539,12 @@ enregistrez **L MIX R** sur une piste.
 
 ## Scènes et fichiers
 
-Une **scène** garde toute la console : niveaux, sorties, effets et réglages des plugins. Menu en haut à gauche, ou Ctrl+S et Ctrl+O. Une scène s'ouvre aussi
-bien sous Windows que sous Linux. Les appareils, eux, restent propres à chaque ordinateur.
+Une **scène** garde toute la console : niveaux, sorties, effets et réglages des plugins. **Ctrl+S** l'enregistre dans un fichier `.reka`, **Ctrl+O** la
+rouvre ; tout est aussi dans le menu en haut à gauche. Elle s'ouvre aussi bien sous Windows que sous Linux, depuis la bibliothèque ou en la déposant sur
+la fenêtre. Les appareils, eux, restent propres à chaque ordinateur.
+
+- Vos anciennes scènes `.json` s'ouvrent toujours. Ctrl+S les enregistre alors en `.reka`, à côté : l'ancien fichier reste.
+- REKA refuse ces fichiers, car sa console est différente. REKA Advanced les ouvre à partir de la version 0.0.2.
 
 À la fermeture, tout est enregistré, et retrouvé au lancement suivant. Avec Voicemeeter, ses propres niveaux et routes l'emportent à la connexion.
 
@@ -629,10 +643,19 @@ La console compte les **décrochages** en bas à droite, et propose **Stabiliser
 3. **Le compteur ne bouge pas** : le défaut vient d'ailleurs. Appuyez sur **SANS EFFETS** ; si le bruit s'arrête, un effet en est la cause.
    Sinon, essayez un autre port USB, sans multiprise, et réglez Windows et Voicemeeter sur la même fréquence, par exemple 48 000 Hz.
 
+### Le lecteur de musique
+
+| Symptôme | Quoi faire |
+|---|---|
+| « Rien en lecture » alors qu'un morceau joue | l'application ne s'annonce pas au système. Sous Windows, elle doit apparaître avec les touches de volume ; sous Linux, dans les commandes multimédias du bureau |
+| Il montre une autre application | mettez-la en pause : le lecteur suit celle qui joue |
+| Pas de pochette | l'application n'en donne pas, ou, sous Linux, elle est en ligne et la connexion manque |
+
 ### Plugins et fichiers .reka
 
 | Symptôme | Quoi faire |
 |---|---|
+| REKA dit « Ce fichier n'est pas une sauvegarde REKA » | c'est une scène de REKA Advanced : ouvrez-la ici |
 | Un plugin n'apparaît pas | dans la [bibliothèque](#bibliothèque), ajoutez son dossier et analysez ; vérifiez qu'aucun filtre n'est éteint |
 | Il apparaît avec un point rouge | lisez la raison à droite, réinstallez-le, puis **Réessayer** |
 | Un `.dll` n'apparaît pas | il n'est pas un VST2, ou il est en 32 bits |
@@ -670,7 +693,7 @@ La console compte les **décrochages** en bas à droite, et propose **Stabiliser
 ## Ce que la console ne fait pas
 
 - Pas de MIDI, ni d'instruments virtuels, ni de contrôleur DJ.
-- Les `.reka` et `.rekafx` se lisent, mais ne s'écrivent pas : enregistrez une scène.
+- Les scènes `.reka` enregistrées ici ne s'ouvrent pas dans REKA.
 - Aux platines, changer la vitesse change aussi la hauteur du son, comme sur un vinyle.
 - **+48 V** n'est qu'un témoin : l'alimentation du micro se commute sur votre carte son.
 - Sous Linux, JACK seul fonctionne, mais sans entrées virtuelles visibles par les autres applications.

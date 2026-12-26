@@ -47,9 +47,9 @@ Les sections sont à la même hauteur dans toutes les colonnes, pour se lire en 
 | Section | Voie | USB | FX 1–4 | L MIX R |
 |---|---|---|---|---|
 | Entrée | choix de l'entrée, canal si mono | entrée | – | choix du bus de sortie |
-| **Effets** | avant et après le fader | avant le fader | le rack du bus | insert master |
-| Départs | AUX et PRE, FX 1–4 | – | retour vers AUX | AUX SEND, casque |
-| Tonalité | GAIN, PAD, 80 Hz ou USB, égaliseur | – | SEND, PARAM | +48 V, POWER |
+| **Effets** | avant et après le fader | avant le fader | le rack du bus | insert master, AUX SEND, casque |
+| Départs | AUX et PRE, FX 1–4 | – | retour vers AUX | logo, lecteur de musique |
+| Tonalité | GAIN, PAD, 80 Hz ou USB, égaliseur | – | SEND, PARAM | suite du lecteur, +48 V, POWER |
 | Sorties | A1–B3 | A1–B3 | A1–B3 | SANS EFFETS (bypass global) |
 | | PAN, MUTE, SOLO, PFL, PEAK | MUTE | MUTE | MUTE |
 | Fader | niveau et afficheur | idem | retour vers le mixage | sortie principale |
@@ -60,6 +60,13 @@ Les sections sont à la même hauteur dans toutes les colonnes, pour se lire en 
   660 px de haut et agrandie au-delà de 1500 × 800.
 - **Afficheur** : à la même échelle que le fader, après fader. Vert, jaune dès −12 dB, rouge dès −3 dB.
 - La valeur sous le fader se clique pour être saisie ; le nom d'une voie se double-clique pour être changé.
+
+### `MusicPlayer`, le lecteur de musique
+Une carte sous le logo : pochette, titre, artiste, trois boutons ronds. Elle prend la place libre des départs, puis celle des effets, qui gardent
+trois lignes. La pochette rétrécit avant de disparaître. Rien ne bouge du +48 V au fader.
+- Le bouton du milieu change dès le clic, puis suit l'application. Une commande qu'elle ne propose pas est grisée.
+- Sans musique : une note, « Rien en lecture », boutons grisés. Au survol : titre entier, album, application.
+- Les boutons ne prennent pas le clavier : la barre d'espace reste au studio et aux platines.
 
 ### Liste d'effets
 
@@ -241,7 +248,7 @@ Six palettes, dans `ThemeCatalog.cpp`. Un écran ne nomme jamais une couleur, ma
 
 ## Raccourcis
 
-Ctrl+L bibliothèque · Ctrl+, réglages · Ctrl+N nouvelle scène · Ctrl+O ouvrir · Ctrl+S enregistrer · Ctrl+Maj+S enregistrer sous · Tab passer
+Ctrl+L bibliothèque · Ctrl+, réglages · Ctrl+N nouvelle scène · Ctrl+O ouvrir · Ctrl+S enregistrer en `.reka` · Ctrl+Maj+S enregistrer sous · Tab passer
 d'une commande à l'autre · **F12 couper ou remettre le son**, dans toutes les vues.
 
 | Studio | |
