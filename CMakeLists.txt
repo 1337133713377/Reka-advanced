@@ -38,6 +38,8 @@ set_target_properties(pl_mpeg PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # --- Cœur : modèle, DSP, racks, routage. Aucune dépendance à JUCE. ------------------------------
 add_library(reka_advanced_core STATIC
     src/core/model/ConsoleState.cpp
+    src/core/model/ReaperProject.cpp
+    src/core/model/RekaFile.cpp
     src/core/model/SceneSerializer.cpp
     src/core/dsp/ConsoleEngine.cpp
     src/core/dsp/MultiFx.cpp
@@ -49,15 +51,22 @@ add_library(reka_advanced_core STATIC
     src/core/media/WavWriter.cpp
     src/core/rack/Rack.cpp
     src/core/rack/RackSlot.cpp
+    src/core/scan/DiskWalker.cpp
+    src/core/scan/PluginBinary.cpp
+    src/core/scan/ScanFilter.cpp
+    src/core/scan/Shortcut.cpp
     src/core/studio/StudioEngine.cpp
     src/core/studio/StudioExport.cpp
     src/core/studio/StudioProject.cpp
     src/control/AppSettings.cpp
+    src/control/ChainLoad.cpp
     src/control/ConsoleController.cpp
     src/control/DjController.cpp
     src/control/HeadphoneLibrary.cpp
+    src/control/LibraryIndex.cpp
     src/control/MediaPool.cpp
     src/control/StudioController.cpp
+    src/control/ThemeCatalog.cpp
     src/control/UpdateInfo.cpp
     src/routing/BackendFactory.cpp
     src/routing/RouterMixEngine.cpp

@@ -2,11 +2,14 @@
 # Le motif « bibliothèque statique + propriétés en INTERFACE » est celui de la documentation CMake de JUCE.
 add_library(reka_advanced_host STATIC
     AudioFiles.cpp
+    ChainCatalog.cpp
+    ChainImport.cpp
     HostedPlugin.cpp
     PluginCatalog.cpp
     PluginHost.cpp
     PluginScanner.cpp
     PluginWindows.cpp
+    RekaArchive.cpp
     Updater.cpp
     WebFetcher.cpp)
 

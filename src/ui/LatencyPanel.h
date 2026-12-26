@@ -5,7 +5,7 @@
 namespace c1202::ui
 {
 juce::String formatMs (double ms);     // « 10.7 ms », « 511 ms »
-juce::Colour delayColour (double ms);  // vert : on ne l'entend pas ; jaune ; rouge : gênant pour parler ou jouer
+const colour::Role& delayColour (double ms); // vert : on ne l'entend pas ; jaune ; rouge : gênant pour parler ou jouer
 
 // Le temps que met votre voix à revenir dans le casque, et tout ce qui permet de le raccourcir : délai et pilote de
 // chaque sortie, pilote de chaque micro, taille des tampons. En bas, la prochaine chose à essayer.

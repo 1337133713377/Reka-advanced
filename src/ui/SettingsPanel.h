@@ -1,38 +1,37 @@
 #pragma once
 
 #include "BoundPanel.h"
+#include "Theme.h"
 #include "control/AppSettings.h"
 #include "host/PluginHost.h"
 
 namespace c1202::ui
 {
-// Réglages propres à la machine : périphériques physiques et dossiers de plugins.
-class SettingsPanel final : public juce::Component, private juce::Timer
+// La fenêtre des réglages propres à la machine, une page par sujet.
+class SettingsPanel final : public juce::Component
 {
 public:
-    SettingsPanel (ConsoleController&, PluginHost&, AppSettings&);
+    enum class Page { devices, plugins, appearance, about };
+
+    // `version` : telle qu'affichée dans À propos.
+    SettingsPanel (ConsoleController&, PluginHost&, AppSettings&, const juce::String& version, std::function<void (int)> applyTheme);
+    ~SettingsPanel() override;
+
+    void show (Page);
+    std::function<void()> onChange;      // réglages à enregistrer
+    std::function<void()> onOpenLibrary, onScanStarted;
+
     void resized() override;
     void paint (juce::Graphics&) override;
-
-    std::function<void()> onChange; // réglages à enregistrer
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    void timerCallback() override;
-    void refreshDevices();
-    void refreshPlugins();
-    void addFolder();
+    class DevicesPage;
+    class PluginsPage;
+    void changed() { if (onChange) onChange(); }
 
-    ConsoleController& console;
-    PluginHost& host;
-    AppSettings& settings;
-
-    std::vector<AudioDevice> shownDevices;
-    RouterLayout shownLayout;
-    std::array<juce::ComboBox, kNumHardwareStrips> inputs;
-    std::array<juce::ComboBox, kNumHardwareBuses> outputs;
-    juce::Label deviceNote, pluginStatus;
-    juce::TextEditor folderList, blockedList;
-    juce::TextButton addFolderButton { utf8 ("Ajouter un dossier...") }, clearFolders { utf8 ("Retirer mes dossiers") }, scan { "Analyser les plugins" }, unblock { utf8 ("Réessayer les plugins bloqués") };
-    std::unique_ptr<juce::FileChooser> chooser;
+    std::array<juce::TextButton, 4> tabs;
+    std::array<std::unique_ptr<juce::Component>, 4> pages; // même ordre que Page
+    int current = 0;
 };
 } // namespace c1202::ui

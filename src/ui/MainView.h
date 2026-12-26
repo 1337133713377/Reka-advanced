@@ -3,8 +3,10 @@
 #include "ChannelStrip.h"
 #include "DiagnosticPanel.h"
 #include "DjView.h"
+#include "ChainPanel.h"
 #include "EqPanel.h"
 #include "LatencyPanel.h"
+#include "LibraryPanel.h"
 #include "MasterSection.h"
 #include "MixerView.h"
 #include "RackView.h"
@@ -26,7 +28,7 @@ namespace c1202::ui
 // le fermer. Changer de vue n'arrête rien de ce qui joue.
 //
 //   Rack détaillé  : panneau en option, ancré à droite ou dans sa propre fenêtre.
-class MainView final : public juce::Component, private juce::Timer
+class MainView final : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, Updater&, const juce::File& djRecordings);
@@ -34,7 +36,12 @@ public:
 
     void resized() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     bool keyPressed (const juce::KeyPress&) override;
+    bool isInterestedInFileDrag (const juce::StringArray&) override; // .reka et .rekafx
+    void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
+    void fileDragExit (const juce::StringArray&) override { setDropping (false); }
+    void filesDropped (const juce::StringArray&, int, int) override;
 
     std::function<void()> onSettingsChanged;
     std::function<void()> onRestart; // une mise à jour est en place : à relancer
@@ -42,6 +49,7 @@ public:
     void reloadPlugins();
     void openRack (RackId);
     void raiseRackWindow(); // le rack détaché passe devant la fenêtre principale
+    void scanFinished();    // une analyse vient de se terminer, ou d'être interrompue
 
 private:
     struct ConsoleSurface final : juce::Component // dessinée à taille fixe, puis mise à l'échelle
@@ -72,7 +80,17 @@ private:
     bool hasSideMixer() const { return settings.mode == MainMode::studio || settings.mode == MainMode::dj; }
     void showSceneMenu();
     void showSettingsMenu();
-    void openSettings();
+    void openSettings (std::optional<SettingsPanel::Page> = {});
+    void openLibrary();
+    void openChain (const juce::File&);
+    void loadChain (const juce::String& name, std::vector<RackChain>, bool replace);
+    void addPlugin (SlotState, juce::Component& anchor);
+    void setTheme (int);
+    void setDropping (bool);
+    // Là où l'utilisateur regarde : la bibliothèque si elle est devant, sinon ici.
+    void notify (Toasts::Kind, const juce::String& text, const juce::String& action = {}, std::function<void()> onAction = {});
+    bool handleGlobalKey (const juce::KeyPress&); // dans toutes les fenêtres
+    std::unique_ptr<juce::DocumentWindow> createWindow (const juce::String& title, std::unique_ptr<juce::DocumentWindow> MainView::* place, std::unique_ptr<juce::Component> content);
     void openTiming();
     void openEq (int bus); // kUnassigned : là où est le casque
     void openUpdate();
@@ -100,13 +118,14 @@ private:
     StatusBar statusBar;
     DiagnosticPanel diagnostic;
     juce::Component toolbar;
-    juce::TextButton sceneButton, settingsButton { utf8 ("Réglages  ▾") }, mixerButton { "Mixeur" }, consoleButton { utf8 ("Console fidèle") }, rackButton { utf8 ("Rack détaillé") };
+    juce::TextButton sceneButton, libraryButton, settingsButton { utf8 ("Réglages  ▾") }, mixerButton { "Mixeur" }, consoleButton { utf8 ("Console fidèle") }, rackButton { utf8 ("Rack détaillé") };
     LedButton studioButton, djButton, panicButton;
     std::unique_ptr<RackWindow> rackWindow;
-    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow, eqWindow, updateWindow;
+    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow, eqWindow, updateWindow, libraryWindow, chainWindow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tooltips { this, 600 };
+    Toasts toasts;
     juce::File sceneFile;
-    bool wasConnected = false, skipConsole = false;
+    bool wasConnected = false, skipConsole = false, announceScan = false, dropping = false;
 };
 } // namespace c1202::ui

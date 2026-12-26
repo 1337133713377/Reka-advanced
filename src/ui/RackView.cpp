@@ -10,7 +10,7 @@ constexpr int kRowHeight = 78;
 
 juce::String percentText (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; }
 
-void setUpBar (juce::Slider& s, const juce::String& name, juce::Colour tint)
+void setUpBar (juce::Slider& s, const juce::String& name, Tint tint)
 {
     s.setSliderStyle (juce::Slider::LinearHorizontal);
     s.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
@@ -19,7 +19,7 @@ void setUpBar (juce::Slider& s, const juce::String& name, juce::Colour tint)
     s.textFromValueFunction = [name] (double v) { return name + " : " + percentText ((float) v); };
     s.setTooltip (name);
     s.setTitle (name);
-    s.setColour (juce::Slider::trackColourId, tint);
+    setThemeColour (s, juce::Slider::trackColourId, tint);
 }
 } // namespace
 
@@ -205,9 +205,9 @@ RackView::RackView (ConsoleController& c, PluginHost& h, PluginWindows& w)
     busOn.onEdit = [this] (bool on) { console.edit ([&] (ConsoleState& s) { s.fx[(size_t) current.index].on = on; }); };
 
     info.setFont (font (12.0f));
-    info.setColour (juce::Label::textColourId, colour::dim);
+    setThemeColour (info, juce::Label::textColourId, colour::dim);
     emptyHint.setJustificationType (juce::Justification::centred);
-    emptyHint.setColour (juce::Label::textColourId, colour::dim);
+    setThemeColour (emptyHint, juce::Label::textColourId, colour::dim);
     emptyHint.setText (utf8 ("Chaîne vide : le signal passe sans être modifié."), juce::dontSendNotification);
     viewport.setViewedComponent (&rowHolder, false);
     viewport.setScrollBarsShown (true, false);
@@ -349,21 +349,23 @@ void RackView::paint (juce::Graphics& g)
     g.drawVerticalLine (0, 0.0f, (float) getHeight());
 }
 
-void RackView::chooseRack()
+juce::PopupMenu RackView::rackMenu (ConsoleController& console, std::optional<RackId> current, std::function<void (RackId)> onChoose)
 {
     juce::PopupMenu menu, pre, post;
-    const auto addTo = [this] (juce::PopupMenu& m, RackId id)
+    const auto addTo = [&] (juce::PopupMenu& m, RackId id)
     {
         const auto count = console.rackState (id).slots.size();
-        m.addItem (describe (id) + (count > 0 ? "  (" + juce::String (count) + ")" : juce::String()), true, id == current, [this, id] { show (id); });
+        m.addItem (describe (id) + (count > 0 ? "  (" + juce::String (count) + ")" : juce::String()), true, id == current, [onChoose, id] { onChoose (id); });
     };
     for (const auto id : allRacks())
         addTo (id.kind == RackId::Kind::channelPre ? pre : id.kind == RackId::Kind::channelPost ? post : menu, id);
     menu.addSeparator();
     menu.addSubMenu (utf8 ("Inserts pré-fader"), pre);
     menu.addSubMenu ("Inserts post-fader", post);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rackChooser));
+    return menu;
 }
+
+void RackView::chooseRack() { rackMenu (console, current, [this] (RackId id) { show (id); }).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rackChooser)); }
 
 void RackView::showAddMenu()
 {

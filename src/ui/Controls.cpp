@@ -149,15 +149,15 @@ void ValueControl::askForValue()
     juce::CallOutBox::launchAsynchronously (std::make_unique<Entry> (this, parameterName, getTextFromValue (getValue())), getScreenBounds(), nullptr);
 }
 
-Knob::Knob (const juce::String& name, Range r, juce::Colour cap) : ValueControl (name, std::move (r))
+Knob::Knob (const juce::String& name, Range r, Tint cap) : ValueControl (name, std::move (r))
 {
     setSliderStyle (juce::Slider::RotaryVerticalDrag);
     setRotaryParameters (juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, true);
     setMouseDragSensitivity (220);
-    setColour (juce::Slider::rotarySliderFillColourId, cap);
+    setThemeColour (*this, juce::Slider::rotarySliderFillColourId, cap);
 }
 
-LabelledKnob::LabelledKnob (const juce::String& text, const juce::String& parameterName, ValueControl::Range r, juce::Colour cap)
+LabelledKnob::LabelledKnob (const juce::String& text, const juce::String& parameterName, ValueControl::Range r, Tint cap)
     : knob (parameterName, std::move (r), cap), label (text)
 {
     addAndMakeVisible (knob);
@@ -172,11 +172,11 @@ void LabelledKnob::paint (juce::Graphics& g)
     g.drawFittedText (label, getLocalBounds().removeFromTop (12), juce::Justification::centred, 1, 0.75f);
 }
 
-Fader::Fader (const juce::String& name, juce::Colour cap) : ValueControl (name, fader())
+Fader::Fader (const juce::String& name, Tint cap) : ValueControl (name, fader())
 {
     setSliderStyle (juce::Slider::LinearVertical);
     setSliderSnapsToMousePosition (false); // attraper le capuchon ne le fait jamais sauter
-    setColour (juce::Slider::thumbColourId, cap);
+    setThemeColour (*this, juce::Slider::thumbColourId, cap);
 }
 
 void Fader::paint (juce::Graphics& g)
@@ -198,7 +198,7 @@ void Fader::paint (juce::Graphics& g)
     Slider::paint (g);
 }
 
-SendBar::SendBar (const juce::String& text, const juce::String& name, Range r, juce::Colour c)
+SendBar::SendBar (const juce::String& text, const juce::String& name, Range r, Tint c)
     : ValueControl (name, std::move (r)), label (text), tint (c)
 {
     setSliderStyle (juce::Slider::LinearHorizontal);
@@ -209,11 +209,11 @@ void SendBar::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
     const float position = (float) getValue();
-    g.setColour (colour::groove);
+    g.setColour (colour::field);
     g.fillRoundedRectangle (area, 3.0f);
     if (position > 0.0f)
     {
-        g.setColour (tint.withMultipliedBrightness (0.72f));
+        g.setColour (tint.get().interpolatedWith (colour::field, 0.3f));
         g.fillRoundedRectangle (area.withWidth (std::max (4.0f, area.getWidth() * position)), 3.0f);
     }
     g.setColour (hasKeyboardFocus (false) ? colour::accent : colour::line);
@@ -231,12 +231,12 @@ void SendBar::paint (juce::Graphics& g)
 }
 
 // --- Boutons et témoins ---------------------------------------------------------------------
-LedButton::LedButton (const juce::String& caption, const juce::String& description, juce::Colour on) : juce::TextButton (caption)
+LedButton::LedButton (const juce::String& caption, const juce::String& description, Tint on) : juce::TextButton (caption)
 {
     setTooltip (description);
     setTitle (description);
     setClickingTogglesState (true);
-    setColour (juce::TextButton::buttonOnColourId, on);
+    setThemeColour (*this, juce::TextButton::buttonOnColourId, on);
     onClick = [this]
     {
         if (onEdit)
@@ -244,7 +244,7 @@ LedButton::LedButton (const juce::String& caption, const juce::String& descripti
     };
 }
 
-Led::Led (const juce::String& text, juce::Colour c) : label (text), onColour (c) {}
+Led::Led (const juce::String& text, Tint c) : label (text), onColour (c) {}
 
 void Led::setOn (bool on)
 {
@@ -258,10 +258,10 @@ void Led::paint (juce::Graphics& g)
     const auto dot = area.removeFromLeft (area.getHeight()).withSizeKeepingCentre (8.0f, 8.0f);
     if (lit)
     {
-        g.setColour (onColour.withAlpha (0.3f));
+        g.setColour (onColour.get().withAlpha (0.3f));
         g.fillEllipse (dot.expanded (3.0f));
     }
-    g.setColour (lit ? onColour : onColour.darker (2.2f));
+    g.setColour (lit ? onColour.get() : onColour.get().darker (2.2f));
     g.fillEllipse (dot);
     g.setColour (colour::silkscreen);
     g.setFont (font (9.5f, true));
@@ -305,7 +305,7 @@ void Meter::push (float left, float right)
 void LedMeter::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
-    g.setColour (colour::groove);
+    g.setColour (colour::screen);
     g.fillRoundedRectangle (area, 2.0f);
     const auto inner = area.reduced (2.0f);
     const float w = inner.getWidth() / (float) columnCount, h = inner.getHeight() / (float) spec::kNumMeterLeds;
@@ -335,7 +335,7 @@ int BarMeter::stepsFor (float db) const { return db <= kFaderMinDb ? 0 : 1 + juc
 void BarMeter::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
-    g.setColour (juce::Colours::black);
+    g.setColour (colour::screen);
     g.fillRoundedRectangle (area, 2.0f);
     const float w = area.getWidth() / (float) columnCount;
     for (int c = 0; c < columnCount; ++c)
@@ -358,7 +358,7 @@ void BarMeter::paint (juce::Graphics& g)
         zone (-3.0f, 0.0f, colour::ledRed);
         if (data.heldDb > kFaderMinDb)
         {
-            g.setColour (data.heldDb >= -3.0f ? colour::ledRed : colour::silkscreen);
+            g.setColour (data.heldDb >= -3.0f ? colour::ledRed : colour::screenText);
             g.fillRect (bar.withY (yFor (std::min (data.heldDb, 6.0f)) - 1.0f).withHeight (1.6f));
         }
     }

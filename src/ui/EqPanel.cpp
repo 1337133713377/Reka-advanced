@@ -6,10 +6,10 @@ namespace
 {
 constexpr float kTopDb = 6.0f, kBottomDb = -18.0f, kLowHz = 20.0f, kHighHz = 20000.0f;
 
-void setUp (juce::Label& label, float height, bool bold, juce::Colour c)
+void setUp (juce::Label& label, float height, bool bold, Tint c)
 {
     label.setFont (font (height, bold));
-    label.setColour (juce::Label::textColourId, c);
+    setThemeColour (label, juce::Label::textColourId, c);
     label.setBorderSize ({});
     label.setMinimumHorizontalScale (0.85f);
 }
@@ -27,7 +27,7 @@ void EqPanel::Curve::set (const EqSettings& wanted)
 void EqPanel::Curve::paint (juce::Graphics& g)
 {
     const auto frame = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (colour::groove);
+    g.setColour (colour::field);
     g.fillRoundedRectangle (frame, 4.0f);
     g.setColour (colour::line);
     g.drawRoundedRectangle (frame, 4.0f, 1.0f);
@@ -69,7 +69,7 @@ void EqPanel::Curve::paint (juce::Graphics& g)
         const juce::Point point { xOf (hz), yOf (eq.responseDb (hz)) };
         i == 0 ? line.startNewSubPath (point) : line.lineTo (point);
     }
-    g.setColour (eq.on ? colour::ledGreen : colour::dim);
+    g.setColour (eq.on ? colour::okText : colour::dim);
     g.strokePath (line, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved));
 }
 
@@ -79,7 +79,7 @@ EqPanel::EqPanel (ConsoleController& c, const AppSettings& s, HeadphoneLibrary& 
     for (size_t b = 0; b < outputs.size(); ++b)
     {
         outputs[b].setTooltip (utf8 ("Chaque sortie a son propre profil"));
-        outputs[b].setColour (juce::TextButton::buttonOnColourId, colour::accent);
+        setThemeColour (outputs[b], juce::TextButton::buttonOnColourId, colour::accent);
         outputs[b].onClick = [this, b] { show ((int) b); };
         addAndMakeVisible (outputs[b]);
     }
@@ -107,7 +107,7 @@ EqPanel::EqPanel (ConsoleController& c, const AppSettings& s, HeadphoneLibrary& 
     query.onReturnKey  = [this] { search(); };
     query.onTextChange = [this] { if (library.state() == HeadphoneLibrary::State::ready) fill(); }; // au fil de la frappe
     searchButton.onClick = [this] { search(); };
-    useButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2f6f97));
+    setTinted (useButton, colour::primary);
     useButton.onClick    = [this] { use(); };
     importButton.setTooltip (utf8 ("Un fichier « ParametricEQ.txt » d'AutoEq, ou une configuration d'Equalizer APO"));
     importButton.onClick = [this] { import(); };
@@ -134,7 +134,7 @@ void EqPanel::show (int wanted)
 
 void EqPanel::say (const juce::String& text, bool warning)
 {
-    info.setColour (juce::Label::textColourId, warning ? colour::ledYellow : colour::dim);
+    setThemeColour (info, juce::Label::textColourId, warning ? colour::warnText : colour::dim);
     info.setText (text, juce::dontSendNotification);
 }
 
@@ -249,7 +249,7 @@ void EqPanel::paintListBoxItem (int row, juce::Graphics& g, int width, int heigh
         return;
     const auto& h = found[(size_t) row];
     auto area = juce::Rectangle<int> (width, height).reduced (10, 0);
-    g.fillAll (selected ? colour::accent.withAlpha (0.28f) : row % 2 == 0 ? colour::groove : colour::section);
+    g.fillAll (selected ? colour::accent.withAlpha (0.28f) : row % 2 == 0 ? colour::field : colour::section);
     g.setColour (colour::dim);
     g.setFont (font (12.5f));
     g.drawText (utf8 (h.source) + (h.rig.empty() ? juce::String() : ", " + utf8 (h.rig)) + (h.isInEar() ? utf8 ("  ·  intra") : juce::String()), area.removeFromRight (area.getWidth() * 2 / 5), juce::Justification::centredRight, true);

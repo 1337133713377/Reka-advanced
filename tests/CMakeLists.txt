@@ -6,9 +6,12 @@ add_executable(reka_advanced_unit_tests
     unit/DspTests.cpp
     unit/EqTests.cpp
     unit/FakeVoicemeeter.cpp
+    unit/LibraryTests.cpp
     unit/MediaTests.cpp
     unit/RackTests.cpp
+    unit/RekaFileTests.cpp
     unit/RouterMixEngineTests.cpp
+    unit/ScanTests.cpp
     unit/SceneTests.cpp
     unit/StudioTests.cpp
     unit/UpdateTests.cpp
@@ -19,7 +22,7 @@ target_compile_definitions(reka_advanced_unit_tests PRIVATE "C1202_INTRO=\"${PRO
 reka_advanced_enable_warnings(reka_advanced_unit_tests)
 
 # Une entrée CTest par suite : elles s'exécutent en parallèle et un échec se localise d'un coup d'œil.
-foreach(suite IN ITEMS scene dsp eq rack mix engine voicemeeter controller media dj studio update)
+foreach(suite IN ITEMS scene reka scan library dsp eq rack mix engine voicemeeter controller media dj studio update)
     add_test(NAME unit.${suite} COMMAND reka_advanced_unit_tests --test-suite=${suite} --no-skipped-summary)
     set_tests_properties(unit.${suite} PROPERTIES TIMEOUT 60)
 endforeach()
@@ -68,7 +71,13 @@ if(REKA_ADVANCED_BUILD_APP)
             LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/broken/${kind}.vst3/Contents/${vst3_arch}>")
     endforeach()
 
-    add_executable(reka_advanced_host_tests integration/PluginHostTests.cpp integration/AudioFileTests.cpp integration/UpdaterTests.cpp integration/WebFetcherTests.cpp)
+    add_executable(reka_advanced_host_tests
+        integration/AudioFileTests.cpp
+        integration/ChainTests.cpp
+        integration/PluginHostTests.cpp
+        integration/ScannerTests.cpp
+        integration/UpdaterTests.cpp
+        integration/WebFetcherTests.cpp)
     target_link_libraries(reka_advanced_host_tests PRIVATE reka_advanced_host doctest::doctest)
     target_compile_definitions(reka_advanced_host_tests PRIVATE "C1202_TEST_DATA=\"${CMAKE_CURRENT_SOURCE_DIR}/data\"")
     reka_advanced_enable_warnings(reka_advanced_host_tests)
@@ -77,6 +86,9 @@ if(REKA_ADVANCED_BUILD_APP)
         "C1202_TEST_PLUGIN=\"$<TARGET_FILE_DIR:RekaAdvancedTestPlugin_VST3>/../..\""
         "C1202_CRASHING_PLUGIN=\"${CMAKE_CURRENT_BINARY_DIR}/broken/Crashing.vst3\""
         "C1202_HANGING_PLUGIN=\"${CMAKE_CURRENT_BINARY_DIR}/broken/Hanging.vst3\"")
-    add_test(NAME integration.PluginHost COMMAND reka_advanced_host_tests)
-    set_tests_properties(integration.PluginHost PROPERTIES TIMEOUT 120)
+    target_include_directories(reka_advanced_host_tests PRIVATE unit)
+    add_test(NAME integration.PluginHost COMMAND reka_advanced_host_tests "--test-suite-exclude=scanner,chains")
+    add_test(NAME integration.Scanner COMMAND reka_advanced_host_tests --test-suite=scanner)
+    add_test(NAME integration.Chains COMMAND reka_advanced_host_tests --test-suite=chains)
+    set_tests_properties(integration.PluginHost integration.Scanner integration.Chains PROPERTIES TIMEOUT 120)
 endif()

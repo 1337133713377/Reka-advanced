@@ -11,7 +11,6 @@ namespace
 constexpr int kInput = 22, kSends = 95, kTone = 92, kRoutes = 38, kPan = 46, kLights = 18, kValue = 18, kName = 28, kGap = 5;
 constexpr int kFixed = kInput + kSends + kTone + kRoutes + kPan + kLights + kValue + kName + 8 * kGap;
 
-const juce::Colour kUsbTint { 0xff4db6a5 }, kFxTint { 0xffd0634f }, kMasterTint { 0xffd9b44a };
 
 juce::String channelPrefix (int channel) { return "Voie " + juce::String (spec::kChannelNames[(size_t) channel]) + utf8 (" · "); }
 
@@ -27,24 +26,24 @@ void setUpCaption (juce::Label& label, const juce::String& text)
 {
     label.setText (text, juce::dontSendNotification);
     label.setFont (font (11.0f));
-    label.setColour (juce::Label::textColourId, colour::dim);
+    setThemeColour (label, juce::Label::textColourId, colour::dim);
     label.setJustificationType (juce::Justification::centred);
 }
 } // namespace
 
 // --- Base -----------------------------------------------------------------------------------
-MixerColumn::MixerColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, const juce::String& columnName, juce::Colour t,
-                          RackId rack, std::optional<RackId> postFader, int meterColumns, juce::Colour faderCap)
+MixerColumn::MixerColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, const juce::String& columnName, Tint t,
+                          RackId rack, std::optional<RackId> postFader, int meterColumns, Tint faderCap)
     : BoundPanel (c), effects (c, h, w, rack, postFader), fader (columnName + " fader", faderCap), meter (meterColumns), tint (t)
 {
     name.setText (columnName, juce::dontSendNotification);
     name.setFont (font (13.5f, true));
     name.setJustificationType (juce::Justification::centred);
-    name.setColour (juce::Label::textColourId, juce::Colour (0xff14171a));
+    setThemeColour (name, juce::Label::textColourId, colour::ink);
     name.setMinimumHorizontalScale (0.75f);
     value.setFont (font (11.5f));
     value.setJustificationType (juce::Justification::centred);
-    value.setColour (juce::Label::backgroundColourId, colour::groove);
+    setThemeColour (value, juce::Label::backgroundColourId, colour::field);
     value.setTooltip (utf8 ("Niveau du fader : cliquer pour le saisir"));
     value.setEditable (true);
     value.onTextChange = [this] { fader.setFromText (value.getText()); };
@@ -106,10 +105,10 @@ void MixerColumn::paint (juce::Graphics& g)
     for (const int y : separators)
         if (y > 0)
             g.drawHorizontalLine (y, 6.0f, (float) (getWidth() - 6));
-    g.setColour (tint);
+    g.setColour (tint.get());
     g.fillRect (getLocalBounds().removeFromTop (3));
     const auto plate = name.getBounds().toFloat();
-    const auto shade = tint.withMultipliedAlpha (name.getAlpha());
+    const auto shade = tint.get().withMultipliedAlpha (name.getAlpha());
     g.setGradientFill ({ shade.brighter (0.1f), 0.0f, plate.getY(), shade.darker (0.15f), 0.0f, plate.getBottom(), false });
     g.fillRect (plate);
 }
@@ -161,7 +160,7 @@ ChannelColumn::ChannelColumn (ConsoleController& c, PluginHost& h, PluginWindows
         bind (*fx[b], [i, b] (auto& s) -> auto& { return s.channels[i].fxDb[b]; });
     }
     input.setTooltip (utf8 ("Choisir l'entrée de cette colonne"));
-    input.setColour (juce::TextButton::buttonColourId, colour::section);
+    setThemeColour (input, juce::TextButton::buttonColourId, colour::section);
     input.onClick = [this] { channelInputMenu (console, channel).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (input)); };
     name.setEditable (false, true);
     name.setTooltip ("Double-clic : renommer");
@@ -231,7 +230,7 @@ void ChannelColumn::layOut (Sections s)
 
 // --- Retour USB -----------------------------------------------------------------------------
 UsbColumn::UsbColumn (ConsoleController& c, PluginHost& h, PluginWindows& w)
-    : MixerColumn (c, h, w, "USB / 2-TRACK", kUsbTint, { RackId::Kind::usbReturn, 0 }),
+    : MixerColumn (c, h, w, "USB / 2-TRACK", colour::tintUsb, { RackId::Kind::usbReturn, 0 }),
       mute ("MUTE", "Couper le retour USB / 2-TRACK", colour::ledRed), routes (c, "Retour USB", {}, 4)
 {
     bind (fader, [] (auto& s) -> auto& { return s.usbReturn.gainDb; });
@@ -261,7 +260,7 @@ void UsbColumn::layOut (Sections s)
 
 // --- Bus d'effets ---------------------------------------------------------------------------
 FxColumn::FxColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, int b)
-    : MixerColumn (c, h, w, "FX " + juce::String (b + 1), kFxTint, { RackId::Kind::fx, b }, {}, 1), bus (b),
+    : MixerColumn (c, h, w, "FX " + juce::String (b + 1), colour::tintFx, { RackId::Kind::fx, b }, {}, 1), bus (b),
       toAux ("VERS AUX", "FX " + juce::String (b + 1) + " retour vers AUX", ValueControl::send(), colour::knobAux),
       send ("SEND", "FX " + juce::String (b + 1) + utf8 (" niveau général des départs"), ValueControl::send (0.0f), colour::knobFx),
       parameter ("PARAM", "FX " + juce::String (b + 1) + utf8 (" PARAMETER de l'effet interne"), ValueControl::percent(), colour::knobMaster),
@@ -316,7 +315,7 @@ void FxColumn::layOut (Sections s)
 
 // --- Master ---------------------------------------------------------------------------------
 MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& w)
-    : MixerColumn (c, h, w, "L MIX R", kMasterTint, { RackId::Kind::master, 0 }, {}, 2, juce::Colour (0xffd64a3a)),
+    : MixerColumn (c, h, w, "L MIX R", colour::tintMaster, { RackId::Kind::master, 0 }, {}, 2, colour::masterCap),
       auxSend ("AUX SEND", "AUX SEND", ValueControl::send (0.0f), colour::knobAux),
       phones ("CASQUE", "PHONES / CTRL ROOM", ValueControl::fader(), colour::accent),
       phantom ("+48V", utf8 ("Témoin +48 V : à commuter sur votre interface audio, aucun pilote ne permet de le faire d'ici"), colour::ledRed),
@@ -336,7 +335,7 @@ MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& 
     bind (phantom, [] (auto& s) -> auto& { return s.master.phantom48V; });
     bind (bypassAll, [] (auto& s) -> auto& { return s.rackBypass; });
     output.setTooltip (utf8 ("Bus de la sortie principale"));
-    output.setColour (juce::TextButton::buttonColourId, colour::section);
+    setThemeColour (output, juce::TextButton::buttonColourId, colour::section);
     output.onClick = [this]
     {
         juce::PopupMenu menu;
@@ -388,7 +387,7 @@ BusPanel::BusPanel (ConsoleController& c) : BoundPanel (c)
         auto& row = rows[b];
         const auto name = juce::String ("Bus ") + kBusNames[b];
         row.name.setTooltip (name + utf8 (" : choisir son rôle, régler son retard et sa correction"));
-        row.name.setColour (juce::TextButton::buttonColourId, colour::section);
+        setThemeColour (row.name, juce::TextButton::buttonColourId, colour::section);
         row.name.onClick = [this, b] { showMenu ((int) b); };
         row.gain = std::make_unique<Knob> (name, ValueControl::fader(), colour::knobMaster);
         row.mute = std::make_unique<LedButton> ("M", "Couper le bus " + juce::String (kBusNames[b]), colour::ledRed);
@@ -401,7 +400,7 @@ BusPanel::BusPanel (ConsoleController& c) : BoundPanel (c)
         row.eq = std::make_unique<LedButton> ("EQ", name + " : correction du casque", colour::ledGreen);
         row.eq->onEdit = [this, b] (bool) { console.outputEq ((int) b).hasProfile() ? onToggleEq ((int) b) : onOpenEq ((int) b); };
         addAndMakeVisible (*row.eq);
-        row.delay.setColour (juce::TextButton::buttonColourId, colour::section);
+        setThemeColour (row.delay, juce::TextButton::buttonColourId, colour::section);
         row.delay.setTooltip (utf8 ("Temps que met votre voix du micro à cette sortie, au moins. Cliquez pour le réduire."));
         row.delay.onClick = [this] { onOpenTiming(); };
         addAndMakeVisible (row.delay);
@@ -451,7 +450,7 @@ void BusPanel::refresh()
             const auto ms    = known ? console.voiceDelay (bus).totalMs() : 0.0;
             rows[b].delay.setVisible (known);
             rows[b].delay.setButtonText (juce::String (juce::roundToInt (ms)) + " ms");
-            rows[b].delay.setColour (juce::TextButton::textColourOffId, delayColour (ms));
+            setThemeColour (rows[b].delay, juce::TextButton::textColourOffId, delayColour (ms));
             if (const int right = rows[b].meter.getX() - 5 - (known ? kDelayWidth : 0); rows[b].name.getRight() != right)
                 rows[b].name.setBounds (rows[b].name.getBounds().withRight (right));
         }
@@ -494,7 +493,7 @@ void BusPanel::paint (juce::Graphics& g)
     const auto plate = getLocalBounds().removeFromBottom (kName);
     g.setColour (colour::knobMaster.darker (0.1f));
     g.fillRect (plate);
-    g.setColour (juce::Colour (0xff14171a));
+    g.setColour (colour::ink);
     g.setFont (font (13.5f, true));
     g.drawText ("SORTIES", plate, juce::Justification::centred);
 }

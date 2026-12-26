@@ -53,21 +53,37 @@ const juce::PluginDescription* PluginCatalog::find (const PluginReference& wante
     return best;
 }
 
-void PluginCatalog::store (ScannedFile file)
+PluginReference PluginCatalog::referenceTo (const juce::PluginDescription& d)
 {
-    files[file.path] = std::move (file);
-    save();
+    return { d.pluginFormatName.toStdString(), d.name.toStdString(), d.manufacturerName.toStdString(),
+             d.version.toStdString(), juce::String::toHexString (d.uniqueId).toStdString(), {}, {} };
 }
 
-void PluginCatalog::forgetFilesNotIn (const juce::StringArray& paths)
+void PluginCatalog::store (std::vector<ScannedFile> scanned)
 {
-    if (std::erase_if (files, [&] (const auto& entry) { return ! paths.contains (entry.first); }) > 0)
-        save();
+    for (auto& file : scanned)
+    {
+        const auto path = file.path;
+        files[path] = std::move (file);
+        ++changes;
+    }
+}
+
+void PluginCatalog::forget (const juce::StringArray& paths)
+{
+    for (const auto& path : paths)
+        changes += (std::uint32_t) files.erase (path);
 }
 
 void PluginCatalog::unblockAll()
 {
-    std::erase_if (files, [] (const auto& entry) { return entry.second.problem.isNotEmpty(); });
+    for (auto& [path, file] : files)
+        if (file.problem.isNotEmpty())
+        {
+            file.problem.clear();
+            file.stamp = 0;
+            ++changes;
+        }
     save();
 }
 
@@ -97,16 +113,21 @@ void PluginCatalog::load()
     for (const auto* node : xml->getChildWithTagNameIterator ("FILE"))
     {
         ScannedFile file { node->getStringAttribute ("format"), node->getStringAttribute ("path"),
-                           node->getStringAttribute ("stamp").getLargeIntValue(), node->getStringAttribute ("problem"), {} };
+                           node->getStringAttribute ("stamp").getLargeIntValue(), node->getStringAttribute ("problem"), {}, 0 };
+        file.modified = node->getStringAttribute ("modified", juce::String (file.stamp)).getLargeIntValue();
         for (const auto* child : node->getChildIterator())
             if (juce::PluginDescription d; d.loadFromXml (*child))
                 file.plugins.push_back (d);
-        files[file.path] = std::move (file);
+        const auto path = file.path;
+        files[path] = std::move (file);
     }
 }
 
-void PluginCatalog::save() const
+void PluginCatalog::save()
 {
+    if (saved == changes)
+        return;
+    saved = changes;
     juce::XmlElement xml ("PLUGIN_CATALOG");
     for (const auto& [path, file] : files)
     {
@@ -114,6 +135,7 @@ void PluginCatalog::save() const
         node->setAttribute ("format", file.format);
         node->setAttribute ("path", path);
         node->setAttribute ("stamp", juce::String (file.stamp));
+        node->setAttribute ("modified", juce::String (file.modified));
         if (file.problem.isNotEmpty())
             node->setAttribute ("problem", file.problem);
         for (const auto& p : file.plugins)

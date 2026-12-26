@@ -1,5 +1,7 @@
 #include "EffectPicker.h"
 
+#include <set>
+
 namespace c1202::ui
 {
 namespace
@@ -19,7 +21,7 @@ public:
         list.setModel (this);
         list.setRowHeight (26);
         status.setFont (font (12.0f));
-        status.setColour (juce::Label::textColourId, colour::dim);
+        setThemeColour (status, juce::Label::textColourId, colour::dim);
         for (auto* child : std::initializer_list<juce::Component*> { &search, &list, &status })
             addAndMakeVisible (child);
         reload();
@@ -50,8 +52,10 @@ private:
         items.clear();
         auto plugins = host.catalog().plugins();
         std::sort (plugins.begin(), plugins.end(), [] (const auto& a, const auto& b) { return a.name.compareNatural (b.name) < 0; });
+        std::set<juce::String> seen;
         for (const auto& p : plugins)
-            if (! p.isInstrument) // un instrument n'a pas sa place dans une chaîne d'effets
+            if (! p.isInstrument // un instrument n'a pas sa place dans une chaîne d'effets
+                && seen.insert (p.pluginFormatName + juce::String (p.uniqueId) + p.name + p.version).second) // rangé à deux endroits
                 items.push_back ({ p.name, p.manufacturerName + (p.pluginFormatName == "VST" ? "  VST2" : "  " + p.pluginFormatName), PluginHost::slotFor (p) });
         const auto pluginCount = items.size();
         for (int i = 0; i < spec::kNumPrograms; ++i)
@@ -62,8 +66,8 @@ private:
         }
         const auto progress = host.scanner().progress();
         status.setText (progress.running  ? utf8 ("Analyse des plugins en cours...")
-                        : pluginCount > 0 ? juce::String (pluginCount) + (pluginCount == 1 ? " plugin" : " plugins") + utf8 (" · les dossiers se règlent dans Réglages")
-                                          : utf8 ("Aucun VST3 trouvé : ajoutez vos dossiers dans Réglages"),
+                        : pluginCount > 0 ? juce::String (pluginCount) + (pluginCount == 1 ? " plugin" : " plugins") + utf8 (" · tous dans la bibliothèque (Ctrl+L)")
+                                          : utf8 ("Aucun plugin trouvé : lancez une analyse (Ctrl+L)"),
                         juce::dontSendNotification);
         filter();
     }

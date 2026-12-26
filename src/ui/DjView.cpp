@@ -52,7 +52,7 @@ public:
     {
         setSliderStyle (juce::Slider::LinearVertical);
         setSliderSnapsToMousePosition (false);
-        setColour (juce::Slider::thumbColourId, juce::Colour (0xffd5d8dc));
+        setThemeColour (*this, juce::Slider::thumbColourId, colour::faderCap);
         setMouseDragSensitivity (400);
     }
     void paint (juce::Graphics& g) override
@@ -84,14 +84,14 @@ public:
     {
         const auto& deck = dj.deck (index);
         const auto area  = getLocalBounds().toFloat();
-        g.fillAll (juce::Colour (0xff0d0f11));
+        g.fillAll (colour::screen);
         const float centre = std::floor (area.getWidth() * 0.5f);
         if (! deck.isLoaded())
         {
             g.setColour (deckColour (index).withAlpha (0.16f));
             g.setFont (font (area.getHeight() * 0.7f, true));
             g.drawText (index == 0 ? "A" : "B", area.withTrimmedLeft (24.0f), juce::Justification::centredLeft);
-            g.setColour (colour::dim);
+            g.setColour (colour::screenDim);
             g.setFont (font (13.0f));
             const auto text = deck.next != nullptr ? utf8 ("Lecture du fichier et recherche du tempo...") : ! deck.error.empty() ? utf8 (deck.error) : utf8 ("Déposez un morceau ici, ou choisissez-le dans la liste du bas");
             g.drawText (text, area, juce::Justification::centred);
@@ -134,9 +134,9 @@ public:
             if (const auto reason = view.console.silenceReason (deck.destination); ! reason.empty()) // le morceau défile, mais rien ne s'entend
             {
                 const auto banner = area.withSizeKeepingCentre (std::min (area.getWidth() - 20.0f, 640.0f), 24.0f);
-                g.setColour (juce::Colour (0xf0a02a22));
+                g.setColour (colour::danger.withAlpha (0.94f));
                 g.fillRoundedRectangle (banner, 4.0f);
-                g.setColour (juce::Colours::white);
+                g.setColour (colour::onTint);
                 g.setFont (font (14.0f, true));
                 g.drawFittedText (utf8 ("On n'entend pas cette platine : ") + utf8 (reason), banner.reduced (8.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             }
@@ -222,7 +222,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto area = getLocalBounds().toFloat();
-        g.fillAll (juce::Colour (0xff0d0f11));
+        g.fillAll (colour::screen);
         const auto& deck = dj.deck (index);
         if (! deck.isLoaded())
             return;
@@ -392,7 +392,7 @@ public:
         title.setFont (font (16.0f, true));
         title.setMinimumHorizontalScale (0.7f);
         for (auto* b : { &bpm, &range, &output, &fxChoice })
-            b->setColour (juce::TextButton::buttonColourId, colour::section);
+            setThemeColour (*b, juce::TextButton::buttonColourId, colour::section);
         bpm.setTooltip (utf8 ("Tempo entendu. Cliquer pour le corriger ou le battre au doigt."));
         bpm.onClick = [this] { showBpmMenu(); };
         range.setTooltip ("Course du curseur de tempo");
@@ -486,9 +486,8 @@ public:
         label (bpm, formatBpm (dj.bpm (index)) + utf8 (" BPM ▾"));
         label (output, utf8 ("→ ") + destinationName (deck.destination) + utf8 (" ▾"));
         const auto reason = deck.playing ? view.console.silenceReason (deck.destination) : std::string();
-        const auto shade  = reason.empty() ? colour::section : juce::Colour (0xffa02a22);
-        if (output.findColour (juce::TextButton::buttonColourId) != shade)
-            output.setColour (juce::TextButton::buttonColourId, shade);
+        setThemeColour (output, juce::TextButton::buttonColourId, reason.empty() ? colour::section : colour::danger);
+        setThemeColour (output, juce::TextButton::textColourOffId, reason.empty() ? colour::silkscreen : colour::onTint);
         output.setTooltip (reason.empty() ? utf8 ("Voie du mélangeur où entre cette platine") : utf8 ("On n'entend pas cette platine : ") + utf8 (reason));
         label (range, utf8 ("±") + juce::String (juce::roundToInt (deck.tempoRange * 100.0)) + utf8 (" ▾"));
         label (fxChoice, juce::String (spec::kProgramNames[(size_t) deck.effect]) + utf8 (" ▾"));
@@ -508,12 +507,9 @@ public:
         sync.setEnabled (deck.sync || (deck.info.bpm > 0.0 && other.info.bpm > 0.0));
         for (size_t c = 0; c < pads.size(); ++c)
         {
-            const auto tint = deck.info.hotCues[c] ? kCueColours[c] : juce::Colour (0xff3e434a);
-            if (pads[c].findColour (juce::TextButton::buttonColourId) != tint)
-            {
-                pads[c].setColour (juce::TextButton::buttonColourId, tint);
-                pads[c].setColour (juce::TextButton::textColourOffId, deck.info.hotCues[c] ? juce::Colours::black : colour::silkscreen);
-            }
+            const bool set = deck.info.hotCues[c].has_value();
+            setThemeColour (pads[c], juce::TextButton::buttonColourId, set ? Tint (kCueColours[c]) : Tint (colour::button));
+            setThemeColour (pads[c], juce::TextButton::textColourOffId, set ? colour::ink : colour::silkscreen);
             pads[c].setEnabled (deck.isLoaded());
         }
         fxOn.setCurrent (deck.effectOn);
@@ -596,7 +592,7 @@ public:
         g.setColour (deckColour (index));
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.setFont (font (17.0f, true));
-        g.setColour (isEnding && juce::Time::getMillisecondCounter() % 800 < 400 ? colour::ledRed : colour::silkscreen);
+        g.setColour (isEnding && juce::Time::getMillisecondCounter() % 800 < 400 ? colour::errorText : colour::silkscreen);
         g.drawFittedText (clock, clockArea.reduced (4, 0), juce::Justification::centred, 1, 0.7f);
         if (hovered)
         {
@@ -753,7 +749,7 @@ public:
         if (const auto text = utf8 ("RETARD ") + formatMs (late) + utf8 ("  ·  RÉGLER"); delay.getButtonText() != text)
         {
             delay.setButtonText (text);
-            delay.setColour (juce::TextButton::textColourOffId, delayColour (late));
+            setThemeColour (delay, juce::TextButton::textColourOffId, delayColour (late));
         }
         const auto* recorder = dj.recording();
         record.setCurrent (recorder != nullptr);

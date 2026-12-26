@@ -297,14 +297,7 @@ void ConsoleController::setOutputEq (int bus, EqSettings eq)
 ConsoleState ConsoleController::captureScene()
 {
     for (const auto id : allRacks())
-    {
-        auto& slots = editableRack (id).slots;
-        const auto& instances = live (id);
-        for (size_t i = 0; i < slots.size(); ++i)
-            // Un plugin absent de cette machine garde l'état lu dans la scène d'origine.
-            if (slots[i].kind == SlotState::Kind::plugin && instances[i].effect != nullptr)
-                slots[i].pluginState = instances[i].effect->saveState();
-    }
+        captureRack (id);
     auto scene = current;
     if (mutesBefore)
         for (size_t b = 0; b < scene.buses.size(); ++b)
@@ -478,6 +471,25 @@ void ConsoleController::removeSlot (RackId id, size_t position)
     states.erase (states.begin() + (std::ptrdiff_t) position);
     instances.erase (instances.begin() + (std::ptrdiff_t) position);
     publishRack (id);
+    apply();
+}
+
+RackState ConsoleController::captureRack (RackId id)
+{
+    auto& rack = editableRack (id);
+    const auto& instances = live (id);
+    for (size_t i = 0; i < rack.slots.size(); ++i)
+        // Un plugin absent de cette machine garde l'état lu dans la scène d'origine.
+        if (rack.slots[i].kind == SlotState::Kind::plugin && instances[i].effect != nullptr)
+            rack.slots[i].pluginState = instances[i].effect->saveState();
+    return rack;
+}
+
+void ConsoleController::replaceRack (RackId id, RackState rack)
+{
+    editableRack (id) = std::move (rack);
+    current.sanitise();
+    rebuildRack (id);
     apply();
 }
 

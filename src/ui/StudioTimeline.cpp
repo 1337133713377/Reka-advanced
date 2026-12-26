@@ -139,7 +139,7 @@ void StudioTimeline::showAll()
 // --- Dessin ---------------------------------------------------------------------------------
 void StudioTimeline::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff191b1e));
+    g.fillAll (colour::laneBack);
     const auto& p = studio.project();
     const auto all = rows();
     const int height = getHeight();
@@ -151,7 +151,7 @@ void StudioTimeline::paint (juce::Graphics& g)
             const auto lane = juce::Rectangle<int> (0, row.y, getWidth(), StudioLayout::heightOf (*row.track));
             if (! g.clipRegionIntersects (lane))
                 continue;
-            g.setColour (row.track->id == layout.track ? juce::Colour (0xff282c32) : juce::Colour (0xff212429));
+            g.setColour (row.track->id == layout.track ? colour::laneSelected : colour::lane);
             g.fillRect (lane.withTrimmedBottom (1));
         }
         paintGrid (g, height);
@@ -198,7 +198,7 @@ void StudioTimeline::paint (juce::Graphics& g)
     paintRuler (g);
     if (const float x = xFor (studio.position()); x > -8.0f && x < (float) getWidth() + 8.0f)
     {
-        const auto tint = studio.isRecording() ? colour::ledRed : juce::Colours::white;
+        const auto tint = studio.isRecording() ? colour::ledRed : colour::silkscreen;
         g.setColour (tint);
         g.fillRect (x - 0.75f, kLoopBand, 1.5f, (float) height);
         juce::Path head;
@@ -227,7 +227,7 @@ void StudioTimeline::paintGrid (juce::Graphics& g, int height)
     for (auto i = std::max<juce::int64> (0, first); i <= last; ++i)
     {
         const bool bar = i % perBar == 0, beat = perBar <= p.beatsPerBar || i % 4 == 0;
-        g.setColour (juce::Colours::white.withAlpha (bar ? 0.13f : beat ? 0.06f : 0.03f));
+        g.setColour (colour::grid.withAlpha (bar ? 0.13f : beat ? 0.06f : 0.03f));
         g.fillRect (xFor ((double) i * step), 0.0f, 1.0f, (float) height);
     }
 }
@@ -290,14 +290,14 @@ void StudioTimeline::paintClip (juce::Graphics& g, const StudioTrack& track, con
     else
     {
         const bool lost = media != nullptr && media->hasFailed();
-        g.setColour (lost ? colour::ledRed : colour::dim);
+        g.setColour (lost ? colour::ledRed : colour::screenDim);
         g.setFont (font (12.0f));
         g.drawText (lost ? utf8 (media->error) : juce::String ("Chargement..."), body.reduced (6.0f, 0.0f), juce::Justification::centredLeft, true);
     }
 
     g.setColour (tint.withMultipliedAlpha (alpha));
     g.fillRect (area.withHeight (kClipTitle));
-    g.setColour (juce::Colour (0xff101214));
+    g.setColour (colour::ink);
     g.setFont (font (11.0f, true));
     auto title = utf8 (c.name);
     if (c.mute)
@@ -315,19 +315,19 @@ void StudioTimeline::paintClip (juce::Graphics& g, const StudioTrack& track, con
             g.setColour (juce::Colours::black);
             g.drawRect (handle, 1.0f);
         }
-    g.setColour (selected ? juce::Colours::white : juce::Colours::black.withAlpha (0.6f));
+    g.setColour (selected ? (juce::Colour) colour::silkscreen : colour::shadow.withAlpha (0.6f));
     g.drawRect (area, selected ? 1.5f : 1.0f);
 }
 
 void StudioTimeline::paintCurve (juce::Graphics& g, const StudioTrack& track, int y)
 {
     const auto lane = juce::Rectangle<float> (0.0f, (float) (y + StudioLayout::kTrackHeight), (float) getWidth(), (float) StudioLayout::kCurveHeight - 1.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.28f));
+    g.setColour (colour::shadow.withAlpha (0.28f));
     g.fillRect (lane);
-    g.setColour (juce::Colours::white.withAlpha (0.18f));
+    g.setColour (colour::grid.withAlpha (0.18f));
     g.fillRect (0.0f, curveY (y, 0.0f), lane.getWidth(), 1.0f);
 
-    const auto tint = trackColour (track.colour).brighter (0.3f).withMultipliedAlpha (track.automationOn ? 1.0f : 0.35f);
+    const auto tint = trackColour (track.colour).interpolatedWith (colour::silkscreen, 0.25f).withMultipliedAlpha (track.automationOn ? 1.0f : 0.35f);
     juce::Path line;
     line.startNewSubPath (0.0f, curveY (y, automationAt (track.volumeCurve, layout.left)));
     for (const auto& point : track.volumeCurve)
@@ -342,7 +342,7 @@ void StudioTimeline::paintCurve (juce::Graphics& g, const StudioTrack& track, in
     if (held.grip == Grip::curve && held.track == track.id && held.point >= 0 && held.point < (int) track.volumeCurve.size())
     {
         const auto& point = track.volumeCurve[(size_t) held.point];
-        g.setColour (juce::Colours::white);
+        g.setColour (colour::silkscreen);
         g.drawText (formatDb (point.db, kFaderMinDb) + " dB", juce::Rectangle<float> (xFor (point.time) + 9.0f, curveY (y, point.db) - 14.0f, 70.0f, 13.0f), juce::Justification::centredLeft);
     }
     else if (track.volumeCurve.empty())

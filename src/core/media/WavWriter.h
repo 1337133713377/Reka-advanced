@@ -3,6 +3,8 @@
 // devient un RF64, que toutes les stations audio lisent.
 #pragma once
 
+#include "core/util/Paths.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -11,14 +13,6 @@
 
 namespace c1202
 {
-// Chemin en UTF-8, comme partout dans le projet.
-inline std::filesystem::path toPath (const std::string& utf8) { return std::filesystem::path (std::u8string (utf8.begin(), utf8.end())); }
-inline std::string fromPath (const std::filesystem::path& p)
-{
-    const auto text = p.u8string();
-    return { text.begin(), text.end() };
-}
-
 class WavWriter
 {
 public:

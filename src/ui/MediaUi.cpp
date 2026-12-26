@@ -3,7 +3,7 @@
 namespace c1202::ui
 {
 juce::Colour channelTint (int channel) { return juce::Colour::fromHSV (std::fmod (0.55f + 0.38f * (float) channel, 1.0f), 0.42f, 0.78f, 1.0f); }
-juce::Colour deckColour (int deck) { return deck == 0 ? juce::Colour (0xff42a8ff) : juce::Colour (0xffff8d3f); }
+const colour::Role& deckColour (int deck) { return deck == 0 ? colour::deckA : colour::deckB; }
 juce::Colour trackColour (int index) { return juce::Colour::fromHSV (std::fmod (0.56f + 0.382f * (float) index, 1.0f), 0.55f, 0.82f, 1.0f); }
 
 juce::String formatTime (double seconds, int decimals)
@@ -113,7 +113,7 @@ void drawWaveform (juce::Graphics& g, juce::Rectangle<float> area, const Media& 
 }
 
 // --- Icônes ---------------------------------------------------------------------------------
-IconButton::IconButton (Icon i, const juce::String& description, juce::Colour onColour) : juce::Button (description), icon (i), tint (onColour)
+IconButton::IconButton (Icon i, const juce::String& description, Tint onColour) : juce::Button (description), icon (i), tint (onColour)
 {
     setTooltip (description);
 }
@@ -121,12 +121,12 @@ IconButton::IconButton (Icon i, const juce::String& description, juce::Colour on
 void IconButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const bool on = getToggleState();
-    getLookAndFeel().drawButtonBackground (g, *this, on ? tint : juce::Colour (0xff3e434a), over, down);
+    getLookAndFeel().drawButtonBackground (g, *this, on ? tint.get() : colour::button, over, down);
     const auto box = getLocalBounds().toFloat();
     const float s  = std::min (box.getWidth(), box.getHeight()) * 0.46f;
     const auto a   = juce::Rectangle<float> (s, s).withCentre (box.getCentre());
     const float x = a.getX(), y = a.getY(), r = a.getRight(), b = a.getBottom(), cx = a.getCentreX(), cy = a.getCentreY(), pen = std::max (1.4f, s * 0.13f);
-    g.setColour ((on ? juce::Colour (0xff101214) : icon == Icon::record ? colour::ledRed : colour::silkscreen).withMultipliedAlpha (isEnabled() ? 1.0f : 0.35f));
+    g.setColour ((on ? colour::ink : icon == Icon::record ? colour::errorText : colour::silkscreen).withMultipliedAlpha (isEnabled() ? 1.0f : 0.35f));
 
     juce::Path p;
     const auto stroke = [&] { g.strokePath (p, juce::PathStrokeType (pen, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); };

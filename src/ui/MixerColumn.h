@@ -23,8 +23,8 @@ public:
     EffectList effects;
 
 protected:
-    MixerColumn (ConsoleController&, PluginHost&, PluginWindows&, const juce::String& columnName, juce::Colour tint,
-                 RackId, std::optional<RackId> postFader = {}, int meterColumns = 2, juce::Colour faderCap = juce::Colour (0xffd5d8dc));
+    MixerColumn (ConsoleController&, PluginHost&, PluginWindows&, const juce::String& columnName, Tint tint,
+                 RackId, std::optional<RackId> postFader = {}, int meterColumns = 2, Tint faderCap = colour::faderCap);
 
     struct Sections { juce::Rectangle<int> input, sends, tone, routes, pan, lights; };
     virtual void layOut (Sections) = 0;
@@ -35,7 +35,7 @@ protected:
     Fader fader;
     BarMeter meter;
     juce::Label value, name;
-    const juce::Colour tint;
+    const Tint tint;
 
 private:
     std::array<int, 6> separators {};

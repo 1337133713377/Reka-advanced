@@ -131,7 +131,7 @@ public:
         curve.onEdit  = [this] (bool on) { owner.studio.adjust ([&] (StudioProject& p) { if (auto* t = p.track (id)) t->automationShown = on; }); };
         volume.onEdit = [this] (float db) { owner.edit (id, "Volume", [db] (StudioTrack& t) { t.volumeDb = db; }, true); };
         for (auto* b : { &input, &output })
-            b->setColour (juce::TextButton::buttonColourId, colour::section);
+            setThemeColour (*b, juce::TextButton::buttonColourId, colour::section);
         input.setTooltip (utf8 ("Ce que la piste enregistre"));
         output.setTooltip (utf8 ("Voie du mélangeur où la piste arrive : ses VST, son fader et ses sorties s'y appliquent"));
         input.onClick = [this] { chooseInput (false); };
@@ -184,7 +184,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (look.second ? juce::Colour (0xff40454d) : colour::strip);
+        g.fillAll (look.second ? colour::stripSelected : colour::strip);
         g.setColour (look.first);
         g.fillRect (getLocalBounds().withTrimmedBottom (1).removeFromLeft (7));
         g.setColour (colour::groove);
@@ -264,7 +264,7 @@ void TrackHeaders::resized()
     }
 }
 
-void TrackHeaders::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff1e2124)); }
+void TrackHeaders::paint (juce::Graphics& g) { g.fillAll (colour::laneBack); }
 
 void TrackHeaders::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
 {
@@ -297,7 +297,7 @@ public:
         fader.onEdit = [this] (float db) { owner.edit (id, "Volume", [db] (StudioTrack& t) { t.volumeDb = db; }, true); };
         name.setFont (font (12.0f, true));
         name.setJustificationType (juce::Justification::centred);
-        name.setColour (juce::Label::textColourId, juce::Colour (0xff14171a));
+        setThemeColour (name, juce::Label::textColourId, colour::ink);
         name.setMinimumHorizontalScale (0.6f);
         name.setBorderSize ({ 0, 2, 0, 2 });
         name.setEditable (false, true);
@@ -306,7 +306,7 @@ public:
         value.setFont (font (10.5f));
         value.setBorderSize ({});
         value.setJustificationType (juce::Justification::centred);
-        value.setColour (juce::Label::backgroundColourId, colour::groove);
+        setThemeColour (value, juce::Label::backgroundColourId, colour::field);
         value.setEditable (true);
         value.onTextChange = [this] { fader.setFromText (value.getText()); };
         for (auto* child : std::initializer_list<juce::Component*> { &high, &mid, &low, &pan, &mute, &solo, &fader, &meter, &name, &value })
@@ -358,7 +358,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (look.second ? juce::Colour (0xff40454d) : colour::strip);
+        g.fillAll (look.second ? colour::stripSelected : colour::strip);
         g.setColour (look.first);
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.fillRect (name.getBounds());
