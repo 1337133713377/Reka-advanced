@@ -77,6 +77,7 @@ add_library(reka_advanced_core STATIC
     src/control/StudioController.cpp
     src/control/ThemeCatalog.cpp
     src/control/UpdateInfo.cpp
+    src/nowplaying/NowPlaying.cpp
     src/routing/BackendFactory.cpp
     src/routing/RouterMixEngine.cpp
     src/routing/SimulatedBackend.cpp
@@ -90,9 +91,11 @@ set_target_properties(reka_advanced_core PROPERTIES POSITION_INDEPENDENT_CODE ON
 reka_advanced_enable_warnings(reka_advanced_core)
 
 if(WIN32)
-    target_link_libraries(reka_advanced_core PRIVATE advapi32 avrt winmm)
+    target_sources(reka_advanced_core PRIVATE src/nowplaying/WindowsMediaSession.cpp)
+    target_link_libraries(reka_advanced_core PRIVATE advapi32 avrt ole32 oleaut32 runtimeobject winmm)
 else()
     target_sources(reka_advanced_core PRIVATE
+        src/nowplaying/MprisPlayers.cpp
         src/routing/linux/JackGraph.cpp
         src/routing/linux/PipeWireGraph.cpp
         src/routing/linux/PipeWireJackBackend.cpp

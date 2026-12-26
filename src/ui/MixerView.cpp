@@ -7,14 +7,14 @@ namespace
 constexpr int kMasterWidth = 116, kGroupGap = 8, kGap = 2;
 } // namespace
 
-MixerView::MixerView (ConsoleController& c, PluginHost& h, PluginWindows& w) : buses (c)
+MixerView::MixerView (ConsoleController& c, PluginHost& h, PluginWindows& w, NowPlaying& music) : buses (c)
 {
     for (int i = 0; i < spec::kNumChannels; ++i)
         columns.push_back (std::make_unique<ChannelColumn> (c, h, w, i));
     columns.push_back (std::make_unique<UsbColumn> (c, h, w));
     for (int i = 0; i < kNumFxBuses; ++i)
         columns.push_back (std::make_unique<FxColumn> (c, h, w, i));
-    master = std::make_unique<MasterColumn> (c, h, w);
+    master = std::make_unique<MasterColumn> (c, h, w, music);
 
     const auto connect = [this] (MixerColumn& column)
     {

@@ -1,11 +1,15 @@
-// Fichiers de REKA : une sauvegarde complète (.reka) ou la chaîne d'effets d'une seule entrée (.rekafx).
+// Fichiers .reka et .rekafx. Ce sont des archives zip, de trois sortes, que leur manifest.json distingue :
 //
-// Ce sont des archives zip. Seules les chaînes d'effets sont lues ici : l'ordre des plugins, leur bypass et leurs
-// réglages, quel que soit le moteur qui les a enregistrés (REKA, REAPER ou Equalizer APO). Mêmes règles que REKA à la
-// lecture (core/backup.py et core/chain_file.py) : tailles limitées, types vérifiés, une valeur fausse est ignorée.
+//   sauvegarde de REKA (.reka)          toute sa configuration
+//   chaîne de REKA (.rekafx)            les effets d'une seule entrée
+//   scène de REKA Advanced (.reka)      toute la console : ce qu'enregistre Ctrl+S
+//
+// Des fichiers de REKA, seules les chaînes d'effets sont lues : l'ordre des plugins, leur bypass et leurs réglages,
+// quel que soit le moteur qui les a enregistrés (REKA, REAPER ou Equalizer APO). Mêmes règles que REKA à la lecture
+// (core/backup.py et core/chain_file.py) : tailles limitées, types vérifiés, une valeur fausse est ignorée.
 #pragma once
 
-#include "ConsoleState.h"
+#include "SceneSerializer.h"
 
 #include <functional>
 #include <optional>
@@ -46,8 +50,9 @@ struct Strip
 struct Document
 {
     bool isBackup = false;     // .reka, sinon .rekafx
+    bool isScene = false;      // .reka de REKA Advanced : s'ouvre d'un bloc, avec readScene()
     std::string name;
-    std::string version;       // de REKA
+    std::string version;       // de REKA, ou de REKA Advanced pour une scène
     std::string created;       // « 2026-12-22T18:04:11+01:00 »
     std::string host;          // moteur d'effets d'origine : reka, reaper, flstudio, apo
     std::vector<Strip> strips;
@@ -75,6 +80,11 @@ using ArchiveReader = std::function<Member (const char* name, std::size_t limit)
 
 // `fileName` sans extension : le nom à donner si l'archive n'en porte pas.
 LoadResult read (const ArchiveReader&, const std::string& fileName);
+
+// Une scène, telle que writeScene() l'a rangée. Refuse les fichiers de REKA, qui n'en contiennent pas.
+scene::LoadResult readScene (const ArchiveReader&);
+struct NamedData { std::string name, data; };
+std::vector<NamedData> writeScene (const ConsoleState&, const std::string& version, const std::string& created); // les fichiers à mettre dans l'archive
 
 // Texte venu d'un fichier, sur une ligne : sans caractère de contrôle ni d'inversion de sens, 200 caractères au plus.
 std::string cleanText (std::string_view, std::size_t limit = 200);

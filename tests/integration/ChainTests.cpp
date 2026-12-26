@@ -3,6 +3,7 @@
 #include "HostFixture.h"
 
 #include "core/util/Base64.h"
+#include "host/ChainCatalog.h"
 #include "host/ChainImport.h"
 #include "host/PluginFormats.h"
 #include "host/RekaArchive.h"
@@ -175,6 +176,56 @@ TEST_CASE_FIXTURE (HostFixture, "un fichier abîmé, étranger ou absent est ref
     other.writeToStream (out, nullptr);
     out.flush();
     CHECK (loadRekaFile (file).error.find ("ne vient pas de REKA") != std::string::npos);
+}
+
+TEST_CASE_FIXTURE (HostFixture, "Ctrl+S : la scène devient un .reka, qui se rouvre avec les réglages de ses plugins")
+{
+    install (C1202_TEST_PLUGIN);
+    PluginHost host (data);
+    scan (host);
+    SimulatedBackend backend;
+    ConsoleController console (backend, host);
+    constexpr RackId voice { RackId::Kind::channelPre, 0 };
+    console.replaceRack (voice, ChainImporter (host.catalog()).rack (loadRekaFile (sampleFile ("reka.reka")).document->strips[0]));
+    console.edit ([] (ConsoleState& s) { s.channels[0].faderDb = -12.0f; s.sceneName = "Été"; });
+    const auto scene = console.captureScene();
+    REQUIRE (scene.channels[0].preFaderInsert.slots.size() == 3);
+
+    const auto file = data.getChildFile (juce::String::fromUTF8 ("Scène d'été.reka"));
+    REQUIRE (file.replaceWithText ("ancien contenu")); // un fichier déjà là est remplacé
+    CHECK (saveSceneFile (file, scene, "0.0.2").isEmpty());
+    CHECK (data.getNumberOfChildFiles (juce::File::findFiles, "*temp*") == 0);
+
+    const auto loaded = loadSceneFile (file);
+    CAPTURE (loaded.error);
+    REQUIRE (loaded);
+    CHECK (*loaded.state == scene);
+    ConsoleController other (backend, host);
+    other.loadScene (*loaded.state);
+    const auto slots = other.slots (voice);
+    REQUIRE (slots.size() == 3);
+    REQUIRE (slots[0].effect != nullptr);
+    CHECK (gainOf (*slots[0].effect) == doctest::Approx (0.25f));
+
+    // La bibliothèque la reconnaît, et s'en souvient d'une ouverture à l'autre.
+    const auto catalogue = data.getChildFile ("chaines-essai.xml");
+    {
+        ChainCatalog chains (catalogue);
+        chains.store ({ ChainCatalog::read (file) });
+    }
+    const ChainCatalog again (catalogue);
+    REQUIRE (again.entries().size() == 1);
+    CHECK (again.entries().begin()->second.document.isScene);
+    CHECK (again.entries().begin()->second.document.numEffects() == 3);
+
+    // Les scènes des premières versions s'ouvrent toujours ; une sauvegarde de REKA n'en est pas une.
+    const auto old = data.getChildFile ("ancienne.json");
+    REQUIRE (old.replaceWithText (juce::String::fromUTF8 (scene::toJson (scene).c_str())));
+    REQUIRE (loadSceneFile (old));
+    CHECK (*loadSceneFile (old).state == scene);
+    CHECK_FALSE (loadSceneFile (sampleFile ("reka.reka")));
+    CHECK_FALSE (loadSceneFile (data.getChildFile ("absente.reka")));
+    CHECK (saveSceneFile (data.getChildFile ("absent").getChildFile ("x.reka"), scene, "0.0.2").isNotEmpty());
 }
 
 TEST_CASE ("réglages VST2 : l'enveloppe attendue par les hôtes")

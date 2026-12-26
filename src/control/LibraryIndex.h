@@ -1,4 +1,4 @@
-// La bibliothèque montrée à l'utilisateur : plugins VST2 et VST3, sauvegardes .reka et chaînes .rekafx, dans une seule
+// La bibliothèque montrée à l'utilisateur : plugins VST2 et VST3, scènes et sauvegardes .reka, chaînes .rekafx, dans une seule
 // liste. La recherche porte sur le nom, l'éditeur, le dossier et les effets contenus, sans accents ni majuscules ; les
 // textes sont préparés une fois pour toutes, une frappe ne coûte donc qu'un parcours.
 #pragma once
@@ -30,6 +30,7 @@ struct LibraryItem
     std::string note;                  // ce qu'il faut savoir : pourquoi il est bloqué, ce qui manque
     std::vector<std::string> contents; // effets d'une chaîne, dans l'ordre
     std::string id;                    // du plugin, quand un fichier en contient plusieurs
+    bool scene = false;                // .reka enregistré par REKA Advanced : toute la console
 
     bool isChain() const noexcept { return kind == scan::FileKind::reka || kind == scan::FileKind::rekafx; }
 };

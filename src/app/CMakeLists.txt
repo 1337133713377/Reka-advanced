@@ -33,6 +33,7 @@ target_sources(RekaAdvanced PRIVATE
     ../ui/MediaUi.cpp
     ../ui/MixerColumn.cpp
     ../ui/MixerView.cpp
+    ../ui/MusicPlayer.cpp
     ../ui/RackView.cpp
     ../ui/ScanPanel.cpp
     ../ui/SettingsPanel.cpp

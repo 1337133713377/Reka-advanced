@@ -17,6 +17,8 @@ namespace
 using Json = nlohmann::json;
 
 constexpr std::size_t kMaxManifest = 2 << 20, kMaxConfig = 2 << 20, kMaxLarge = 64 << 20, kMaxState = 16 << 20;
+constexpr std::size_t kMaxScene = 512 << 20; // certains échantillonneurs rangent leurs sons dans leurs réglages
+constexpr const char *kOurApp = "REKA Advanced", *kManifestFile = "manifest.json", *kSceneFile = "scene.json";
 
 // Une valeur absente ou d'un autre type donne la valeur par défaut.
 const Json& child (const Json& j, const char* key)
@@ -290,6 +292,58 @@ void readChain (const ArchiveReader& archive, Document& doc)
         doc.notes.push_back (plural (lost, "effet n'a pas pu être lu.", "effets n'ont pas pu être lus."));
     doc.strips.push_back (std::move (strip));
 }
+Json readManifest (const ArchiveReader& archive)
+{
+    auto manifest = readJson (archive, kManifestFile, kMaxManifest);
+    const auto app = text (manifest, "app");
+    if (app != "REKA" && app != kOurApp)
+        throw Failure { "Ce fichier ne vient pas de REKA." };
+    if (const auto& format = child (manifest, "format"); format.is_number() && format.get<double>() > kFormatVersion)
+        throw Failure { "Ce fichier vient d'une version plus récente de " + app + " : mettez REKA Advanced à jour pour l'ouvrir." };
+    return manifest;
+}
+
+ConsoleState sceneIn (const ArchiveReader& archive)
+{
+    const auto member = archive (kSceneFile, kMaxScene);
+    if (member.status != Member::Status::ok)
+        throw Failure { member.status == Member::Status::tooLarge ? "Cette scène est trop grosse." : "Cette scène est abîmée." };
+    auto loaded = scene::fromJson (member.data);
+    if (! loaded)
+        throw Failure { loaded.error };
+    return std::move (*loaded.state);
+}
+
+// Pour la bibliothèque : les VST de chaque voie qui en a.
+std::vector<Strip> pluginsOf (const ConsoleState& s)
+{
+    std::vector<Strip> strips;
+    const auto add = [&strips] (const std::string& name, int strip, std::initializer_list<const RackState*> racks)
+    {
+        Strip result { name, strip, true, {} };
+        for (const auto* rack : racks)
+            for (const auto& slot : rack->slots)
+                if (slot.kind == SlotState::Kind::plugin)
+                {
+                    Effect e;
+                    e.kind    = slot.plugin.format == "VST3" ? "VST3" : "VST2";
+                    e.name    = cleanText (slot.plugin.name);
+                    e.vendor  = cleanText (slot.plugin.manufacturer);
+                    e.file    = fileNameOf (slot.plugin.windowsPath.empty() ? slot.plugin.linuxPath : slot.plugin.windowsPath);
+                    e.enabled = ! slot.bypass && ! rack->bypass;
+                    result.effects.push_back (std::move (e));
+                }
+        if (! result.effects.empty())
+            strips.push_back (std::move (result));
+    };
+    for (std::size_t i = 0; i < s.channels.size(); ++i)
+        add (s.channels[i].name.empty() ? std::string ("Voie ") + spec::kChannelNames[i] : cleanText (s.channels[i].name, 60), s.channels[i].strip, { &s.channels[i].preFaderInsert, &s.channels[i].postFaderInsert });
+    add ("USB / 2-TRACK", s.usbReturn.strip, { &s.usbReturn.insert });
+    for (std::size_t i = 0; i < s.fx.size(); ++i)
+        add ("FX " + std::to_string (i + 1), kUnassigned, { &s.fx[i].rack });
+    add ("L MIX R", kUnassigned, { &s.master.insert });
+    return strips;
+}
 } // namespace
 
 int Document::numEffects() const
@@ -301,21 +355,19 @@ LoadResult read (const ArchiveReader& archive, const std::string& fileName)
 {
     try
     {
-        const auto manifest = readJson (archive, "manifest.json", kMaxManifest);
-        if (text (manifest, "app") != "REKA")
-            throw Failure { "Ce fichier ne vient pas de REKA." };
-        if (const auto& format = child (manifest, "format"); format.is_number() && format.get<double>() > kFormatVersion)
-            throw Failure { "Ce fichier vient d'une version plus récente de REKA : mettez REKA Advanced à jour pour l'ouvrir." };
-
+        const auto manifest = readManifest (archive);
         Document doc;
-        doc.isBackup = text (manifest, "type") != "chain";
+        doc.isScene  = text (manifest, "app") == kOurApp;
+        doc.isBackup = doc.isScene || text (manifest, "type") != "chain";
         doc.name     = doc.isBackup ? cleanText (fileName, 60) : text (manifest, "name", 60);
         doc.version  = text (manifest, "version", 20);
         doc.created  = text (manifest, "created", 40);
         doc.host     = text (manifest, "host", 20);
         if (doc.name.empty())
             doc.name = fileName.empty() ? "Chaîne d'effets" : cleanText (fileName, 60);
-        if (doc.isBackup)
+        if (doc.isScene)
+            doc.strips = pluginsOf (sceneIn (archive));
+        else if (doc.isBackup)
             readBackup (archive, doc, text (manifest, "kind", 20));
         else
             readChain (archive, doc);
@@ -329,6 +381,30 @@ LoadResult read (const ArchiveReader& archive, const std::string& fileName)
     {
         return { {}, "Ce fichier de REKA est abîmé." };
     }
+}
+
+scene::LoadResult readScene (const ArchiveReader& archive)
+{
+    try
+    {
+        if (text (readManifest (archive), "app") != kOurApp)
+            throw Failure { "Ce fichier est une sauvegarde de REKA, pas une scène." };
+        return { sceneIn (archive), {} };
+    }
+    catch (const Failure& failure)
+    {
+        return { {}, failure.message };
+    }
+    catch (const std::exception&) // mémoire épuisée par un fichier piégé
+    {
+        return { {}, "Cette scène est abîmée." };
+    }
+}
+
+std::vector<NamedData> writeScene (const ConsoleState& state, const std::string& version, const std::string& created)
+{
+    const Json manifest { { "app", kOurApp }, { "type", "scene" }, { "format", kFormatVersion }, { "version", version }, { "created", created } };
+    return { { kManifestFile, manifest.dump (2, ' ', false, Json::error_handler_t::replace) }, { kSceneFile, scene::toJson (state) } };
 }
 
 std::string cleanText (std::string_view input, std::size_t limit)

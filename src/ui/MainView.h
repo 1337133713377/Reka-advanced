@@ -32,7 +32,7 @@ namespace c1202::ui
 class MainView final : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
-    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, Updater&, const juce::File& djRecordings);
+    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, Updater&, NowPlaying&, const juce::File& djRecordings);
     ~MainView() override;
 
     void resized() override;
@@ -83,7 +83,7 @@ private:
     void showSettingsMenu();
     void openSettings (std::optional<SettingsPanel::Page> = {});
     void openLibrary();
-    void openChain (const juce::File&);
+    void openRekaFile (const juce::File&, bool chosen = false); // scène, sauvegarde ou chaîne ; `chosen` : ouvrir une scène a déjà été demandé
     void loadChain (const juce::String& name, std::vector<RackChain>, bool replace);
     void addPlugin (SlotState, juce::Component& anchor);
     void setTheme (int);
@@ -98,6 +98,7 @@ private:
     void setOutputEq (int bus, AppSettings::OutputEq);
     void newScene();
     void openScene();
+    void openSceneFrom (const juce::File&);
     void watchDropouts();
     void saveScene (bool chooseFile);
     void writeSceneTo (const juce::File&);
@@ -109,6 +110,7 @@ private:
     AppSettings& settings;
     HeadphoneLibrary& headphones;
     Updater& updater;
+    NowPlaying& music;
 
     Theme theme;
     MixerView mixer;

@@ -210,7 +210,7 @@ void LibraryPanel::showDetails()
 
     juce::StringArray lines;
     const auto line = [&lines] (const char* label, const juce::String& text) { if (text.isNotEmpty()) lines.add (utf8 (label) + " : " + text); };
-    line ("Type", item->kind == scan::FileKind::reka ? "Sauvegarde REKA (.reka)" : item->kind == scan::FileKind::rekafx ? utf8 ("Chaîne d'effets (.rekafx)") : juce::String (kindName (item->kind)));
+    line ("Type", item->scene ? utf8 ("Scène REKA Advanced (.reka)") : item->kind == scan::FileKind::reka ? "Sauvegarde REKA (.reka)" : item->kind == scan::FileKind::rekafx ? utf8 ("Chaîne d'effets (.rekafx)") : juce::String (kindName (item->kind)));
     line ("Éditeur", utf8 (item->maker));
     line ("Version", utf8 (item->version));
     line ("Modifié le", dateText (item->modified, "%d/%m/%Y à %H:%M"));
@@ -220,7 +220,7 @@ void LibraryPanel::showDetails()
         if (const auto& entries = host.chains().entries(); entries.contains (utf8 (item->path)))
         {
             const auto& doc = entries.at (utf8 (item->path)).document;
-            line ("Enregistré par", doc.version.empty() ? juce::String() : "REKA " + utf8 (doc.version));
+            line ("Enregistré par", doc.version.empty() ? juce::String() : (doc.isScene ? "REKA Advanced " : "REKA ") + utf8 (doc.version));
             lines.add ({});
             for (const auto& strip : doc.strips)
             {
@@ -237,8 +237,8 @@ void LibraryPanel::showDetails()
     if (const auto text = lines.joinIntoString ("\n"); details.getText() != text)
         details.setText (text, false);
 
-    load.setButtonText (item->isChain() ? utf8 ("Charger la chaîne...") : utf8 ("Ajouter à une voie  ▾"));
-    load.setEnabled (item->isChain() ? item->status == Status::ready && ! item->contents.empty() : item->status == Status::ready);
+    load.setButtonText (item->scene ? utf8 ("Ouvrir la scène...") : item->isChain() ? utf8 ("Charger la chaîne...") : utf8 ("Ajouter à une voie  ▾"));
+    load.setEnabled (item->status == Status::ready && (item->scene || ! item->isChain() || ! item->contents.empty()));
     resized();
 }
 
@@ -263,7 +263,7 @@ void LibraryPanel::activate (int row)
 
 void LibraryPanel::chooseFile()
 {
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une sauvegarde ou une chaîne d'effets de REKA"), juce::File(), "*.reka;*.rekafx");
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène, une sauvegarde ou une chaîne d'effets"), juce::File(), "*.reka;*.rekafx");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
     {
         if (c.getResult() != juce::File() && onOpenChain)

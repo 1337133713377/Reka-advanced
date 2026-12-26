@@ -2,17 +2,11 @@
 
 namespace c1202
 {
-reka::LoadResult loadRekaFile (const juce::File& file)
+namespace
 {
-    if (! file.existsAsFile())
-        return { {}, "Ce fichier n'existe plus." };
-    if (! file.hasReadAccess())
-        return { {}, "Ce fichier est interdit de lecture." };
-
-    juce::ZipFile zip (file);
-    if (zip.getNumEntries() == 0)
-        return { {}, "Ce fichier ne vient pas de REKA, ou il est abîmé." };
-    return reka::read ([&zip] (const char* name, std::size_t limit) -> reka::Member
+reka::ArchiveReader readerOf (juce::ZipFile& zip)
+{
+    return [&zip] (const char* name, std::size_t limit) -> reka::Member
     {
         const auto* entry = zip.getEntry (juce::String::fromUTF8 (name));
         if (entry == nullptr)
@@ -30,6 +24,54 @@ reka::LoadResult loadRekaFile (const juce::File& file)
         if ((juce::int64) data.getSize() != entry->uncompressedSize)
             return { reka::Member::Status::damaged, {} };
         return { reka::Member::Status::ok, std::string (static_cast<const char*> (data.getData()), data.getSize()) };
-    }, file.getFileNameWithoutExtension().toStdString());
+    };
+}
+
+// Vide si le fichier peut être lu.
+std::string whyUnreadable (const juce::File& file)
+{
+    return ! file.existsAsFile() ? "Ce fichier n'existe plus." : ! file.hasReadAccess() ? "Ce fichier est interdit de lecture." : "";
+}
+} // namespace
+
+reka::LoadResult loadRekaFile (const juce::File& file)
+{
+    if (auto error = whyUnreadable (file); ! error.empty())
+        return { {}, std::move (error) };
+    juce::ZipFile zip (file);
+    if (zip.getNumEntries() == 0)
+        return { {}, "Ce fichier ne vient pas de REKA, ou il est abîmé." };
+    return reka::read (readerOf (zip), file.getFileNameWithoutExtension().toStdString());
+}
+
+scene::LoadResult loadSceneFile (const juce::File& file)
+{
+    if (auto error = whyUnreadable (file); ! error.empty())
+        return { {}, std::move (error) };
+    juce::ZipFile zip (file);
+    if (zip.getNumEntries() == 0)
+        return scene::fromJson (file.loadFileAsString().toStdString());
+    return reka::readScene (readerOf (zip));
+}
+
+juce::String saveSceneFile (const juce::File& file, const ConsoleState& state, const std::string& version)
+{
+    juce::ZipFile::Builder zip;
+    const auto now = juce::Time::getCurrentTime();
+    const auto members = reka::writeScene (state, version, now.toISO8601 (true).toStdString());
+    for (const auto& m : members)
+        zip.addEntry (std::make_unique<juce::MemoryInputStream> (m.data.data(), m.data.size(), false), 6, juce::String::fromUTF8 (m.name.c_str()), now);
+
+    const auto failed = juce::String::fromUTF8 ("Impossible d'écrire ici : ") + file.getFullPathName();
+    const juce::TemporaryFile temporary (file);
+    {
+        juce::FileOutputStream out (temporary.getFile());
+        if (! out.openedOk() || ! zip.writeToStream (out, nullptr))
+            return failed;
+        out.flush();
+        if (out.getStatus().failed()) // disque plein
+            return failed;
+    }
+    return temporary.overwriteTargetFileWithTemporary() ? juce::String() : failed;
 }
 } // namespace c1202

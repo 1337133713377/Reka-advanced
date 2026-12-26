@@ -2,6 +2,7 @@
 
 #include "BoundPanel.h"
 #include "EffectList.h"
+#include "MusicPlayer.h"
 
 namespace c1202::ui
 {
@@ -36,9 +37,7 @@ protected:
     BarMeter meter;
     juce::Label value, name;
     const Tint tint;
-
-private:
-    std::array<int, 6> separators {};
+    std::array<int, 6> separators {}; // traits entre les sections ; le premier suit les départs
 };
 
 class ChannelColumn final : public MixerColumn
@@ -100,7 +99,8 @@ private:
 class MasterColumn final : public MixerColumn
 {
 public:
-    MasterColumn (ConsoleController&, PluginHost&, PluginWindows&);
+    MasterColumn (ConsoleController&, PluginHost&, PluginWindows&, NowPlaying&);
+    void setPlayerWanted (bool); // le lecteur, sous le logo
     void refresh() override;
     void paint (juce::Graphics&) override;
 
@@ -112,6 +112,9 @@ private:
     Led power { "POWER", colour::ledGreen };
     juce::SharedResourcePointer<Brand> brand;
     juce::Rectangle<int> badge;
+    NowPlaying& music;
+    MusicPlayer player;
+    bool playerWanted = true;
 };
 
 // Les huit bus : niveau, mute, et rôle (sortie principale, casque, AUX). Pour A1..A5, aussi le retard de la voix et

@@ -314,13 +314,14 @@ void FxColumn::layOut (Sections s)
 }
 
 // --- Master ---------------------------------------------------------------------------------
-MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& w)
+MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, NowPlaying& m)
     : MixerColumn (c, h, w, "L MIX R", colour::tintMaster, { RackId::Kind::master, 0 }, {}, 2, colour::masterCap),
       auxSend ("AUX SEND", "AUX SEND", ValueControl::send (0.0f), colour::knobAux),
       phones ("CASQUE", "PHONES / CTRL ROOM", ValueControl::fader(), colour::accent),
       phantom ("+48V", utf8 ("Témoin +48 V : à commuter sur votre interface audio, aucun pilote ne permet de le faire d'ici"), colour::ledRed),
       bypassAll ("SANS EFFETS", utf8 ("Contourner tous les effets, dans toutes les colonnes"), colour::ledRed),
-      mute ("MUTE", "Couper L MIX R", colour::ledRed)
+      mute ("MUTE", "Couper L MIX R", colour::ledRed),
+      music (m), player (m)
 {
     bind (fader, [] (auto& s) -> auto& { return s.buses[(size_t) s.master.mainBus].gainDb; });
     bind (mute, [] (auto& s) -> auto& { return s.buses[(size_t) s.master.mainBus].mute; });
@@ -345,6 +346,19 @@ MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& 
     };
     for (auto* child : std::initializer_list<juce::Component*> { &output, &phones, &power })
         addAndMakeVisible (child);
+    addChildComponent (player);
+    setPlayerWanted (true);
+}
+
+void MasterColumn::setPlayerWanted (bool wanted)
+{
+    playerWanted = wanted;
+    if (const bool shown = wanted && music.isAvailable(); shown != player.isVisible())
+    {
+        player.setVisible (shown);
+        resized();
+        repaint();
+    }
 }
 
 void MasterColumn::refresh()
@@ -356,17 +370,35 @@ void MasterColumn::refresh()
     power.setOn (console.status().state == RouterState::running);
     const auto& level = console.levels().buses[(size_t) bus];
     meter.push (level.left, level.right);
+    setPlayerWanted (playerWanted); // le système peut se révéler incapable de dire ce qui joue
+    if (player.isVisible())
+        player.refresh();
 }
 
 void MasterColumn::layOut (Sections s)
 {
+    auto lights = s.tone.removeFromBottom (22);
+    badge = s.tone;
+    if (player.isVisible())
+    {
+        // Il prend la place libre sous les départs, puis celle des effets, qui gardent trois lignes tant que la fenêtre
+        // le permet. Du +48V au fader, tout reste en face des autres colonnes.
+        constexpr int logo = 66, sends = 2 * kSendRow, minEffects = 66;
+        auto area = effects.getBounds().withBottom (s.tone.getBottom() - 3);
+        const int spare = area.getHeight() - logo - sends - 2 * kGap;
+        player.setBounds (area.removeFromBottom (juce::jlimit (MusicPlayer::kMinHeight, MusicPlayer::fullHeight (area.getWidth()), spare - minEffects)));
+        badge = area.removeFromBottom (logo);
+        area.removeFromBottom (kGap);
+        separators[0] = area.getBottom() + kGap / 2 - 1;
+        s.sends = area.removeFromBottom (sends);
+        area.removeFromBottom (kGap);
+        effects.setBounds (area);
+    }
     output.setBounds (s.input);
     auxSend.setBounds (s.sends.removeFromTop (kSendRow).reduced (0, 1));
     phones.setBounds (s.sends.removeFromTop (kSendRow).reduced (0, 1));
-    auto lights = s.tone.removeFromBottom (22);
     phantom.setBounds (lights.removeFromLeft (lights.getWidth() / 2 - 4).reduced (1));
     power.setBounds (lights.withTrimmedLeft (4));
-    badge = s.tone;
     bypassAll.setBounds (s.routes.withSizeKeepingCentre (s.routes.getWidth(), 22));
     mute.setBounds (s.pan.withSizeKeepingCentre (s.pan.getWidth() * 2 / 3, 24));
 }

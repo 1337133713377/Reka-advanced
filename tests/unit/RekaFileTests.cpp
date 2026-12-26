@@ -264,6 +264,68 @@ TEST_CASE ("un fichier étranger, abîmé ou trop récent est refusé avec une e
     CHECK (load ({ { "manifest.json", kBackupManifest }, { "config.json", "{}" } }));
 }
 
+TEST_CASE ("une scène de REKA Advanced fait l'aller-retour dans un .reka")
+{
+    auto s = ConsoleState::makeDefault();
+    s.sceneName = "Répétition";
+    s.channels[1].name    = "Voix";
+    s.channels[1].faderDb = -7.5f;
+    s.fx[2].sendDb        = -3.0f;
+    SlotState vst;
+    vst.kind        = SlotState::Kind::plugin;
+    vst.plugin      = { "VST3", "Réverbe", "Acme", "1.2", "abc123", "C:\\VST3\\R.vst3", {} };
+    vst.pluginState = "QUJD";
+    s.channels[1].preFaderInsert.slots  = { SlotState {}, vst };
+    vst.bypass = true;
+    s.channels[1].postFaderInsert.slots = { vst };
+    s.master.insert.slots = { vst };
+
+    Files files;
+    for (auto& m : writeScene (s, "0.0.2", "2026-12-26T18:00:00+01:00"))
+        files[m.name] = std::move (m.data);
+    const auto back = readScene ([&files] (const char* name, std::size_t) -> Member { return files.contains (name) ? Member { Member::Status::ok, files[name] } : Member {}; });
+    CAPTURE (back.error);
+    REQUIRE (back);
+    CHECK (*back.state == s);
+
+    // La bibliothèque en montre les VST, sans les effets internes.
+    const auto listed = load (files, "Live");
+    REQUIRE (listed);
+    const auto& doc = *listed.document;
+    CHECK (doc.isScene);
+    CHECK (doc.isBackup);
+    CHECK (doc.name == "Live");
+    CHECK (doc.version == "0.0.2");
+    REQUIRE (doc.strips.size() == 2);
+    CHECK (doc.strips[0].name == "Voix");
+    REQUIRE (doc.strips[0].effects.size() == 2);
+    CHECK (doc.strips[0].effects[0].name == "Réverbe");
+    CHECK (doc.strips[0].effects[0].file == "R.vst3");
+    CHECK (doc.strips[0].effects[0].enabled);
+    CHECK_FALSE (doc.strips[0].effects[1].enabled);
+    CHECK (doc.strips[1].name == "L MIX R");
+
+    SUBCASE ("abîmée ou trop récente, elle est refusée")
+    {
+        const auto error = [] (Files broken) { return load (broken).error; };
+        auto broken = files;
+        broken.erase ("scene.json");
+        CHECK (error (broken) == "Cette scène est abîmée.");
+        broken["scene.json"] = "{";
+        CHECK_FALSE (error (broken).empty());
+        broken = files;
+        broken["manifest.json"] = R"({"app":"REKA Advanced","type":"scene","format":2})";
+        CHECK (error (broken) == "Ce fichier vient d'une version plus récente de REKA Advanced : mettez REKA Advanced à jour pour l'ouvrir.");
+    }
+    SUBCASE ("une sauvegarde de REKA n'est pas une scène")
+    {
+        files["manifest.json"] = kBackupManifest;
+        const auto refused = readScene ([&files] (const char* name, std::size_t) -> Member { return files.contains (name) ? Member { Member::Status::ok, files[name] } : Member {}; });
+        CHECK_FALSE (refused);
+        CHECK (refused.error == "Ce fichier est une sauvegarde de REKA, pas une scène.");
+    }
+}
+
 TEST_CASE ("un nom venu d'un fichier est nettoyé")
 {
     CHECK (cleanText ("  a\tb\nc\x01  ") == "a bc");
