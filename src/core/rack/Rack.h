@@ -91,7 +91,8 @@ private:
         bool stalled = false;                   // file pleine : on attend que le thread se soit remis à jour
         int margin = 0, missed = 0;             // missed : échantillons remplacés pendant le retard en cours
         dsp::Smoothed trust;                    // 1 : le rendu des effets ; 0 : le signal de remplacement
-        std::array<float, 2> last {}, step {};  // step : écart à résorber pour que le relais ne claque pas
+        std::array<float, 2> last {}, lastDry {};
+        std::array<float, 2> step {};           // écart à résorber pour que le relais ne claque pas
         float wetPower = 0.0f, dryPower = 0.0f;
     };
     struct Plan

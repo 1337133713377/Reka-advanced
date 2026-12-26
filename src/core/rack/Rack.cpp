@@ -322,8 +322,16 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
     else
     {
         const float level = ! dryWhenLate ? 0.0f : x.dryPower > 1.0e-10f ? std::min (2.0f, std::sqrt (x.wetPower / x.dryPower)) : 1.0f;
-        // Ce qu'on joue change de source d'un coup : l'écart avec le dernier échantillon joué se résorbe en douceur.
+        // Ce qu'on joue change de source d'un coup. L'écart entre le dernier échantillon joué et ce que la nouvelle source
+        // aurait donné au même instant se résorbe en douceur.
         const bool jump = ready ? x.nextFrom != from : x.trust.value() != 0.0f;
+        if (jump)
+            for (size_t ch = 0; ch < 2; ++ch)
+            {
+                const float instead = x.lastDry[ch] * level;
+                const float wet = ready && from > x.validFrom ? x.out[ch][(size_t) (from - 1) & x.mask] : instead;
+                x.step[ch] = (x.last[ch] - instead - (wet - instead) * (ready ? x.trust.value() : 0.0f)) * decay;
+            }
         if (ready)
             x.trust.setTarget (1.0f);
         else
@@ -334,10 +342,7 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
             for (size_t ch = 0; ch < 2; ++ch)
             {
                 const float instead = p.dry[ch][(size_t) i] * level;
-                const float y = ready ? instead + (stereo[ch][i] - instead) * t : instead;
-                if (i == 0 && jump)
-                    x.step[ch] = x.last[ch] - y;
-                stereo[ch][i] = y + x.step[ch];
+                stereo[ch][i] = (ready ? instead + (stereo[ch][i] - instead) * t : instead) + x.step[ch];
                 x.step[ch] *= decay;
             }
         }
@@ -347,7 +352,10 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
     }
     x.nextFrom = x.pushed - x.margin;
     for (size_t ch = 0; ch < 2; ++ch)
-        x.last[ch] = stereo[ch][n - 1];
+    {
+        x.last[ch]    = stereo[ch][n - 1];
+        x.lastDry[ch] = p.dry[ch][(size_t) n - 1];
+    }
 }
 
 // Un retard isolé est rattrapé sans rien changer. S'il se répète, la marge s'allonge de ce qui a manqué.

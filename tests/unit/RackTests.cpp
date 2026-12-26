@@ -246,7 +246,7 @@ TEST_CASE ("un plugin bloqué ne retient pas le son : pas de coupure, pas de cla
     CHECK (p.longest < 0.25); // le moteur audio n'a jamais attendu
     CHECK (p.rack.lateCount() >= 2);
     CHECK (calm < 0.0005);
-    CHECK (p.click (kBlock * 10) < 0.02); // une coupure nette ferait 0,2
+    CHECK (p.click (kBlock * 10) < 0.004); // une coupure nette ferait 0,2
     CHECK_FALSE (effect->overlapped);
 }
 
@@ -273,7 +273,7 @@ TEST_CASE ("retards répétés : la marge s'allonge de ce qui manquait, puis plu
     late(); // le même retard tient maintenant dans la marge
     CHECK (p.rack.lateCount() == counted);
     CHECK (p.rack.marginSamples() == margin);
-    CHECK (p.click (kBlock * 10) < 0.05);
+    CHECK (p.click (kBlock * 10) < 0.04); // sans raccord : 0,4
     p.rack.prepare (test::kRate, kBlock); // autres tampons : on repart de zéro
     CHECK (p.rack.marginSamples() == kBlock);
 }
