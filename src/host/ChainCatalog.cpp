@@ -60,6 +60,7 @@ void ChainCatalog::load()
         Entry entry { node->getStringAttribute ("path"), node->getStringAttribute ("stamp").getLargeIntValue(), node->getStringAttribute ("problem"), {} };
         auto& doc = entry.document;
         doc.isBackup = node->getBoolAttribute ("backup");
+        doc.isScene  = node->getBoolAttribute ("scene");
         doc.name     = text (node, "name");
         doc.version  = text (node, "version");
         doc.created  = text (node, "created");
@@ -104,6 +105,8 @@ void ChainCatalog::save()
         if (entry.problem.isNotEmpty())
             node->setAttribute ("problem", entry.problem);
         node->setAttribute ("backup", doc.isBackup ? 1 : 0);
+        if (doc.isScene)
+            node->setAttribute ("scene", 1);
         for (const auto& [name, value] : { std::pair { "name", &doc.name }, { "version", &doc.version }, { "created", &doc.created }, { "host", &doc.host } })
             node->setAttribute (name, utf8 (*value));
         for (const auto& note : doc.notes)

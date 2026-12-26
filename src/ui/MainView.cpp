@@ -1,6 +1,5 @@
 #include "MainView.h"
 
-#include "core/model/SceneSerializer.h"
 #include "host/RekaArchive.h"
 
 namespace c1202::ui
@@ -35,6 +34,12 @@ struct ToolWindow final : juce::DocumentWindow
 void showMessage (const juce::String& title, const juce::String& text)
 {
     juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon).withTitle (title).withMessage (text).withButton ("OK", 0), nullptr);
+}
+
+juce::File documentsFolder()
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    return folder.isDirectory() ? folder : juce::File::getSpecialLocation (juce::File::userHomeDirectory);
 }
 } // namespace
 
@@ -127,8 +132,8 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 }
 
 // --- Vue principale -------------------------------------------------------------------------
-MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, const juce::File& djRecordings)
-    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), theme (themeFromId (s.theme)), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, NowPlaying& m, const juce::File& djRecordings)
+    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), music (m), theme (themeFromId (s.theme)), mixer (c, h, w, m), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
       statusBar (c), diagnostic (c),
       studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
       djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::deckB),
@@ -286,6 +291,8 @@ void MainView::applyLayout()
 {
     const auto mode = settings.mode;
     mixer.setVisible (mode == MainMode::mixer);
+    mixer.setPlayerWanted (settings.musicPlayer);
+    music.setWatching (settings.musicPlayer && mode == MainMode::mixer);
     surface.setVisible (mode == MainMode::console);
     studioView.setVisible (mode == MainMode::studio);
     djView.setVisible (mode == MainMode::dj);
@@ -492,35 +499,57 @@ void MainView::newScene()
 
 void MainView::openScene()
 {
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène"), sceneFile, "*.json");
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène"), sceneFile != juce::File() ? sceneFile : documentsFolder(), "*.reka;*.json"); // .json : scènes des premières versions
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
     {
         const auto file = c.getResult();
         if (file == juce::File())
             return;
-        const auto loaded = scene::fromJson (file.loadFileAsString().toStdString());
-        if (! loaded)
-            return showMessage (utf8 ("Scène illisible"), file.getFileName() + "\n\n" + utf8 (loaded.error));
+        if (LibraryPanel::isChainFile (file.getFullPathName()))
+            openRekaFile (file, true); // peut aussi venir de REKA
+        else
+            openSceneFrom (file);
+    });
+}
+
+void MainView::openSceneFrom (const juce::File& file)
+{
+    juce::MouseCursor::showWaitCursor();
+    const auto loaded = loadSceneFile (file);
+    if (loaded)
+    {
         sceneFile = file;
         toasts.dismissAll(); // « Annuler » viserait l'ancienne scène
         console.loadScene (*loaded.state);
-        notify (Toasts::Kind::success, utf8 ("Scène « ") + file.getFileNameWithoutExtension() + utf8 (" » ouverte."));
-    });
+    }
+    juce::MouseCursor::hideWaitCursor();
+    if (! loaded)
+        return showMessage (utf8 ("Scène illisible"), file.getFileName() + "\n\n" + utf8 (loaded.error));
+    notify (Toasts::Kind::success, utf8 ("Scène « ") + file.getFileNameWithoutExtension() + utf8 (" » ouverte."));
 }
 
 void MainView::saveScene (bool chooseFile)
 {
-    if (! chooseFile && sceneFile != juce::File())
-        return writeSceneTo (sceneFile);
-    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
-    if (! folder.isDirectory())
-        folder = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Enregistrer la scène"), sceneFile != juce::File() ? sceneFile : folder.getChildFile (utf8 ("Scène.json")), "*.json");
+    // Une scène ouverte depuis un ancien .json s'enregistre en .reka à côté de lui, sans y toucher.
+    auto file = sceneFile == juce::File() || sceneFile.hasFileExtension ("reka") ? sceneFile : sceneFile.withFileExtension ("reka");
+    if (! chooseFile && file != juce::File() && (file == sceneFile || ! file.exists()))
+        return writeSceneTo (file);
+    if (file == juce::File())
+        file = documentsFolder().getChildFile (utf8 ("Scène.reka"));
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Enregistrer la scène"), file, "*.reka");
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this] (const juce::FileChooser& c)
                           {
-                              if (c.getResult() != juce::File())
-                                  writeSceneTo (c.getResult().withFileExtension ("json"));
+                              const auto chosen = c.getResult();
+                              if (chosen == juce::File())
+                                  return;
+                              const auto target = chosen.hasFileExtension ("reka") ? chosen : chosen.getSiblingFile (chosen.getFileName() + ".reka"); // « Live 2.1 » garde son nom
+                              if (target == chosen || ! target.exists())
+                                  return writeSceneTo (target);
+                              // Sans l'extension, le sélecteur n'a pas pu prévenir.
+                              juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle (utf8 ("Ce fichier existe déjà"))
+                                                                .withMessage (target.getFileName() + "\n\n" + utf8 ("Voulez-vous le remplacer ?")).withButton ("Remplacer", 1).withButton ("Annuler", 0),
+                                                            [safe = SafePointer (this), target] (int result) { if (safe != nullptr && result == 1) safe->writeSceneTo (target); });
                           });
 }
 
@@ -528,11 +557,11 @@ void MainView::writeSceneTo (const juce::File& file)
 {
     auto scene = console.captureScene();
     scene.sceneName = file.getFileNameWithoutExtension().toStdString();
-    if (! file.replaceWithText (utf8 (scene::toJson (scene)), false, false, "\n"))
-        return showMessage ("Enregistrement impossible", file.getFullPathName());
+    if (const auto problem = saveSceneFile (file, scene, REKA_ADVANCED_VERSION); problem.isNotEmpty())
+        return showMessage ("Enregistrement impossible", problem);
     console.edit ([&] (ConsoleState& s) { s.sceneName = scene.sceneName; });
     sceneFile = file;
-    notify (Toasts::Kind::success, utf8 ("Scène « ") + utf8 (scene.sceneName) + utf8 (" » enregistrée."));
+    notify (Toasts::Kind::success, utf8 ("Scène « ") + utf8 (scene.sceneName) + utf8 (" » enregistrée dans ") + file.getFileName() + ".");
 }
 
 // --- Réglages -------------------------------------------------------------------------------
@@ -552,6 +581,13 @@ void MainView::showSettingsMenu()
     menu.addSeparator();
     menu.addItem ("Diagnostic du moteur audio...", [this] { statusBar.onClick(); });
     menu.addSeparator();
+    menu.addItem ("Lecteur de musique, sous le logo", music.isAvailable(), settings.musicPlayer, [this]
+    {
+        settings.musicPlayer = ! settings.musicPlayer;
+        applyLayout();
+        if (onSettingsChanged)
+            onSettingsChanged();
+    });
     menu.addItem (utf8 ("Vidéo au démarrage"), true, settings.intro, [this]
     {
         settings.intro = ! settings.intro;
@@ -610,7 +646,7 @@ void MainView::openLibrary()
         auto panel = std::make_unique<LibraryPanel> (host, settings);
         panel->onSettingsChanged = [this] { if (onSettingsChanged) onSettingsChanged(); };
         panel->onScanStarted     = [this] { announceScan = true; };
-        panel->onOpenChain       = [this] (const juce::File& file) { openChain (file); };
+        panel->onOpenChain       = [this] (const juce::File& file) { openRekaFile (file); };
         panel->onAddPlugin       = [this] (SlotState slot, juce::Component& anchor) { addPlugin (std::move (slot), anchor); };
         libraryWindow = createWindow (utf8 ("Bibliothèque"), &MainView::libraryWindow, std::move (panel));
         libraryWindow->setResizable (true, false);
@@ -661,13 +697,22 @@ void MainView::addPlugin (SlotState slot, juce::Component& anchor)
     }).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor));
 }
 
-void MainView::openChain (const juce::File& file)
+void MainView::openRekaFile (const juce::File& file, bool chosen)
 {
     juce::MouseCursor::showWaitCursor();
     auto loaded = loadRekaFile (file);
     juce::MouseCursor::hideWaitCursor();
     if (! loaded)
         return notify (Toasts::Kind::error, file.getFileName() + " : " + utf8 (loaded.error));
+    if (loaded.document->isScene)
+    {
+        if (chosen)
+            return openSceneFrom (file);
+        return juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle (utf8 ("Ouvrir la scène « ") + file.getFileNameWithoutExtension() + utf8 (" » ?"))
+                                                 .withMessage (utf8 ("Elle remplace tous les réglages de la console. Les changements non enregistrés seront perdus."))
+                                                 .withButton ("Ouvrir", 1).withButton ("Annuler", 0),
+                                             [safe = SafePointer (this), file] (int result) { if (safe != nullptr && result == 1) safe->openSceneFrom (file); });
+    }
     if (loaded.document->numEffects() == 0)
         return notify (Toasts::Kind::warning, file.getFileName() + " : aucun effet dans ce fichier.");
     auto panel = std::make_unique<ChainPanel> (console, host, file, std::move (*loaded.document));
@@ -717,7 +762,7 @@ void MainView::filesDropped (const juce::StringArray& files, int, int)
 {
     setDropping (false);
     if (const auto it = std::find_if (files.begin(), files.end(), LibraryPanel::isChainFile); it != files.end())
-        openChain (juce::File (*it));
+        openRekaFile (juce::File (*it));
 }
 
 void MainView::setDropping (bool on)
@@ -738,7 +783,7 @@ void MainView::paintOverChildren (juce::Graphics& g)
     g.fillRoundedRectangle (box.toFloat(), 6.0f);
     g.setColour (colour::silkscreen);
     g.setFont (font (17.0f, true));
-    g.drawText (utf8 ("Déposez pour charger la chaîne d'effets"), box, juce::Justification::centred);
+    g.drawText (utf8 ("Déposez pour ouvrir ce fichier"), box, juce::Justification::centred);
 }
 
 void MainView::openTiming()

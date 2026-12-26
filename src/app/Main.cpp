@@ -7,6 +7,7 @@
 #include "core/model/SceneSerializer.h"
 #include "core/util/Priority.h"
 #include "host/AudioFiles.h"
+#include "host/DemoPlayer.h"
 #include "host/RunningProgram.h"
 #include "host/Updater.h"
 #include "host/WebFetcher.h"
@@ -147,7 +148,8 @@ public:
 
         headphones = std::make_unique<HeadphoneLibrary> (createWebFetcher(), folder.getChildFile ("autoeq").getChildFile ("INDEX.md").getFullPathName().toStdString());
         updater    = std::make_unique<Updater> (BuildInfo { REKA_ADVANCED_VERSION, REKA_ADVANCED_BUILD, REKA_ADVANCED_FEED }, runningProgram());
-        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, *updater, recordings.getChildFile ("Sets DJ"));
+        music      = std::make_unique<NowPlaying> (demo ? createDemoPlayer() : createNowPlayingSource (createWebFetcher()));
+        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, *updater, *music, recordings.getChildFile ("Sets DJ"));
         view->onSettingsChanged = [this] { saveSettings(); };
         view->onRestart         = [this] { restarting = true; quit(); };
 
@@ -201,6 +203,7 @@ public:
         window.reset();
         intro.reset();
         view.reset();
+        music.reset();
         updater.reset();
         headphones.reset();
         studio.reset();
@@ -361,6 +364,7 @@ private:
     std::unique_ptr<StudioController> studio;
     std::unique_ptr<HeadphoneLibrary> headphones;
     std::unique_ptr<Updater> updater;
+    std::unique_ptr<NowPlaying> music;
     std::unique_ptr<ui::MainView> view;
     std::unique_ptr<ui::IntroView> intro;
     std::unique_ptr<Window> window;

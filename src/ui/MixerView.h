@@ -12,7 +12,8 @@ class MixerView final : public juce::Component, public juce::DragAndDropContaine
 public:
     static constexpr int kNominalWidth = 1500, kNominalHeight = 800, kMinHeight = 660;
 
-    MixerView (ConsoleController&, PluginHost&, PluginWindows&);
+    MixerView (ConsoleController&, PluginHost&, PluginWindows&, NowPlaying&);
+    void setPlayerWanted (bool wanted) { master->setPlayerWanted (wanted); }
     void refresh();
     void resized() override;
     void paint (juce::Graphics&) override;

@@ -28,7 +28,7 @@ Ne sont pas dans le programme :
 
 - **doctest** (MIT, <https://github.com/doctest/doctest>) ne sert qu'aux tests ;
 - les **profils de casques AutoEq** (MIT, <https://github.com/jaakkopasanen/AutoEq>) sont téléchargés à l'utilisation ;
-- sous Linux, **PipeWire** (MIT), **libcurl** (licence curl) et **JACK** (LGPL 2.1) sont ceux du système.
+- sous Linux, **PipeWire** (MIT), **libcurl** (licence curl), **JACK** (LGPL 2.1) et **libdbus** (AFL 2.1 ou GPL 2) sont ceux du système.
 
 ## JUCE 9.0.7
 

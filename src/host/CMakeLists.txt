@@ -4,6 +4,7 @@ add_library(reka_advanced_host STATIC
     AudioFiles.cpp
     ChainCatalog.cpp
     ChainImport.cpp
+    DemoPlayer.cpp
     HostedPlugin.cpp
     PluginCatalog.cpp
     PluginHost.cpp

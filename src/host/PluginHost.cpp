@@ -87,6 +87,7 @@ std::vector<LibraryItem> PluginHost::library() const
         item.name     = juce::File (path).getFileNameWithoutExtension().toStdString();
         item.path     = path.toStdString();
         item.modified = entry.stamp;
+        item.scene    = entry.document.isScene;
         if (entry.problem.isNotEmpty())
         {
             item.status = LibraryItem::Status::blocked;

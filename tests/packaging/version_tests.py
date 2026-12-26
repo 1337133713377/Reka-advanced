@@ -1,5 +1,6 @@
-"""Le numéro de version augmente à chaque publication."""
+"""Le numéro de version augmente à chaque publication, et ses nouveautés se lisent."""
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,7 @@ from pathlib import Path
 PACKAGING = Path(__file__).resolve().parents[2] / "packaging"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(PACKAGING))
+import describe_update  # noqa: E402
 import version  # noqa: E402
 
 
@@ -45,6 +47,41 @@ class Version(unittest.TestCase):
                 self.assertEqual(run("augmente", refused, str(file)).returncode, 1, refused)
             file.write_text("{}", encoding="utf-8")
             self.assertNotEqual(run("prochaine", str(file)).returncode, 0)  # illisible : on s'arrête
+
+
+@unittest.skipUnless(shutil.which("git"), "git absent")
+class News(unittest.TestCase):
+    def test_une_fusion_montre_ce_qu_elle_apporte(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def git(*arguments):
+                subprocess.run(["git", "-C", folder, "-c", "user.name=essai", "-c", "user.email=essai@example.org", "-c", "commit.gpgsign=false",
+                                *arguments], check=True, capture_output=True)
+
+            def commit(title, file):
+                (root / file).parent.mkdir(exist_ok=True)
+                (root / file).write_text(title, encoding="utf-8")
+                git("add", "-A")
+                git("commit", "-m", title + "\n\nLe détail.")
+
+            git("init", "-b", "principale")
+            commit("Première version", "src/a")
+            self.assertEqual(describe_update.news(root), "Première version")
+            git("checkout", "-b", "travail")
+            commit("Lecteur de musique [skip ci]", "src/b")
+            commit("Guide relu", "docs/c")
+            git("checkout", "principale")
+            git("merge", "--no-ff", "-m", "Merge pull request #2 from essai/travail", "travail")
+            self.assertEqual(describe_update.news(root), "Lecteur de musique")
+            git("checkout", "travail")
+            commit("Scènes en .reka [skip ci]", "src/d")
+            commit("Pochettes plus nettes", "src/b")
+            git("checkout", "principale")
+            git("merge", "--no-ff", "-m", "Merge pull request #3 from essai/travail", "travail")
+            self.assertEqual(describe_update.news(root), "• Scènes en .reka\n• Pochettes plus nettes")
+            git("commit", "--amend", "-m", "Un titre choisi")
+            self.assertEqual(describe_update.news(root), "Un titre choisi")
 
 
 if __name__ == "__main__":

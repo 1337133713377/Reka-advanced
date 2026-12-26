@@ -15,13 +15,15 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
   [Potato](https://vb-audio.com/Voicemeeter/potato.htm) par son API Remote officielle. L'un des deux doit être installé.
 - **Linux** : crée ses propres entrées et sorties virtuelles dans PipeWire, ou se replie sur JACK. Ni
   Wine, ni émulation.
-- **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes JSON.
+- **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes.
 - **VST dans chaque colonne** : voies, retour USB, quatre bus d'effets et master. Les effets
   s'ajoutent, se glissent d'une colonne à l'autre, en série ou en parallèle, latence compensée.
 - **Bibliothèque** : tous vos VST et toutes vos chaînes REKA, trouvés en un instant dans vos dossiers ou sur tout le PC,
   avec recherche immédiate.
 - **Fichiers `.reka` et `.rekafx`** : les chaînes d'effets de [REKA](https://github.com/1337133713377/reka) s'ouvrent
-  ici, plugins et réglages compris.
+  ici, plugins et réglages compris. **Ctrl+S** enregistre toute votre console dans un `.reka`.
+- **Lecteur de musique** : sous le logo, la pochette, le titre et l'artiste de ce qui joue dans Spotify, Deezer ou le navigateur,
+  avec précédent, pause et suivant.
 - **Studio** : pistes, clips, enregistrement, automation et export, à la manière d'un Cubase simplifié.
 - **Platines DJ** : deux platines avec tempo détecté, synchro, boucles, repères et effets, à la manière
   de Virtual DJ.
@@ -73,7 +75,9 @@ comme les VST, et montre leur date, leur version et les effets qu'ils contiennen
 
 Un plugin absent garde sa place et ses réglages, et se charge dès qu'il est installé. Les fichiers enregistrés par REKA avec
 REAPER ou Equalizer APO s'ouvrent aussi ; les effets propres à ces logiciels, eux, sont signalés et laissés de côté.
-REKA Advanced lit ces fichiers mais ne les écrit pas : ses propres réglages s'enregistrent dans une scène.
+
+**Ctrl+S** enregistre aussi vos propres scènes en `.reka` : toute la console, à rouvrir ou à partager. Elles s'ouvrent dans
+REKA Advanced, à partir de la version 0.0.3, mais pas dans REKA, dont la console est différente.
 
 ## Thèmes
 

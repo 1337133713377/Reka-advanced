@@ -8,6 +8,7 @@ add_executable(reka_advanced_unit_tests
     unit/FakeVoicemeeter.cpp
     unit/LibraryTests.cpp
     unit/MediaTests.cpp
+    unit/NowPlayingTests.cpp
     unit/RackTests.cpp
     unit/RekaFileTests.cpp
     unit/RouterMixEngineTests.cpp
@@ -22,10 +23,30 @@ target_compile_definitions(reka_advanced_unit_tests PRIVATE "C1202_INTRO=\"${PRO
 reka_advanced_enable_warnings(reka_advanced_unit_tests)
 
 # Une entrée CTest par suite : elles s'exécutent en parallèle et un échec se localise d'un coup d'œil.
-foreach(suite IN ITEMS scene reka scan library dsp eq rack mix engine voicemeeter controller media dj studio update)
+foreach(suite IN ITEMS scene reka scan library dsp eq rack mix engine voicemeeter controller media nowplaying dj studio update)
     add_test(NAME unit.${suite} COMMAND reka_advanced_unit_tests --test-suite=${suite} --no-skipped-summary)
     set_tests_properties(unit.${suite} PROPERTIES TIMEOUT 60)
 endforeach()
+
+# Musique en cours, lue à travers le vrai système : bus de session sous Linux, contrôles média sous Windows.
+if(WIN32)
+    add_executable(reka_advanced_nowplaying_tests integration/WindowsMediaTests.cpp)
+    target_link_libraries(reka_advanced_nowplaying_tests PRIVATE ole32 oleaut32 runtimeobject user32)
+    target_compile_definitions(reka_advanced_nowplaying_tests PRIVATE REKA_ADVANCED_TEST_COVER="${PROJECT_SOURCE_DIR}/assets/logo-512.png")
+    add_test(NAME integration.NowPlaying COMMAND reka_advanced_nowplaying_tests)
+else()
+    add_executable(reka_advanced_nowplaying_tests integration/MprisTests.cpp)
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    if(DBUS_RUN_SESSION)
+        add_test(NAME integration.NowPlaying COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:reka_advanced_nowplaying_tests>)
+    endif()
+endif()
+target_link_libraries(reka_advanced_nowplaying_tests PRIVATE reka_advanced_core doctest::doctest)
+target_include_directories(reka_advanced_nowplaying_tests PRIVATE unit)
+reka_advanced_enable_warnings(reka_advanced_nowplaying_tests)
+if(TEST integration.NowPlaying)
+    set_tests_properties(integration.NowPlaying PROPERTIES TIMEOUT 60)
+endif()
 
 # Numérotation des versions publiées.
 find_package(Python3 COMPONENTS Interpreter QUIET)
