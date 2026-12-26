@@ -229,6 +229,10 @@ Une piste sans voie est estompée. Au départ, seuls le master et les pistes qui
 ### `SettingsPanel`, « Réglages »
 Quatre pages : Périphériques, Plugins, Apparence, À propos / Licence. Les anciennes entrées du menu Réglages mènent à leur page.
 
+### Fenêtres à part
+Plugins, bibliothèque, réglages, rack détaché, messages : toujours devant la console, jamais devant les autres logiciels. Le système les déplace, les
+réduit et les ramène avec elle ; elles n'ont donc ni bouton pour réduire, ni place dans la barre des tâches.
+
 ### `Toasts`
 Messages courts en bas à droite, quatre au plus : 5 s, 10 s avec un bouton (« Annuler »), 12 s pour une erreur. Ils attendent tant que la
 souris est dessus, se ferment d'un clic, et sont lus par les lecteurs d'écran. Une question ou une erreur qui bloque garde sa fenêtre.

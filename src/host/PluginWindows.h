@@ -1,4 +1,4 @@
-// Fenêtres des interfaces natives des plugins. Une par plugin, toujours fermée avant lui.
+// Fenêtres des interfaces natives des plugins. Une par plugin, toujours fermée avant lui, et devant la console.
 #pragma once
 
 #include "HostedPlugin.h"
@@ -12,6 +12,7 @@ namespace c1202
 class PluginWindows
 {
 public:
+    void stayInFrontOf (juce::Component& window) { mainWindow = &window; } // pour celles ouvertes ensuite
     void show (IRackEffect&, const juce::String& title); // sans effet pour un effet interne
     void rename (IRackEffect&, const juce::String& title); // l'effet a changé de colonne
     void close (IRackEffect& effect) { windows.erase (&effect); }
@@ -20,6 +21,7 @@ public:
 
 private:
     class Window;
+    juce::Component::SafePointer<juce::Component> mainWindow;
     std::map<IRackEffect*, std::unique_ptr<juce::DocumentWindow>> windows;
 };
 } // namespace c1202

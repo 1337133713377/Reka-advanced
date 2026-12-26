@@ -6,15 +6,18 @@ class PluginWindows::Window final : public juce::DocumentWindow
 {
 public:
     Window (PluginWindows& o, HostedPlugin& p, const juce::String& title)
-        : juce::DocumentWindow (title, juce::Colour (0xff26282b), juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
+        : juce::DocumentWindow (title, juce::Colour (0xff26282b), juce::DocumentWindow::closeButton, false),
           owner (o), plugin (p)
     {
         auto* editor = p.instance().createEditorAndMakeActive();
         if (editor == nullptr) // plugin sans interface : une liste de ses paramètres
             editor = new juce::GenericAudioProcessorEditor (p.instance());
+        // La fenêtre du système est créée en une fois, avant que le plugin y dessine.
         setUsingNativeTitleBar (true);
-        setContentOwned (editor, true);
         setResizable (editor->isResizable(), false);
+        setAssociatedComponent (o.mainWindow.getComponent());
+        addToDesktop();
+        setContentOwned (editor, true);
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
     }
