@@ -13,9 +13,13 @@
 #include <windows.h>
 #include <systemmediatransportcontrolsinterop.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.Media.h>
 #include <winrt/Windows.Storage.Streams.h>
 #pragma warning(pop)
+
+#include <fstream>
+#include <iterator>
 
 using namespace c1202;
 using namespace std::chrono_literals;
@@ -111,17 +115,44 @@ private:
     std::atomic<bool> stopping { false };
     std::thread thread;
 };
+
+// Ce que Windows répond, étape par étape, quand la pochette manque.
+std::string whyNoCover()
+{
+    using namespace winrt::Windows::Media::Control;
+    std::string step = "ouverture";
+    try
+    {
+        const auto session = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get().GetCurrentSession();
+        if (session == nullptr)
+            return "aucune session";
+        step = "morceau";
+        const auto thumbnail = session.TryGetMediaPropertiesAsync().get().Thumbnail();
+        if (thumbnail == nullptr)
+            return "Windows ne donne pas de pochette";
+        step = "flux";
+        const auto stream = thumbnail.OpenReadAsync().get();
+        const auto size   = (std::uint32_t) stream.Size();
+        step = "lecture de " + std::to_string (size) + " octets, " + winrt::to_string (stream.ContentType());
+        const auto data = stream.ReadAsync (Buffer (size), size, InputStreamOptions::ReadAhead).get();
+        return step + " : " + std::to_string (data.Length()) + " lus";
+    }
+    catch (const winrt::hresult_error& e)
+    {
+        return step + " : " + winrt::to_string (e.message()) + " (" + std::to_string ((std::uint32_t) e.code().value) + ")";
+    }
+}
 } // namespace
 
 TEST_CASE ("les contrôles média de Windows : morceau, pochette et commandes")
 {
-    std::string cover = "\x89PNG";
-    for (int i = 0; i < 50000; ++i)
-        cover += (char) (i * 7);
+    std::ifstream file (REKA_ADVANCED_TEST_COVER, std::ios::binary);
+    const std::string cover { std::istreambuf_iterator<char> (file), {} };
+    REQUIRE (cover.size() > 1000);
     FakePlayer player (cover);
     REQUIRE (player.problem == "");
 
-    NowPlaying playing (createNowPlayingSource (nullptr), { 100ms, 50ms, 200ms });
+    NowPlaying playing (createNowPlayingSource (nullptr), { 400ms, 50ms, 200ms });
     playing.setWatching (true);
     REQUIRE (waitUntil ([&] { return playing.track().has_value(); }, 15s));
     const auto track = *playing.track();
@@ -132,8 +163,12 @@ TEST_CASE ("les contrôles média de Windows : morceau, pochette et commandes")
     CHECK (track.playing);
     CHECK (track.canNext);
     CHECK_FALSE (track.canPrevious);
-    CHECK (waitUntil ([&] { return playing.track()->cover != nullptr; }));
-    if (playing.track()->cover != nullptr)
+    if (! waitUntil ([&] { return playing.track()->cover != nullptr; }, 10s))
+    {
+        winrt::init_apartment();
+        FAIL_CHECK ("pochette absente, ", whyNoCover());
+    }
+    else
         CHECK (*playing.track()->cover == cover);
 
     playing.send (NowPlaying::Command::next);
