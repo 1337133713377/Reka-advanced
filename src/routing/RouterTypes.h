@@ -147,8 +147,9 @@ struct EngineTiming
         buffers[(size_t) AudioDriver::wdm] = buffers[(size_t) AudioDriver::ks] = samples;
     }
     // Un cran de plus contre les craquements : sans le mode swift, et des tampons WDM et KS plus longs. Rien n'est
-    // raccourci. Rend faux si tout est déjà au plus sûr ; ASIO se règle dans son propre panneau.
-    bool steady() noexcept
+    // raccourci. Rend faux si tout est déjà au plus sûr. `asioBlock` : bloc actuel si A1 passe par ASIO, sinon zéro ;
+    // sa taille est demandée au pilote, qui peut la refuser.
+    bool steady (int asioBlock = 0) noexcept
     {
         bool changed = std::exchange (swiftInput, false);
         const auto fast = { AudioDriver::wdm, AudioDriver::ks };
@@ -165,6 +166,15 @@ struct EngineTiming
             }
         if (auto& mme = buffers[(size_t) AudioDriver::mme]; changed && mme != kUnknownBuffer)
             mme = std::max (mme, std::min (2 * wanted, kMaxBuffer));
+        if (auto& asio = buffers[(size_t) AudioDriver::asio]; asioBlock > 0 && asio != kUnknownBuffer)
+        {
+            const int longer = asioBlock < 256 ? 256 : asioBlock < 512 ? 512 : kSafestBuffer;
+            if (asioBlock < longer && asio < longer)
+            {
+                asio    = longer;
+                changed = true;
+            }
+        }
         return changed;
     }
 };

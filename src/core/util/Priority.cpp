@@ -13,13 +13,19 @@
   #define PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION 0x4
  #endif
 #else
+ #include <atomic>
+ #include <mutex>
+ #include <pthread.h>
+ #include <sched.h>
  #include <sys/resource.h>
 #endif
 
 namespace c1202::priority
 {
 #if defined(_WIN32)
-bool claimAudioThread() noexcept
+namespace
+{
+bool claim (AVRT_PRIORITY wanted, int fallback) noexcept
 {
     thread_local bool asked = false, granted = false;
     if (asked)
@@ -30,13 +36,18 @@ bool claimAudioThread() noexcept
     DWORD task = 0;
     if (auto* const handle = AvSetMmThreadCharacteristicsW (L"Pro Audio", &task))
     {
-        AvSetMmThreadPriority (handle, AVRT_PRIORITY_HIGH);
+        AvSetMmThreadPriority (handle, wanted);
         granted = true;
     }
     else
-        granted = GetLastError() == ERROR_THREAD_ALREADY_IN_TASK || SetThreadPriority (GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) != 0;
+        granted = GetLastError() == ERROR_THREAD_ALREADY_IN_TASK || SetThreadPriority (GetCurrentThread(), fallback) != 0;
     return granted;
 }
+} // namespace
+
+bool claimAudioThread() noexcept { return claim (AVRT_PRIORITY_HIGH, THREAD_PRIORITY_TIME_CRITICAL); }
+void claimEffectThread() noexcept { claim (AVRT_PRIORITY_NORMAL, THREAD_PRIORITY_HIGHEST); }
+void offerRealtime (RealtimeGrant, void*) noexcept {}
 
 void keepFullSpeed() noexcept
 {
@@ -52,7 +63,38 @@ void keepFullSpeed() noexcept
 
 void stepAside() noexcept { SetPriorityClass (GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS); }
 #else
+namespace
+{
+std::mutex granting; // protège les deux suivants
+RealtimeGrant grant = nullptr;
+void* grantContext = nullptr;
+std::atomic<int> offers { 1 };
+} // namespace
+
 bool claimAudioThread() noexcept { return true; }
+
+void claimEffectThread() noexcept
+{
+    thread_local int seen = 0;
+    thread_local bool granted = false;
+    if (granted || seen == offers.load (std::memory_order_acquire))
+        return;
+    seen = offers.load (std::memory_order_acquire);
+    sched_param wanted {}; // permis à qui est dans le groupe « audio » ; sinon, le serveur audio passe par RealtimeKit
+    wanted.sched_priority = 10;
+    granted = pthread_setschedparam (pthread_self(), SCHED_FIFO | SCHED_RESET_ON_FORK, &wanted) == 0;
+    const std::scoped_lock lock (granting);
+    granted = granted || (grant != nullptr && grant (grantContext));
+}
+
+void offerRealtime (RealtimeGrant how, void* context) noexcept
+{
+    const std::scoped_lock lock (granting);
+    grant        = how;
+    grantContext = context;
+    offers.fetch_add (1, std::memory_order_release);
+}
+
 void keepFullSpeed() noexcept {}
 void stepAside() noexcept { [[maybe_unused]] const auto refused = setpriority (PRIO_PROCESS, 0, 10); }
 #endif

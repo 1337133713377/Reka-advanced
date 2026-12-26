@@ -248,6 +248,40 @@ TEST_CASE ("décrochages : comptés quand un bloc se fait attendre, pas quand le
     CHECK (s.backend.status().xruns == counted);
 }
 
+TEST_CASE ("décrochages : un seul bloc perdu se voit, un bloc en retard puis rattrapé non")
+{
+    using namespace std::chrono;
+    PaceWatch watch;
+    const auto period = duration_cast<PaceWatch::Clock::duration> (duration<double> (128.0 / 48000.0));
+    auto due = PaceWatch::Clock::time_point {} + 1h;
+    std::uint32_t noise = 1;
+    // Des blocs livrés avec 1,5 ms d'irrégularité, comme le font les pilotes.
+    const auto run = [&] (int blocks, PaceWatch::Clock::duration late = {})
+    {
+        int found = 0;
+        for (int i = 0; i < blocks; ++i)
+        {
+            noise = noise * 1664525u + 1013904223u;
+            found += watch.blockStarts (due + microseconds (noise % 1500) + (i == blocks / 2 ? late : PaceWatch::Clock::duration {}), 128, 48000.0, 100us) ? 1 : 0;
+            due += period;
+        }
+        return found;
+    };
+    CHECK (run (4000) == 0);
+    CHECK (run (1000, 6ms) == 0); // en retard, mais rien ne manque
+    due += period;                // un bloc jamais livré
+    CHECK (run (1000) == 1);
+    CHECK (run (1000) == 0);
+    due += 60ms; // un trou franc, compté une seule fois
+    CHECK (run (1000) == 1);
+    due += 5s; // moteur arrêté : ce n'est pas un décrochage
+    CHECK (run (1000) == 0);
+    watch.restart();
+    due += 60ms;
+    CHECK (run (1000) == 0);
+    CHECK (watch.blockStarts (due, 128, 48000.0, 3ms)); // calcul plus long que le bloc
+}
+
 TEST_CASE ("insert déjà pris par une autre application")
 {
     Setup s;

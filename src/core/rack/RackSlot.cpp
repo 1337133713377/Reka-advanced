@@ -11,6 +11,7 @@ RackSlot::RackSlot (std::shared_ptr<IRackEffect> effectToHost) : hosted (std::mo
 
 void RackSlot::prepare (double sampleRate, int maxBlockSize)
 {
+    const std::scoped_lock lock (inUse);
     rate     = sampleRate;
     maxBlock = maxBlockSize;
     overloadedSamples = 0;
@@ -42,7 +43,9 @@ int RackSlot::latencySamples() const noexcept
 
 void RackSlot::process (float* const* stereo, int numSamples) noexcept
 {
-    if (numSamples > maxBlock)
+    // Occupé : l'autre rack est au creux de son fondu, et celui-ci aussi. Ce bloc passe tel quel.
+    const std::unique_lock lock (inUse, std::try_to_lock);
+    if (! lock.owns_lock() || numSamples > maxBlock)
         return;
 
     const int latency = latencySamples();

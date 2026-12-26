@@ -47,8 +47,11 @@ gain et mute du bus → carte son (A1..A5) ou micro virtuel (B1..B3)
 gain du fader avant le plugin et on divise après : le plugin voit le bon niveau, la sortie est
 exacte, et un fader au plancher donne du silence sans division par zéro.
 
-Les effets sont calculés dans le bloc en cours : la console n'ajoute **aucun bloc de latence**.
-Seule reste la latence propre aux plugins, compensée (voir plus bas).
+La console et ses effets internes sont calculés dans le bloc en cours. Un rack qui contient un plugin ajoute **un bloc**, sa
+marge contre les craquements, à la latence propre de ses plugins. Le tout est compensé (voir [Racks et latence](#racks-et-latence)).
+
+Tout au bout, `PeakGuard` empêche un bus de dépasser le maximum, en tenant compte de son fader : au-delà, la carte son couperait le haut des
+ondes, et ça craquerait. Il n'ajoute aucun retard et ne touche à rien sous le maximum.
 
 ## Studio et platines : les invités de la console
 
@@ -89,6 +92,7 @@ Par défaut, les platines arrivent dans la voie 9/10 et les pistes du studio dan
 |---|---|---|
 | Messages (UI) | état, plugins, `pump()` | attendre l'audio |
 | Audio (Voicemeeter, PipeWire ou JACK) | `ConsoleEngine`, `RouterMixEngine` | verrou, allocation, appel système (sauf la demande de priorité, au premier bloc) |
+| Rack (un par rack qui contient un plugin) | les plugins, avec de l'avance sur l'audio | retenir le thread audio |
 | Moteur de routage | connexion, reconnexion, `IsParametersDirty` | toucher à l'UI |
 | Analyse | conduit le parcours du disque, lit les chaînes, lance un processus par plugin | charger un plugin lui-même, toucher à l'UI |
 | Parcours du disque (4 à 16) | lisent les dossiers, à basse priorité | attendre l'UI |
@@ -104,7 +108,8 @@ Entre UI et audio, deux mécanismes sans verrou :
 thread audio prend donc la priorité « Pro Audio » de Windows. Le programme refuse aussi d'être ralenti quand sa fenêtre est réduite ou
 cachée : comme c'est Voicemeeter qui joue, Windows croit la console silencieuse
 ([documentation](https://learn.microsoft.com/windows/win32/procthread/quality-of-service)). Les processus d'analyse des plugins, eux,
-cèdent la place. Sous Linux, PipeWire et JACK donnent eux-mêmes la priorité temps réel.
+cèdent la place. Sous Linux, PipeWire et JACK donnent eux-mêmes la priorité temps réel. Les threads des racks passent juste derrière celui de
+l'audio.
 
 Pour la même raison, pendant que le son joue :
 
@@ -207,6 +212,21 @@ d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effe
 **Aucun geste ne claque.** Une chaîne modifiée prend la place de l'ancienne au creux d'un fondu de 5 ms de chaque côté. Quand un effet
 change le retard à compenser, les autres voies glissent vers leur nouveau retard en 11 ms (`DelayLine`). Pendant le fondu, l'alignement
 suit la chaîne qui joue vraiment (`Rack::liveLatency`), pas celle qui arrive.
+
+**Un plugin en retard ne retient pas le son** (`RackWorker`). Un plugin peut s'arrêter quelques millisecondes à tout moment : calcul lourd,
+disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur audio.
+
+- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ, un bloc, 256 échantillons au
+  moins.
+- S'il n'est pas prêt, le signal d'origine prend le relais, au niveau moyen des effets ; l'écart entre les deux se résorbe en 2 ms, sans claquer.
+  Sur un bus d'effets, le retour se tait.
+- Un second retard dans la minute allonge la marge de ce qui a manqué, jusqu'à 2 048 échantillons. Elle repart de zéro quand la taille de bloc change.
+- Si les effets d'un rack prennent ensemble plus que la durée du bloc pendant une seconde, le plus lourd est coupé.
+- Autre gain : les racks se partagent les cœurs du processeur au lieu de se suivre sur un seul.
+
+**Les tampons s'allongent tout seuls** (`ConsoleController::watchSound`). Quand le son décroche plusieurs fois, la console fait ce que fait **LE SON
+CRAQUE ?**, un cran à la fois. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Les deux protections
+s'éteignent ensemble, dans « Retour de la voix et délais ».
 
 ## Hébergement VST
 
@@ -364,7 +384,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV, vidéo d'ouverture
 │   │   ├── studio/           projet, moteur et export du studio
 │   │   ├── dj/               moteur des platines
-│   │   ├── rack/             IRackEffect, RackSlot, Rack
+│   │   ├── rack/             IRackEffect, RackSlot, Rack, RackWorker
 │   │   └── util/             loi de fader, échanges sans verrou
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato

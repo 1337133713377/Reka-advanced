@@ -351,6 +351,94 @@ TEST_CASE ("l'aide contre les décrochages : ni au démarrage, ni pour un seul, 
     CHECK_FALSE (after (1.0, 95)); // reconnecté : nouveau démarrage
     CHECK_FALSE (after (1.0, 120));
     CHECK (after (30.0, 130));
+
+    // Un craquement toutes les 25 secondes, sans fin : il faut agir aussi.
+    CHECK_FALSE (after (DropoutWatch::kQuietSeconds, 130));
+    bool found = false;
+    for (std::uint32_t i = 1; i <= 8; ++i)
+    {
+        CHECK_FALSE (found);
+        found = after (25.0, 130 + i);
+    }
+    CHECK (found);
+}
+
+TEST_CASE_FIXTURE (BananaSetup, "protection : les tampons s'allongent tout seuls quand le son décroche, puis plus rien n'est touché")
+{
+    REQUIRE (connect());
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value() && vm.callbackActive.load(); }));
+    console.minimiseDelay();
+    using Help = ConsoleController::SoundHelp;
+    double now = 1000.0;
+    const auto listen = [&] (double seconds) { console.pump(); return console.watchSound (now += seconds); };
+    const auto stutter = [&]
+    {
+        const auto before = backend.status().xruns;
+        for (int i = 0; i < 12 && backend.status().xruns < before + 4; ++i)
+        {
+            vm.runAudio();
+            std::this_thread::sleep_for (std::chrono::milliseconds (40));
+        }
+        vm.runAudio();
+        REQUIRE (waitUntil ([&] { return backend.status().state == RouterState::running; }));
+        return listen (1.0);
+    };
+    const auto size = [&] { return backend.timing()->buffers[(size_t) AudioDriver::wdm]; };
+    CHECK (console.isSoundProtected());
+    CHECK (stutter() == Help::none); // il vient de démarrer
+    CHECK (listen (30.0) == Help::none);
+    for (const int expected : { 256, 512, 1024 })
+    {
+        CHECK (stutter() == Help::lengthened);
+        CHECK (size() == expected);
+        CHECK (waitUntil ([&] // le réglage est arrivé, et l'API ne rend plus l'ancien
+        {
+            const std::scoped_lock lock (vm.mutex);
+            const auto& p = vm.parameters["Option.buffer.wdm"];
+            return p.value == (float) expected && p.staleReads == 0;
+        }));
+        CHECK (waitUntil ([&] { return size() == expected; }));
+        CHECK (listen (30.0) == Help::none);
+    }
+    CHECK (stutter() == Help::exhausted);
+    CHECK (listen (30.0) == Help::none);
+    CHECK (stutter() == Help::none); // dit une fois
+    CHECK (size() == 1024);
+
+    auto t = *backend.timing();
+    t.setBuffers (128);
+    backend.setTiming (t);
+    console.setSoundProtected (false);
+    listen (700.0);
+    CHECK (stutter() == Help::offered); // éteinte : la console propose et ne touche à rien
+    CHECK (size() == 128);
+}
+
+TEST_CASE_FIXTURE (BananaSetup, "protection : un pilote ASIO qui refuse un tampon plus long retrouve le sien")
+{
+    vm.outputDevices = { { test::FakeVoicemeeter::asio, "Carte ASIO" } };
+    vm.choosesDevice ("Bus[0]", "Carte ASIO");
+    REQUIRE (connect());
+    constexpr auto asio = (size_t) AudioDriver::asio;
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value() && vm.callbackActive.load(); }));
+    REQUIRE (waitUntil ([&] { return backend.devicesInUse().outputs[A1].driver == AudioDriver::asio; }));
+    const auto run = [&] { vm.runAudio (128); return waitUntil ([&] { return backend.status().state == RouterState::running; }); };
+    REQUIRE (run());
+    console.pump();
+    const int before = backend.timing()->buffers[asio];
+    CHECK (console.steadySound());
+    CHECK (backend.timing()->buffers[asio] == 256);
+    console.watchSound (100.0);
+    REQUIRE (waitUntil ([&] { return backend.status().state == RouterState::connectedNoAudio; })); // plus aucun bloc
+    console.pump();
+    console.watchSound (105.0);
+    CHECK (backend.timing()->buffers[asio] == 256); // on lui laisse le temps
+    console.watchSound (111.0);
+    CHECK (backend.timing()->buffers[asio] == before);
+    REQUIRE (run());
+    console.pump();
+    while (console.steadySound()) {}
+    CHECK (backend.timing()->buffers[asio] == before); // on n'insiste pas
 }
 
 TEST_CASE_FIXTURE (BananaSetup, "Banana : il impose ce qu'il a, la console garde le reste")

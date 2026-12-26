@@ -30,7 +30,12 @@ bool hasActiveSlot (const RackState& rack)
 void clear (std::vector<float>& v, int n) noexcept { std::fill_n (v.data(), n, 0.0f); }
 } // namespace
 
-ConsoleEngine::ConsoleEngine() { setState (ConsoleState::makeDefault()); }
+ConsoleEngine::ConsoleEngine()
+{
+    for (auto& rack : fxRacks)
+        rack.setDryWhenLate (false);
+    setState (ConsoleState::makeDefault());
+}
 
 Rack& ConsoleEngine::channelRack (int channel, InsertPoint point)
 {
@@ -104,15 +109,7 @@ void ConsoleEngine::setState (const ConsoleState& s)
 
 void ConsoleEngine::service()
 {
-    for (size_t c = 0; c < preRacks.size(); ++c)
-    {
-        preRacks[c].service();
-        postRacks[c].service();
-    }
-    for (auto& r : fxRacks)
-        r.service();
-    usbRack.service();
-    master.service();
+    forEachRack (*this, [] (Rack& r) { r.service(); });
 
     const double rate = wantedRate.exchange (0.0);
     const int block   = wantedBlock.load();
@@ -124,6 +121,26 @@ void ConsoleEngine::service()
         std::this_thread::yield();
     prepare (rate, std::max (block, 256));
     ready.store (true, std::memory_order_seq_cst);
+}
+
+void ConsoleEngine::setPluginsProtected (bool wanted)
+{
+    protectPlugins = wanted;
+    forEachRack (*this, [wanted] (Rack& r) { r.setProtected (wanted); });
+}
+
+std::uint32_t ConsoleEngine::lateCount() const noexcept
+{
+    std::uint32_t total = 0;
+    forEachRack (*this, [&total] (const Rack& r) { total += r.lateCount(); });
+    return total;
+}
+
+float ConsoleEngine::cpuLoad() const noexcept
+{
+    float worst = load.load (std::memory_order_relaxed);
+    forEachRack (*this, [&worst] (const Rack& r) { worst = std::max (worst, r.cpuLoad()); });
+    return worst;
 }
 
 ConsoleEngine::Latency ConsoleEngine::latency() const noexcept
@@ -194,6 +211,8 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     master.prepare (rate, maxBlock);
     for (auto& eq : correction)
         eq.prepare (rate);
+    for (auto& guard : guards)
+        guard.prepare (rate);
     auxGain.prepare (rate);
     pflFade.prepare (rate);
     usbReturnGain.prepare (rate);
@@ -262,6 +281,7 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     const auto start = Clock::now();
     const int n = block.numSamples;
     lastBlock.store (n, std::memory_order_relaxed);
+    period = block.period;
     active = params.read();
 
     clear (auxPreMix, n);
@@ -280,8 +300,8 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     // Latence la plus longue à chaque étage : toutes les voies s'alignent dessus.
     for (auto* racks : { &preRacks, &postRacks })
         for (auto& rack : *racks)
-            rack.beginBlock (n);
-    usbRack.beginBlock (n);
+            rack.beginBlock (n, block.period);
+    usbRack.beginBlock (n, block.period);
     int maxPre = 0, maxPost = 0;
     if (active.compensate)
     {
@@ -527,7 +547,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     int maxFx = 0;
     for (auto& rack : fxRacks)
     {
-        rack.beginBlock (n);
+        rack.beginBlock (n, period);
         if (active.compensate)
             maxFx = std::max (maxFx, rack.liveLatency());
     }
@@ -597,6 +617,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     }
 
     // --- Insert master et écoute PFL ---
+    master.beginBlock (n, period);
     master.process (block.channels[(size_t) active.mainBus].data(), n);
 
     pflFade.setTarget (cueWanted ? 1.0f : 0.0f);
@@ -617,6 +638,10 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     const auto& eqs = outputEqs.read();
     for (size_t b = 0; b < correction.size(); ++b)
         correction[b].process (eqs[b], block.channels[b][0], block.channels[b][1], n);
+
+    // Plus rien ne dépasse le maximum, compte tenu du fader que le moteur appliquera au bus.
+    for (size_t b = 0; b < guards.size(); ++b)
+        guards[b].process (block.channels[b][0], block.channels[b][1], n, 1.0f / std::clamp (block.gain[b], 0.25f, 100.0f));
 
     const auto used = (float) ((blockSeconds + secondsSince (start)) * block.sampleRate / n);
     const float previous = load.load (std::memory_order_relaxed);

@@ -140,6 +140,7 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     a.studioProject = "/projets/été.c1202studio";
     a.intro = false;
     a.musicPlayer = false;
+    a.soundProtection = false;
     a.skippedBuild = 12;
     const auto b = AppSettings::fromJson (a.toJson());
     CHECK (b.devices == a.devices);
@@ -148,9 +149,11 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     CHECK (b.studioProject == a.studioProject);
     CHECK_FALSE (b.intro);
     CHECK_FALSE (b.musicPlayer);
+    CHECK_FALSE (b.soundProtection);
     CHECK (b.skippedBuild == 12);
     CHECK (AppSettings::fromJson ("{}").intro); // réglages d'avant la vidéo
     CHECK (AppSettings::fromJson ("{}").musicPlayer);
+    CHECK (AppSettings::fromJson ("{}").soundProtection);
     CHECK (AppSettings::fromJson ("{{{").mode == MainMode::mixer);
     CHECK (AppSettings::fromJson (R"({"consoleView":true})").mode == MainMode::console); // version précédente
     CHECK (AppSettings::fromJson (R"({"view":"inconnue"})").mode == MainMode::mixer);

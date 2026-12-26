@@ -23,8 +23,6 @@ constexpr auto kTimingPeriod    = 500ms; // les délais et tampons changent rare
 constexpr auto kRestartDelay    = 200ms; // regroupe plusieurs réglages en une seule relance du moteur
 constexpr auto kDeviceHoldOff   = 1500ms; // le temps que Voicemeeter ouvre une autre carte et annonce son nom
 constexpr auto kDevicePeriod    = 5s;    // liste des cartes, pendant qu'elle est affichée
-constexpr auto kDriverJitter    = 10ms;  // irrégularité normale des pilotes de Windows
-constexpr auto kPause           = 2s;    // au-delà, le moteur s'était arrêté
 constexpr size_t kMmeNameLength = 31;    // Windows coupe là les noms des périphériques MME
 constexpr const char* kEngine   = "Voicemeeter";
 constexpr const char* kLicenseNotice =
@@ -337,7 +335,7 @@ std::vector<DiagnosticItem> VoicemeeterBackend::diagnose()
         else if (block > 25.0)
             items.push_back ({ warning, "Retard du son", "Aucun délai ajouté, mais le tampon est long : " + milliseconds (block) + ". Un tampon plus court réduit le retard.", RepairAction::openTimingSettings });
         else
-            items.push_back ({ ok, "Retard du son", "Aucun délai ajouté ; tampon de " + milliseconds (block) + ". En cas de craquements, augmentez-le.", RepairAction::openTimingSettings });
+            items.push_back ({ ok, "Retard du son", "Aucun délai ajouté ; tampon de " + milliseconds (block) + ". Il s'allonge tout seul si le son décroche.", RepairAction::openTimingSettings });
     }
     items.push_back ({ info, "Licence", kLicenseNotice, RepairAction::showEngine });
     return items;
@@ -655,6 +653,8 @@ void VoicemeeterBackend::updateRealtime()
         rtRoutes[s].store (routes, std::memory_order_relaxed);
         rtHushed[s].store (localSolo && ! known.strips[s].solo, std::memory_order_relaxed);
     }
+    for (size_t b = 0; b < rtBusGain.size(); ++b)
+        rtBusGain[b].store (faderGain (known.buses[b].gainDb), std::memory_order_relaxed);
 }
 
 void VoicemeeterBackend::readParameters (bool initial)
@@ -875,7 +875,12 @@ void VoicemeeterBackend::handleAudio (vmr::Long command, void* data) noexcept
     auto& buffer = *static_cast<vmr::AudioBuffer*> (data);
     const int n = buffer.numSamples;
     if (command == vmr::bufferIn)
-        watchPace (start, n, buffer.sampleRate);
+    {
+        if (streamBroken.exchange (false, std::memory_order_relaxed))
+            pace.restart();
+        if (pace.blockStarts (start, n, buffer.sampleRate, std::exchange (blockWork, {})))
+            dropouts.fetch_add (1, std::memory_order_relaxed);
+    }
 
     // Tous les canaux sont d'abord recopiés : l'insert doit toujours produire un signal, y compris
     // sur les canaux 3 à 8 (7.1) que la console, stéréo, ne traite pas.
@@ -902,19 +907,6 @@ void VoicemeeterBackend::handleAudio (vmr::Long command, void* data) noexcept
             processOutputs (buffer, *edition, *console);
     }
     blockWork += Clock::now() - start;
-}
-
-// L'API ne dit pas quand le son décroche. Deux signes l'indiquent : nous avons mis plus de temps que le bloc n'en
-// dure, ou le bloc suivant s'est fait attendre bien au-delà de l'irrégularité normale des pilotes.
-void VoicemeeterBackend::watchPace (Clock::time_point now, int numSamples, int sampleRate) noexcept
-{
-    const auto work = std::exchange (blockWork, {});
-    const auto gap  = now - std::exchange (lastBlockStart, now);
-    const auto length = std::exchange (blockLength, std::chrono::duration_cast<Clock::duration> (std::chrono::duration<double> ((double) numSamples / std::max (1, sampleRate))));
-    if (streamBroken.exchange (false, std::memory_order_relaxed) || length == Clock::duration {})
-        return; // premier bloc, ou moteur relancé
-    if (work > length || (gap > 2 * length + kDriverJitter && gap < kPause))
-        dropouts.fetch_add (1, std::memory_order_relaxed);
 }
 
 void VoicemeeterBackend::processInputs (vmr::AudioBuffer& buffer, const VoicemeeterLayout& edition, IRouterAudioProcessor& console) noexcept
@@ -976,6 +968,7 @@ void VoicemeeterBackend::processOutputs (vmr::AudioBuffer& buffer, const Voiceme
     block.sampleRate = buffer.sampleRate;
     for (size_t b = 0; b < block.channels.size(); ++b)
     {
+        block.gain[b] = rtBusGain[b].load (std::memory_order_relaxed);
         if (edition.hasBus (b))
             block.channels[b] = { buffer.write[edition.busChannel (b)], buffer.write[edition.busChannel (b) + 1] };
         else // un bus que personne n'écoute

@@ -15,12 +15,14 @@ struct StripBlock
     std::array<float, kNumStrips> faderGain {};                // gain linéaire que le moteur appliquera ensuite
     std::array<bool, kNumStrips> audible {};                   // faux si muet ou exclu par un solo
     int numSamples = 0;
+    int period = 0; // bloc du serveur audio, s'il est plus long et livré en plusieurs morceaux d'affilée
     double sampleRate = 0.0;
 };
 
 struct BusBlock
 {
     std::array<std::array<float*, 2>, kNumBuses> channels {}; // modifié sur place, avant le gain du bus
+    std::array<float, kNumBuses> gain = [] { std::array<float, kNumBuses> g; g.fill (1.0f); return g; }(); // celui que le moteur appliquera ensuite
     int numSamples = 0;
     double sampleRate = 0.0;
 };

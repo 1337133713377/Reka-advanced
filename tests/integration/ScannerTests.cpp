@@ -166,7 +166,7 @@ TEST_CASE_FIXTURE (HostFixture, "une analyse annulée garde ce qu'elle a trouvé
 
 TEST_CASE_FIXTURE (HostFixture, "une nouvelle demande remplace l'analyse en cours")
 {
-    install (C1202_HANGING_PLUGIN);
+    const auto hanging = install (C1202_HANGING_PLUGIN);
     const auto other = root.getChildFile ("autre");
     write (other.getChildFile ("B.vst3"));
     PluginHost host (data);
@@ -174,7 +174,8 @@ TEST_CASE_FIXTURE (HostFixture, "une nouvelle demande remplace l'analyse en cour
     host.scanner().timeoutMs     = 60000;
     host.scanner().scan ({ plugins.getFullPathName() });
     REQUIRE (pumpUntil ([&] { return host.scanner().progress().total == 1; }));
-    plugins.deleteRecursively();
+    // Déplacé, et non effacé : Windows refuse d'effacer un plugin que le processus d'analyse a déjà ouvert.
+    REQUIRE (pumpUntil ([&] { return hanging.moveFileTo (root.getChildFile ("ailleurs")); }));
     host.scanner().scan ({ other.getFullPathName() });
     REQUIRE (pumpUntil ([&] { return ! host.scanner().progress().running && find (host.library(), "B") != nullptr && find (host.library(), "Hanging") == nullptr; }));
     CHECK (find (host.library(), "B")->status == LibraryItem::Status::blocked);

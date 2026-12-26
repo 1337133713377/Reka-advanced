@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace c1202
@@ -32,6 +33,7 @@ public:
     void setWet (float) noexcept;
     void setCpuLimit (float fractionOfBlock) noexcept { cpuLimit.store (fractionOfBlock); } // 0 = sans limite
     void clearFault() noexcept { faultFlag.store (SlotFault::none); }
+    bool mayStall() const noexcept { return hosted->mayStall(); }
 
     // --- Tout thread ---
     float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); } // part de la durée du bloc
@@ -40,8 +42,9 @@ public:
     int latencySamples() const noexcept;
     IRackEffect& effect() noexcept { return *hosted; }
 
-    // --- Thread audio ---
+    // --- Thread audio, ou celui du rack ---
     void process (float* const* stereo, int numSamples) noexcept;
+    void tripOverload() noexcept { faultFlag.store (SlotFault::cpuOverload); }
 
 private:
     void measure (double seconds, int numSamples) noexcept;
@@ -51,6 +54,8 @@ private:
     std::atomic<float> wetTarget { 1.0f }, cpuLimit { 0.0f }, load { 0.0f };
     std::atomic<SlotFault> faultFlag { SlotFault::none };
 
+    // Un slot déplacé d'un rack à l'autre est encore, un instant, dans les deux. Pris sans attendre par le son.
+    std::mutex inUse;
     double rate = 48000.0;
     int maxBlock = 0;
     int overloadedSamples = 0;

@@ -2,11 +2,14 @@
 // l'application. Seules les fonctions de base de l'API (stables depuis JACK 1) sont utilisées.
 #include "AudioGraph.h"
 
+#include "core/util/Priority.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <utility>
 #include <dlfcn.h>
 #include <mutex>
+#include <pthread.h>
 
 namespace c1202::linuxaudio
 {
@@ -36,7 +39,9 @@ struct JackApi
     int (*connect) (jack_client_t*, const char*, const char*) = nullptr;
     int (*disconnect) (jack_client_t*, const char*, const char*) = nullptr;
     void (*free) (void*) = nullptr;
-    const char* (*get_version_string)() = nullptr; // absente de certaines versions
+    const char* (*get_version_string)() = nullptr; // celles-ci sont absentes de certaines versions
+    int (*client_real_time_priority) (jack_client_t*) = nullptr;
+    int (*acquire_real_time_scheduling) (pthread_t, int priority) = nullptr;
 
     static const JackApi* load()
     {
@@ -54,6 +59,8 @@ struct JackApi
                 && bind (a.port_get_buffer, "jack_port_get_buffer") && bind (a.get_ports, "jack_get_ports")
                 && bind (a.connect, "jack_connect") && bind (a.disconnect, "jack_disconnect") && bind (a.free, "jack_free");
             bind (a.get_version_string, "jack_get_version_string");
+            bind (a.client_real_time_priority, "jack_client_real_time_priority");
+            bind (a.acquire_real_time_scheduling, "jack_acquire_real_time_scheduling");
             if (ok)
                 bind (a.client_open, "jack_client_open"); // renseignée en dernier : sert de témoin
             return a;
@@ -69,6 +76,7 @@ public:
 
     ~JackGraph() override
     {
+        priority::offerRealtime (nullptr, nullptr);
         if (client != nullptr)
             jack.client_close (client);
     }
@@ -103,6 +111,13 @@ public:
             error = "activation refusée.";
             return false;
         }
+        if (jack.client_real_time_priority != nullptr && jack.acquire_real_time_scheduling != nullptr)
+            priority::offerRealtime ([] (void* self)
+            {
+                const auto& g = *static_cast<JackGraph*> (self);
+                const int audio = g.jack.client_real_time_priority (g.client); // négative : JACK tourne sans temps réel
+                return audio > 1 && g.jack.acquire_real_time_scheduling (pthread_self(), std::max (1, audio - 5)) == 0;
+            }, this);
         return true;
     }
 

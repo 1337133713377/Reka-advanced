@@ -42,7 +42,7 @@ public:
 
 private:
     static constexpr int kChunk = 1024;
-    void processChunk (const float* const* inputs, float* const* outputs, int offset, int n) noexcept;
+    void processChunk (const float* const* inputs, float* const* outputs, int offset, int n, int period) noexcept;
 
     mutable std::mutex mutex; // sérialise les écrivains, jamais pris par le thread audio
     RouterParams current;

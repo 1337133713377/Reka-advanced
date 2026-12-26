@@ -2,6 +2,7 @@
 // racks et le moteur de routage. L'UI ne parle qu'à lui.
 #pragma once
 
+#include "DropoutWatch.h"
 #include "core/dsp/ConsoleEngine.h"
 #include "core/dsp/MultiFx.h"
 #include "routing/IAudioRouterBackend.h"
@@ -142,6 +143,20 @@ public:
     void minimiseDelay();
     // L'inverse, un cran à la fois, quand le son craque. Rend faux s'il n'y a plus rien à rallonger ici.
     bool steadySound();
+    bool canSteadySound() const { return wantedSteady().has_value(); }
+
+    // Protection contre les craquements : les plugins calculent à part, avec une marge, et les tampons s'allongent
+    // tout seuls quand le son décroche. Vrai au départ.
+    void setSoundProtected (bool wanted) { audio.setPluginsProtected (wanted); }
+    bool isSoundProtected() const noexcept { return audio.pluginsProtected(); }
+    enum class SoundHelp
+    {
+        none,
+        lengthened, // le son décrochait : les tampons viennent d'être rallongés
+        offered,    // il décroche, et la protection est éteinte : à proposer
+        exhausted   // il décroche encore, alors que tout est déjà au plus sûr. Dit une seule fois
+    };
+    SoundHelp watchSound (double nowSeconds); // à appeler régulièrement, après pump()
 
     // Correction du casque ou des enceintes, par sortie A1..A5. Propre à la machine, comme les périphériques :
     // changer de scène n'y touche pas.
@@ -187,5 +202,12 @@ private:
     RouterStatus lastStatus;
     std::uint32_t seenConnections = 0;
     bool pushOnConnect = false;
+
+    std::optional<EngineTiming> wantedSteady() const;
+    static constexpr double kRestartSeconds = 10.0; // le temps que Voicemeeter relance le son
+    struct AsioTrial { int before = 0; double since = -1.0; };
+    DropoutWatch dropouts;
+    std::optional<AsioTrial> asioTrial; // taille demandée à un pilote ASIO, et pas encore confirmée
+    bool asioRefused = false, exhaustedSaid = false;
 };
 } // namespace c1202

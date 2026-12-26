@@ -158,6 +158,217 @@ TEST_CASE ("ajouter, déplacer ou retirer un effet pendant que le son joue ne cl
     CHECK (test::worstClick (played, 440.0) < 0.01); // sans fondu : de 0,4 à 1,6
 }
 
+namespace
+{
+// Joue une note à travers un rack, bloc par bloc. En temps normal le plugin a toujours fini : on l'attend.
+struct Player
+{
+    explicit Player (std::vector<Rack::Entry> chain, bool dryWhenLate = true)
+    {
+        rack.setDryWhenLate (dryWhenLate);
+        rack.setEntries (std::move (chain));
+        rack.prepare (test::kRate, kBlock);
+    }
+    void play (int blocks, bool wait = true)
+    {
+        for (int b = 0; b < blocks; ++b)
+        {
+            std::vector<float> l (kBlock), r (kBlock);
+            for (size_t i = 0; i < l.size(); ++i)
+                l[i] = r[i] = 0.5f * (float) std::sin (2.0 * std::numbers::pi * 440.0 * position++ / test::kRate);
+            float* stereo[2] { l.data(), r.data() };
+            const auto start = std::chrono::steady_clock::now();
+            rack.process (stereo, kBlock);
+            longest = std::max (longest, std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
+            played.insert (played.end(), l.begin(), l.end());
+            rack.service();
+            if (wait)
+                rack.waitUntilIdle();
+        }
+    }
+    float peak (size_t last = 480) const { return *std::max_element (played.end() - (std::ptrdiff_t) last, played.end()); }
+    double click (size_t from = 0) const { return test::worstClick ({ played.begin() + (std::ptrdiff_t) from, played.end() }, 440.0); }
+
+    Rack rack;
+    std::vector<float> played;
+    int position = 0;
+    double longest = 0.0;
+};
+} // namespace
+
+TEST_CASE ("un plugin calcule à part : une marge d'un bloc, comptée dans la latence")
+{
+    auto effect = std::make_shared<test::SlowEffect> (0.5f);
+    Rack rack;
+    rack.setEntries ({ test::entry (effect), test::entry (std::make_shared<FakeEffect> (1.0f, 10)) });
+    rack.prepare (test::kRate, kBlock);
+    CHECK (rack.marginSamples() == kBlock);
+    CHECK (rack.latencySamples() == kBlock + 10);
+    std::vector<float> out;
+    for (int b = 0; b < 6; ++b)
+    {
+        std::vector<float> l (kBlock, 0.0f), r (kBlock, 0.0f);
+        l[0] = r[0] = b == 0 ? 1.0f : 0.0f;
+        float* stereo[2] { l.data(), r.data() };
+        rack.process (stereo, kBlock);
+        out.insert (out.end(), l.begin(), l.end());
+        rack.waitUntilIdle();
+    }
+    CHECK (rack.liveLatency() == rack.latencySamples());
+    CHECK (test::nonZeroPositions (out) == std::vector<size_t> { kBlock + 10 });
+    CHECK (out[kBlock + 10] == doctest::Approx (0.5f));
+    CHECK (rack.lateCount() == 0);
+
+    rack.setProtected (false); // dans le moteur audio, comme avant
+    CHECK (rack.marginSamples() == 0);
+    CHECK (settledGain (rack) == doctest::Approx (0.5f));
+    CHECK (rack.liveLatency() == 10);
+}
+
+TEST_CASE ("un plugin bloqué ne retient pas le son : pas de coupure, pas de claquement, même niveau")
+{
+    auto effect = std::make_shared<test::SlowEffect> (0.4f);
+    Player p ({ test::entry (effect) });
+    p.play (200);
+    const auto calm = p.click (kBlock * 10);
+    REQUIRE (p.peak() == doctest::Approx (0.2f).epsilon (0.01));
+
+    p.longest = 0.0;
+    for (const int length : { 1, 7, 300 }) // le dernier dépasse tout ce qui peut attendre
+    {
+        effect->held = true;
+        p.play (length, false);
+        CHECK (p.peak() == doctest::Approx (0.2f).epsilon (0.05)); // le signal d'origine, au niveau de l'effet
+        effect->held = false;
+        p.play (60);
+        CHECK (p.peak() == doctest::Approx (0.2f).epsilon (0.02));
+    }
+    CHECK (p.longest < 0.25); // le moteur audio n'a jamais attendu
+    CHECK (p.rack.lateCount() >= 2);
+    CHECK (calm < 0.0005);
+    CHECK (p.click (kBlock * 10) < 0.004); // une coupure nette ferait 0,2
+    CHECK_FALSE (effect->overlapped);
+}
+
+TEST_CASE ("retards répétés : la marge s'allonge de ce qui manquait, puis plus rien ne dépasse")
+{
+    auto effect = std::make_shared<test::SlowEffect> (1.0f);
+    Player p ({ test::entry (effect) });
+    p.play (400); // plus d'une seconde
+    const auto late = [&]
+    {
+        effect->held = true;
+        p.play (4, false);
+        effect->held = false;
+        p.rack.waitUntilIdle();
+        p.play (40);
+    };
+    late();
+    CHECK (p.rack.marginSamples() == kBlock); // un seul : rien ne change
+    late();
+    const int margin = p.rack.marginSamples();
+    CHECK (margin >= 4 * kBlock);
+    CHECK (p.rack.liveLatency() == margin);
+    const auto counted = p.rack.lateCount();
+    late(); // le même retard tient maintenant dans la marge
+    CHECK (p.rack.lateCount() == counted);
+    CHECK (p.rack.marginSamples() == margin);
+    CHECK (p.click (kBlock * 10) < 0.04); // sans raccord : 0,4
+    p.rack.prepare (test::kRate, kBlock); // autres tampons : on repart de zéro
+    CHECK (p.rack.marginSamples() == kBlock);
+}
+
+TEST_CASE ("bus d'effets : pendant un retard, le retour se tait au lieu de doubler le son direct")
+{
+    auto effect = std::make_shared<test::SlowEffect> (1.0f);
+    Player p ({ test::entry (effect) }, false);
+    p.play (50);
+    effect->held = true;
+    p.play (12, false);
+    CHECK (p.peak() < 0.001f);
+    effect->held = false;
+}
+
+TEST_CASE ("un gros bloc du serveur, livré en morceaux, tient dans la marge")
+{
+    auto effect = std::make_shared<test::SlowEffect> (1.0f);
+    Rack rack;
+    rack.setEntries ({ test::entry (effect) });
+    rack.prepare (test::kRate, kBlock);
+    std::vector<float> l (kBlock), r (kBlock);
+    float* stereo[2] { l.data(), r.data() };
+    rack.beginBlock (kBlock, 4 * kBlock);
+    CHECK (rack.liveLatency() == 4 * kBlock);
+    rack.process (stereo, kBlock);
+    CHECK (rack.latencySamples() == 4 * kBlock);
+}
+
+TEST_CASE ("des effets trop lourds ensemble : le plus lourd s'arrête, le son continue")
+{
+    auto light = std::make_shared<test::SlowEffect> (1.0f), heavy = std::make_shared<test::SlowEffect> (1.0f);
+    const auto a = test::entry (light), b = test::entry (heavy);
+    for (auto* s : { a.slot.get(), b.slot.get() })
+        s->setCpuLimit (0.9f);
+    light->burnSeconds = 0.0013; // sur 2,7 ms
+    heavy->burnSeconds = 0.0020;
+    Player p ({ a, b });
+    const auto start = std::chrono::steady_clock::now();
+    for (int block = 0; block < 1500 && b.slot->fault() == SlotFault::none; ++block)
+    {
+        p.play (1, false);
+        std::this_thread::sleep_until (start + block * std::chrono::microseconds (2667));
+    }
+    CHECK (b.slot->fault() == SlotFault::cpuOverload);
+    CHECK (a.slot->fault() == SlotFault::none);
+}
+
+TEST_CASE ("plugins ajoutés, retirés et passés d'un rack à l'autre pendant que le son joue")
+{
+    std::array<Rack, 2> racks;
+    for (auto& r : racks)
+        r.prepare (test::kRate, kBlock);
+    std::atomic<bool> stop { false }, broken { false };
+    std::thread audio ([&]
+    {
+        std::vector<float> l (kBlock), r (kBlock);
+        float* stereo[2] { l.data(), r.data() };
+        while (! stop)
+        {
+            for (auto& rack : racks)
+            {
+                std::fill (l.begin(), l.end(), 1.0f);
+                std::fill (r.begin(), r.end(), 1.0f);
+                rack.process (stereo, kBlock);
+                for (const float x : l)
+                    if (! std::isfinite (x) || std::abs (x) > 1.05f)
+                        broken = true;
+            }
+            std::this_thread::sleep_for (std::chrono::microseconds (100));
+        }
+    });
+    std::vector<std::shared_ptr<test::SlowEffect>> effects;
+    std::vector<Rack::Entry> chain;
+    for (int i = 0; i < 4; ++i)
+        chain.push_back (test::entry (effects.emplace_back (std::make_shared<test::SlowEffect> (1.0f))));
+    for (int i = 0; i < 600; ++i)
+    {
+        const auto cut = chain.begin() + i % 5;
+        racks[0].setEntries ({ chain.begin(), cut });
+        racks[1].setEntries ({ cut, chain.end() });
+        racks[(size_t) i % 2].setBypass (i % 7 == 0);
+        if (i % 50 == 0)
+            racks[0].setProtected (i % 100 == 0);
+        for (auto& r : racks)
+            r.service();
+        std::this_thread::sleep_for (std::chrono::microseconds (300));
+    }
+    stop = true;
+    audio.join();
+    CHECK_FALSE (broken);
+    for (auto& e : effects)
+        CHECK_FALSE (e->overlapped); // jamais calculé par deux threads à la fois
+}
+
 TEST_CASE ("rack vide : signal intact, latence nulle")
 {
     Rack rack;

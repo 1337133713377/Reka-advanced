@@ -17,6 +17,9 @@ std::unique_ptr<AudioGraph> createPipeWireGraph() { return nullptr; }
 #include <pipewire/extensions/metadata.h>
 #include <pipewire/filter.h>
 #include <pipewire/pipewire.h>
+#include <pipewire/thread.h>
+
+#include "core/util/Priority.h"
 
 #include <nlohmann/json.hpp>
 
@@ -26,6 +29,7 @@ std::unique_ptr<AudioGraph> createPipeWireGraph() { return nullptr; }
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <pthread.h>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -156,6 +160,12 @@ bool PipeWireGraph::open (RouterMixEngine& engine, std::string& error)
     pw_thread_loop_unlock (loop);
     if (ok && ! success)
         error = "le serveur ne répond pas.";
+    if (success)
+        priority::offerRealtime ([] (void*)
+        {
+            constexpr int kBehindAudio = 10; // PipeWire garde plus pour son propre thread
+            return pw_thread_utils_acquire_rt (reinterpret_cast<struct spa_thread*> (pthread_self()), kBehindAudio) == 0;
+        }, nullptr);
     return success;
 }
 
@@ -267,6 +277,7 @@ pw_proxy* PipeWireGraph::createVirtualNode (const char* name, const char* descri
 
 void PipeWireGraph::close()
 {
+    priority::offerRealtime (nullptr, nullptr);
     if (loop != nullptr)
         pw_thread_loop_stop (loop);
     alive = false;

@@ -70,6 +70,34 @@ struct FakeEffect final : IRackEffect
     dsp::DelayLine delay[2];
 };
 
+// Un plugin : son rack travaille à part. hold() le bloque à volonté, comme un plugin qui prend du retard.
+struct SlowEffect final : IRackEffect
+{
+    explicit SlowEffect (float g = 1.0f) : gain (g) {}
+    std::string name() const override { return "Slow"; }
+    void prepare (double, int) override {}
+    bool mayStall() const noexcept override { return true; }
+    int latencySamples() const noexcept override { return 0; }
+    void process (float* const* stereo, int n) noexcept override
+    {
+        if (inside.fetch_add (1) != 0)
+            overlapped = true;
+        if (burnSeconds > 0.0)
+            for (const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double> (burnSeconds); std::chrono::steady_clock::now() < end;) {}
+        while (held)
+            std::this_thread::sleep_for (std::chrono::microseconds (200));
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < n; ++i)
+                stereo[ch][i] *= gain;
+        inside.fetch_sub (1);
+    }
+
+    const float gain;
+    std::atomic<double> burnSeconds { 0.0 };
+    std::atomic<bool> held { false }, overlapped { false };
+    std::atomic<int> inside { 0 };
+};
+
 // Pire écart avec une onde pure de `hz` : nul tant qu'elle est continue, environ la hauteur du saut quand elle claque.
 inline double worstClick (const std::vector<float>& x, double hz)
 {
@@ -93,6 +121,7 @@ struct EngineHarness
 
     ConsoleEngine engine;
     std::array<StripParams, kNumStrips> strips;
+    std::array<float, kNumBuses> busGain; // annoncé seulement ; bas, pour que des sommes d'impulsions n'atteignent pas le plafond
     std::array<std::array<std::vector<float>, 2>, kNumStrips> in;
     std::array<std::array<std::vector<float>, 2>, kNumBuses> out;
 
@@ -102,6 +131,7 @@ struct EngineHarness
             engine.addGuest (*guest);
         for (auto& s : strips)
             s.routes[A1] = true;
+        busGain.fill (0.25f);
         clearInputs();
         runBlock(); // demande la préparation
         engine.service();
@@ -140,6 +170,7 @@ struct EngineHarness
         BusBlock bb;
         bb.numSamples = kBlock;
         bb.sampleRate = kRate;
+        bb.gain = busGain;
         for (size_t b = 0; b < out.size(); ++b)
         {
             for (size_t side = 0; side < 2; ++side)

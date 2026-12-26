@@ -36,7 +36,18 @@ public:
     }
 
     // Thread de messages, à appeler périodiquement.
-    void collect() { delete retired.exchange (nullptr, std::memory_order_acq_rel); }
+    // Un objet qui a une méthode busy() attend d'être libre.
+    void collect()
+    {
+        auto* old = retired.load (std::memory_order_acquire); // le thread audio n'écrit ici que si la place est vide
+        if (old == nullptr)
+            return;
+        if constexpr (requires { old->busy(); })
+            if (old->busy())
+                return;
+        retired.store (nullptr, std::memory_order_release);
+        delete old;
+    }
 
     // Thread audio, une fois par bloc. Peut renvoyer nullptr avant la première publication.
     T* acquire() noexcept
