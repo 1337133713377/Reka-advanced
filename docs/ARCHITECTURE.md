@@ -226,7 +226,7 @@ l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc d
 
 ```
 ScanPanel ─ scan (dossiers, tout le PC) ─► PluginScanner (son thread)
-                                             │ 1. DiskWalker : 4 à 16 threads, trouve .vst3, .dll/.so, .reka, .rekafx
+                                             │ 1. DiskWalker : 4 à 16 threads, trouve .vst3, .dll/.so, .reka, .rekafx, .rpp
                                              │ 2. ChainCatalog::read : ouvre les chaînes nouvelles ou modifiées
                                              │ 3. --scan-plugin : un processus par plugin nouveau ou modifié
    Progress (copie, ~15 fois par seconde) ◄──┤
@@ -248,6 +248,9 @@ ScanPanel ─ scan (dossiers, tout le PC) ─► PluginScanner (son thread)
 
 Un `.reka` et un `.rekafx` sont des archives zip. `RekaArchive` les ouvre, `reka::read` (`RekaFile`) lit leur contenu sans JUCE, avec les
 mêmes limites de taille que REKA : rien n'est cru sur parole. `ReaperProject` lit les chaînes enregistrées dans un projet REAPER.
+
+Un `.rpp` ouvert directement suit le même chemin : `reka::readProject` en fait un document d'une chaîne par piste, avec les seuls VST, et `ChainPanel`
+les répartit. Un effet envoyé sur une autre voie devient une chaîne à lui seul.
 
 `ChainImporter` retrouve chaque plugin sur cet ordinateur (identifiant, puis nom de fichier, puis nom et éditeur) et convertit ses réglages au
 format de JUCE. `loadChains` remplit les racks et rend leur contenu d'avant, dont se sert le bouton Annuler.
@@ -286,9 +289,9 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 | `studio.json` | projet en cours, enregistré dans les secondes qui suivent une modification | non |
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |
 | `plugins.xml` | catalogue et liste noire | non |
-| `chaines.xml` | fichiers `.reka` et `.rekafx` trouvés, avec leurs effets, sans les réglages | non |
+| `chaines.xml` | fichiers `.reka`, `.rekafx` et `.rpp` trouvés, avec leurs effets, sans les réglages | non |
 | `analyse.cache` | empreintes des bibliothèques qui ne sont pas des plugins | non |
-| `.reka`, `.rekafx` de REKA | chaînes d'effets, en lecture seule | oui |
+| `.reka`, `.rekafx` de REKA, `.rpp` de REAPER | chaînes d'effets, en lecture seule | oui |
 
 Effacer `plugins.xml`, `chaines.xml` ou `analyse.cache` ne perd rien : ils sont refaits à l'analyse suivante.
 
@@ -368,7 +371,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   │   └── linux/            backend PipeWire / JACK
 │   ├── nowplaying/           morceau en cours : Windows, MPRIS sous Linux
 │   ├── control/              ConsoleController, StudioController, DjController, réglages, bibliothèque, thèmes, chargement des chaînes, profils de casque, description des mises à jour
-│   ├── host/                 catalogues, analyse et chargement VST, import des chaînes, fenêtres, fichiers audio, téléchargement, mises à jour
+│   ├── host/                 catalogues, analyse et chargement VST, import des chaînes, description du VST2, fenêtres, fichiers audio, téléchargement, mises à jour
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
 ├── third_party/              PL_MPEG, le décodeur vidéo
@@ -376,9 +379,9 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 ├── LICENSE                   licence, sur le modèle de REKA
 ├── LICENCES-TIERCES.md       licences des composants utilisés
 ├── tests/
-│   ├── data/                 fichiers .reka et .rekafx d'essai
+│   ├── data/                 fichiers .reka, .rekafx et .rpp d'essai
 │   ├── unit/                 cœur, contrôleur, faux Voicemeeter
-│   ├── integration/          vrais PipeWire et JACK, vrai plugin VST3
+│   ├── integration/          vrais PipeWire et JACK, vrais plugins VST3 et VST2
 │   └── plugins/              plugins de test (bon, planteur, figé)
 └── docs/
 ```

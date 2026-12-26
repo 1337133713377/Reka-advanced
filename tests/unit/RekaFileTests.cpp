@@ -249,6 +249,54 @@ TEST_CASE ("les effets d'un projet REAPER joint à la sauvegarde")
         readReaperProject (std::string_view (project).substr (0, size));
 }
 
+TEST_CASE ("un projet REAPER seul : les VST de chaque piste, et rien d'autre")
+{
+    const auto fx = [] (const std::string& kind, const std::string& more = {}) { return "<" + kind + "\n" + more + ">\n"; };
+    const auto vst = [&fx] (const std::string& name) { return fx ("VST \"VST: " + name + " (Moi)\" " + name + ".dll 0 \"\" 42", reaperState ("A") + "\n"); };
+    const auto track = [] (const std::string& name, const std::string& chain) { return "<TRACK\nNAME \"" + name + "\"\n<FXCHAIN\n" + chain + ">\n<ITEM\n<TAKEFX\nBYPASS 0 0 0\n>\n>\n>\n"; };
+    const auto open = [] (const std::string& content) { return readProject ("<REAPER_PROJECT 0.1 \"7.27/win64\"\r\n" + content + ">\n", "Mixage"); };
+
+    const auto doc = open ("MASTER_FX 0\n<MASTERFXLIST\nBYPASS 0 0 0\n" + vst ("Limiteur") + ">\n"
+                           + track ("Voix", vst ("Comp") + fx ("JS 3BandEQ") + vst ("Delay")) + track ("Clavier", fx ("VST \"VSTi: Piano (Moi)\" piano.dll 0 \"\" 7"))
+                           + track ("Vide", "") + track ("Basse", fx ("CLAP \"CLAP: X\" x") + vst ("Ampli") + fx ("VST \"VST3: Sans (Moi)\" sans.vst3 0 \"\" 0"))).document;
+    REQUIRE (doc);
+    CHECK (doc->isProject);
+    CHECK (doc->isBackup);
+    CHECK_FALSE (doc->isScene);
+    CHECK (doc->name == "Mixage");
+    REQUIRE (doc->strips.size() == 3);
+    CHECK (doc->strips[0].name == "Voix");
+    CHECK (doc->strips[0].strip == kUnassigned);
+    REQUIRE (doc->strips[0].effects.size() == 2);
+    CHECK (doc->strips[0].effects[1].name == "Delay");
+    CHECK (doc->strips[1].name == "Basse");
+    CHECK (doc->strips[1].effects.size() == 2);
+    CHECK (doc->strips[1].effects[1].kind == "VST3");
+    CHECK (doc->strips[2].name == "Master");
+    CHECK (doc->strips[2].isMaster);
+    CHECK_FALSE (doc->strips[2].enabled);
+    REQUIRE (doc->notes.size() == 3); // autres formats, instrument, VST sans réglages
+    CHECK (doc->notes[0].starts_with ("2 effets laissés de côté"));
+    CHECK (doc->notes[1].starts_with ("1 instrument"));
+    CHECK (doc->notes[2].starts_with ("1 VST sans"));
+
+    std::string many, tracks;
+    for (int i = 0; i < 40; ++i)
+        many += vst ("E" + std::to_string (i));
+    for (int i = 0; i < 300; ++i)
+        tracks += track ("P" + std::to_string (i), vst ("A"));
+    const auto huge = open (track ("Pleine", many) + tracks).document;
+    REQUIRE (huge);
+    CHECK (huge->strips.size() == kMaxTracks);
+    CHECK (huge->strips[0].effects.size() == kMaxEffects);
+    REQUIRE (huge->notes.size() == 1);
+    CHECK (huge->notes[0].starts_with ("53 VST en trop")); // 8 sur la première piste, et 45 pistes
+
+    CHECK (open ("").document->strips.empty());
+    for (const auto* bad : { "", "PK", "<AUTRE\n>" })
+        CHECK (readProject (bad, "x").error.find ("projet REAPER") != std::string::npos);
+}
+
 TEST_CASE ("un fichier étranger, abîmé ou trop récent est refusé avec une explication")
 {
     const auto error = [] (const Files& files) { const auto r = load (files); CHECK_FALSE (r); return r.error; };

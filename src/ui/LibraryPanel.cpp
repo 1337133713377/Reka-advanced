@@ -8,7 +8,7 @@ namespace
 {
 constexpr int kDetailWidth = 290, kGap = 8, kFooter = 24;
 constexpr std::array<const char*, scan::kNumKinds> kKindHelp {
-    "Plugins VST3", "Plugins VST2", "Sauvegardes de REKA : les effets de toutes ses entrées", "Chaînes d'effets partagées par REKA"
+    "Plugins VST3", "Plugins VST2", "Sauvegardes de REKA : les effets de toutes ses entrées", "Chaînes d'effets partagées par REKA", "Projets REAPER : les VST de toutes leurs pistes"
 };
 
 juce::String dateText (std::int64_t modified, const char* format) { return modified > 0 ? juce::Time (modified).formatted (utf8 (format)) : juce::String(); }
@@ -20,6 +20,7 @@ const colour::Role& kindColour (scan::FileKind kind)
         case scan::FileKind::vst3:   return colour::ledBlue;
         case scan::FileKind::vst2:   return colour::tintUsb;
         case scan::FileKind::reka:   return colour::tintMaster;
+        case scan::FileKind::rpp:    return colour::ledGreen;
         case scan::FileKind::rekafx: break;
     }
     return colour::tintFx;
@@ -56,7 +57,7 @@ LibraryPanel::LibraryPanel (PluginHost& h, AppSettings& s) : host (h), settings 
         query.folder = folderBox.getSelectedId() >= 2 && at < shownFolders.size() ? shownFolders[at] : std::string();
         search();
     };
-    openFile.setTooltip (utf8 ("Charger un .reka ou un .rekafx rangé n'importe où (Ctrl+O). Il peut aussi être déposé dans la fenêtre."));
+    openFile.setTooltip (utf8 ("Charger un .reka, un .rekafx ou un projet REAPER (.rpp) rangé n'importe où (Ctrl+O). Il peut aussi être déposé dans la fenêtre."));
     openFile.onClick = [this] { chooseFile(); };
     clear.onClick    = [this] { clearFilters(); };
 
@@ -210,7 +211,7 @@ void LibraryPanel::showDetails()
 
     juce::StringArray lines;
     const auto line = [&lines] (const char* label, const juce::String& text) { if (text.isNotEmpty()) lines.add (utf8 (label) + " : " + text); };
-    line ("Type", item->scene ? utf8 ("Scène REKA Advanced (.reka)") : item->kind == scan::FileKind::reka ? "Sauvegarde REKA (.reka)" : item->kind == scan::FileKind::rekafx ? utf8 ("Chaîne d'effets (.rekafx)") : juce::String (kindName (item->kind)));
+    line ("Type", item->scene ? utf8 ("Scène REKA Advanced (.reka)") : item->kind == scan::FileKind::reka ? "Sauvegarde REKA (.reka)" : item->kind == scan::FileKind::rekafx ? utf8 ("Chaîne d'effets (.rekafx)") : item->kind == scan::FileKind::rpp ? "Projet REAPER (.rpp)" : juce::String (kindName (item->kind)));
     line ("Éditeur", utf8 (item->maker));
     line ("Version", utf8 (item->version));
     line ("Modifié le", dateText (item->modified, "%d/%m/%Y à %H:%M"));
@@ -226,18 +227,18 @@ void LibraryPanel::showDetails()
             {
                 if (strip.effects.empty())
                     continue;
-                lines.add (doc.isBackup ? utf8 (strip.name) + (strip.enabled ? juce::String() : utf8 ("  (chaîne coupée)")) : utf8 ("Effets, dans l'ordre"));
+                lines.add (doc.isBackup ? utf8 (strip.name) + (strip.enabled ? juce::String() : utf8 (doc.isProject ? "  (effets coupés)" : "  (chaîne coupée)")) : utf8 ("Effets, dans l'ordre"));
                 for (const auto& e : strip.effects)
                     lines.add (utf8 ("   • ") + utf8 (e.label()) + (e.alias.empty() ? juce::String() : "  (" + utf8 (e.name) + ")") + utf8 (e.enabled ? "" : "  — contourné"));
             }
             if (item->contents.empty() && entries.at (utf8 (item->path)).problem.isEmpty())
-                lines.add (utf8 (doc.isScene ? "Toute la console, sans aucun VST." : "Aucun effet dans ce fichier."));
+                lines.add (utf8 (doc.isScene ? "Toute la console, sans aucun VST." : doc.isProject ? "Aucun VST dans ce projet." : "Aucun effet dans ce fichier."));
         }
     }
     if (const auto text = lines.joinIntoString ("\n"); details.getText() != text)
         details.setText (text, false);
 
-    load.setButtonText (item->scene ? utf8 ("Ouvrir la scène...") : item->isChain() ? utf8 ("Charger la chaîne...") : utf8 ("Ajouter à une voie  ▾"));
+    load.setButtonText (item->scene ? utf8 ("Ouvrir la scène...") : item->isChain() ? utf8 (item->kind == scan::FileKind::rpp ? "Répartir sur les voies..." : "Charger la chaîne...") : utf8 ("Ajouter à une voie  ▾"));
     load.setEnabled (item->status == Status::ready && (item->scene || ! item->isChain() || ! item->contents.empty()));
     resized();
 }
@@ -263,7 +264,7 @@ void LibraryPanel::activate (int row)
 
 void LibraryPanel::chooseFile()
 {
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène, une sauvegarde ou une chaîne d'effets"), juce::File(), "*.reka;*.rekafx");
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène, une chaîne d'effets ou un projet REAPER"), juce::File(), "*.reka;*.rekafx;*.rpp");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
     {
         if (c.getResult() != juce::File() && onOpenChain)
@@ -347,7 +348,7 @@ void LibraryPanel::paintCell (juce::Graphics& g, int row, int column, int w, int
             g.drawText (kindName (item->kind), tag, juce::Justification::centred);
             break;
         }
-        case makerColumn:  g.drawText (item->isChain() && item->status != Status::blocked ? juce::String (item->contents.size()) + (item->scene ? " VST" : item->contents.size() < 2 ? " effet" : " effets") : utf8 (item->maker), area, juce::Justification::centredLeft, true); break;
+        case makerColumn:  g.drawText (item->isChain() && item->status != Status::blocked ? juce::String (item->contents.size()) + (item->scene || item->kind == scan::FileKind::rpp ? " VST" : item->contents.size() < 2 ? " effet" : " effets") : utf8 (item->maker), area, juce::Justification::centredLeft, true); break;
         case dateColumn:   g.drawText (dateText (item->modified, "%d/%m/%Y"), area, juce::Justification::centredLeft, true); break;
         case folderColumn: g.drawText (utf8 (folderOf (item->path)), area, juce::Justification::centredLeft, true); break;
         default: break;

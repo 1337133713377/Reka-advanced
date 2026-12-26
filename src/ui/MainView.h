@@ -39,7 +39,7 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     bool keyPressed (const juce::KeyPress&) override;
-    bool isInterestedInFileDrag (const juce::StringArray&) override; // .reka et .rekafx
+    bool isInterestedInFileDrag (const juce::StringArray&) override; // .reka, .rekafx et .rpp
     void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
     void fileDragExit (const juce::StringArray&) override { setDropping (false); }
     void filesDropped (const juce::StringArray&, int, int) override;

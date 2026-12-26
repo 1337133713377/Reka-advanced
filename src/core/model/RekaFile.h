@@ -7,6 +7,8 @@
 // Des fichiers de REKA, seules les chaînes d'effets sont lues : l'ordre des plugins, leur bypass et leurs réglages,
 // quel que soit le moteur qui les a enregistrés (REKA, REAPER ou Equalizer APO). Mêmes règles que REKA à la lecture
 // (core/backup.py et core/chain_file.py) : tailles limitées, types vérifiés, une valeur fausse est ignorée.
+//
+// Un projet REAPER (.rpp), qui est un texte, donne le même document : les VST de chaque piste, et rien d'autre.
 #pragma once
 
 #include "SceneSerializer.h"
@@ -19,7 +21,7 @@
 namespace c1202::reka
 {
 inline constexpr int kFormatVersion = 1;
-inline constexpr std::size_t kMaxEffects = 32, kMaxStrips = 16;
+inline constexpr std::size_t kMaxEffects = 32, kMaxStrips = 16, kMaxTracks = 256;
 
 struct Effect
 {
@@ -43,13 +45,15 @@ struct Strip
     int strip = kUnassigned;   // entrée de Voicemeeter, numérotée comme dans la console ; aucune pour un .rekafx
     bool enabled = true;
     std::vector<Effect> effects;
+    bool isMaster = false;     // piste master d'un projet REAPER
 
     bool operator== (const Strip&) const = default;
 };
 
 struct Document
 {
-    bool isBackup = false;     // .reka, sinon .rekafx
+    bool isBackup = false;     // plusieurs entrées (.reka, .rpp), sinon une seule chaîne (.rekafx)
+    bool isProject = false;    // .rpp de REAPER
     bool isScene = false;      // .reka de REKA Advanced : s'ouvre d'un bloc, avec readScene()
     std::string name;
     std::string version;       // de REKA, ou de REKA Advanced pour une scène
@@ -80,6 +84,9 @@ using ArchiveReader = std::function<Member (const char* name, std::size_t limit)
 
 // `fileName` sans extension : le nom à donner si l'archive n'en porte pas.
 LoadResult read (const ArchiveReader&, const std::string& fileName);
+
+// Un projet REAPER : une entrée par piste qui porte des VST. Les effets d'autres formats et les instruments n'y sont pas.
+LoadResult readProject (std::string_view text, const std::string& fileName);
 
 // Une scène, telle que writeScene() l'a rangée. Refuse les fichiers de REKA, qui n'en contiennent pas.
 scene::LoadResult readScene (const ArchiveReader&);

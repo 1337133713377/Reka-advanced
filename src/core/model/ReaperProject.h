@@ -1,4 +1,4 @@
-// Les effets d'un projet REAPER (.rpp), que REKA joint à ses sauvegardes : leur ordre, leur bypass et leurs réglages.
+// Les effets d'un projet REAPER (.rpp), ouvert seul ou joint à une sauvegarde de REKA : ordre, bypass et réglages.
 // Reprend la conversion de REKA (core/rpp_import.py).
 #pragma once
 
@@ -13,6 +13,7 @@ struct ReaperTrack
     std::string name;
     int channel = -1;          // premier canal d'entrée écouté, -1 si la piste n'écoute rien de précis
     bool enabled = true;       // bouton FX de la piste
+    bool isMaster = false;     // la piste master, toujours la dernière, présente si elle a des effets
     std::vector<Effect> effects;
     int unreadableStates = 0;  // plugins repris avec leurs réglages d'origine
 };

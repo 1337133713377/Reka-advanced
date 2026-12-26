@@ -499,14 +499,14 @@ void MainView::newScene()
 
 void MainView::openScene()
 {
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène"), sceneFile != juce::File() ? sceneFile : documentsFolder(), "*.reka;*.json"); // .json : scènes des premières versions
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une scène ou un projet REAPER"), sceneFile != juce::File() ? sceneFile : documentsFolder(), "*.reka;*.rekafx;*.rpp;*.json"); // .json : scènes des premières versions
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
     {
         const auto file = c.getResult();
         if (file == juce::File())
             return;
         if (LibraryPanel::isChainFile (file.getFullPathName()))
-            openRekaFile (file, true); // peut aussi venir de REKA
+            openRekaFile (file, true); // peut aussi venir de REKA ou de REAPER
         else
             openSceneFrom (file);
     });
@@ -714,7 +714,8 @@ void MainView::openRekaFile (const juce::File& file, bool chosen)
                                              [safe = SafePointer (this), file] (int result) { if (safe != nullptr && result == 1) safe->openSceneFrom (file); });
     }
     if (loaded.document->numEffects() == 0)
-        return notify (Toasts::Kind::warning, file.getFileName() + " : aucun effet dans ce fichier.");
+        return notify (Toasts::Kind::warning, file.getFileName() + (loaded.document->isProject ? " : aucun VST dans ce projet." : " : aucun effet dans ce fichier."));
+    const bool isProject = loaded.document->isProject;
     auto panel = std::make_unique<ChainPanel> (console, host, file, std::move (*loaded.document));
     const auto close = [safe = SafePointer (this)] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chainWindow.reset(); }); }; // pas pendant le clic de son bouton
     panel->onCancel = close;
@@ -723,7 +724,7 @@ void MainView::openRekaFile (const juce::File& file, bool chosen)
         close();
         loadChain (name, std::move (chains), replace);
     };
-    chainWindow = createWindow (utf8 ("Charger une chaîne d'effets"), &MainView::chainWindow, std::move (panel));
+    chainWindow = createWindow (utf8 (isProject ? "Répartir les VST d'un projet REAPER" : "Charger une chaîne d'effets"), &MainView::chainWindow, std::move (panel));
     chainWindow->setVisible (true);
     chainWindow->toFront (true);
     chainWindow->getContentComponent()->grabKeyboardFocus();

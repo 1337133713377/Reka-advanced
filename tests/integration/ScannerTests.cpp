@@ -29,6 +29,7 @@ TEST_CASE_FIXTURE (HostFixture, "la bibliothèque réunit plugins et chaînes, e
     install (C1202_TEST_PLUGIN);
     sample ("reka.reka");
     sample ("Voix radio.rekafx");
+    sample ("projet.rpp");
     write (plugins.getChildFile ("Vide.vst3"));
     write (plugins.getChildFile ("Sous dossier").getChildFile (utf8 ("Abîmé.vst3")), { 'M', 'Z', 0, 1 });
     write (plugins.getChildFile ("Faux.reka"), { 'P', 'K' });
@@ -42,12 +43,12 @@ TEST_CASE_FIXTURE (HostFixture, "la bibliothèque réunit plugins et chaînes, e
     const auto progress = host.scanner().progress();
     CHECK_FALSE (progress.cancelled);
     CHECK (progress.fraction == 1.0);
-    CHECK (progress.walk.found == 8);
-    CHECK (progress.added == 8);
-    CHECK (progress.failed == 5);
+    CHECK (progress.walk.found == 9);
+    CHECK (progress.added == 9);
+    CHECK (progress.failed == 4);
 
     const auto items = host.library();
-    CHECK (items.size() == 8);
+    CHECK (items.size() == 9);
     REQUIRE (find (items, "Console Test") != nullptr);
     const auto& good = *find (items, "Console Test");
     CHECK (good.status == LibraryItem::Status::ready);
@@ -64,6 +65,12 @@ TEST_CASE_FIXTURE (HostFixture, "la bibliothèque réunit plugins et chaînes, e
     REQUIRE (find (items, "Voix radio") != nullptr);
     CHECK (find (items, "Voix radio")->kind == scan::FileKind::rekafx);
 
+    REQUIRE (find (items, "projet") != nullptr);
+    const auto& project = *find (items, "projet");
+    CHECK (project.kind == scan::FileKind::rpp);
+    CHECK (project.isChain());
+    CHECK (project.contents == std::vector<std::string> { "Vieux Gain", "Console Test", "Vieux Bloc", "Compresseur absent", "Console Test", "Console Test" });
+
     for (const auto* name : { "Vide", "Abîmé", "Faux", "Dossier", "Ancien" })
     {
         CAPTURE (name);
@@ -75,12 +82,13 @@ TEST_CASE_FIXTURE (HostFixture, "la bibliothèque réunit plugins et chaînes, e
 
     // Tout est gardé d'un lancement à l'autre, et rien n'est rouvert.
     PluginHost again (data);
-    CHECK (again.library().size() == 8);
+    CHECK (again.library().size() == 9);
     CHECK (find (again.library(), "reka")->contents == backup.contents);
+    CHECK (again.chains().entries().at (utf8 (project.path.c_str())).document.isProject);
     scan (again);
     CHECK (again.scanner().progress().total == 0);
     CHECK (again.scanner().progress().added == 0);
-    CHECK (again.library().size() == 8);
+    CHECK (again.library().size() == 9);
 }
 
 TEST_CASE_FIXTURE (HostFixture, "analyse suivante : ajouts, modifications et disparitions, sans le reste")

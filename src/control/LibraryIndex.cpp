@@ -44,6 +44,7 @@ const char* kindName (scan::FileKind kind)
         case scan::FileKind::vst2:   return "VST2";
         case scan::FileKind::reka:   return ".reka";
         case scan::FileKind::rekafx: return ".rekafx";
+        case scan::FileKind::rpp:    return ".rpp";
         case scan::FileKind::vst3:   break;
     }
     return "VST3";

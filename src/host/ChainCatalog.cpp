@@ -11,6 +11,11 @@ juce::String utf8 (const std::string& text) { return juce::String::fromUTF8 (tex
 
 ChainCatalog::ChainCatalog (juce::File storageFile) : storage (std::move (storageFile)) { load(); }
 
+scan::FileKind ChainCatalog::kindOf (const juce::String& path)
+{
+    return path.endsWithIgnoreCase (".rekafx") ? scan::FileKind::rekafx : path.endsWithIgnoreCase (".rpp") ? scan::FileKind::rpp : scan::FileKind::reka;
+}
+
 ChainCatalog::Entry ChainCatalog::read (const juce::File& file)
 {
     Entry entry { file.getFullPathName(), file.getLastModificationTime().toMilliseconds(), {}, {} };
@@ -61,6 +66,7 @@ void ChainCatalog::load()
         auto& doc = entry.document;
         doc.isBackup = node->getBoolAttribute ("backup");
         doc.isScene  = node->getBoolAttribute ("scene");
+        doc.isProject = node->getBoolAttribute ("project");
         doc.name     = text (node, "name");
         doc.version  = text (node, "version");
         doc.created  = text (node, "created");
@@ -69,7 +75,7 @@ void ChainCatalog::load()
             doc.notes.push_back (text (note, "text"));
         for (const auto* s : node->getChildWithTagNameIterator ("STRIP"))
         {
-            reka::Strip strip { text (s, "name"), s->getIntAttribute ("strip", kUnassigned), s->getBoolAttribute ("on", true), {} };
+            reka::Strip strip { text (s, "name"), s->getIntAttribute ("strip", kUnassigned), s->getBoolAttribute ("on", true), {}, s->getBoolAttribute ("master") };
             for (const auto* e : s->getChildWithTagNameIterator ("EFFECT"))
             {
                 reka::Effect effect;
@@ -107,6 +113,8 @@ void ChainCatalog::save()
         node->setAttribute ("backup", doc.isBackup ? 1 : 0);
         if (doc.isScene)
             node->setAttribute ("scene", 1);
+        if (doc.isProject)
+            node->setAttribute ("project", 1);
         for (const auto& [name, value] : { std::pair { "name", &doc.name }, { "version", &doc.version }, { "created", &doc.created }, { "host", &doc.host } })
             node->setAttribute (name, utf8 (*value));
         for (const auto& note : doc.notes)
@@ -117,6 +125,8 @@ void ChainCatalog::save()
             s->setAttribute ("name", utf8 (strip.name));
             s->setAttribute ("strip", strip.strip);
             s->setAttribute ("on", strip.enabled ? 1 : 0);
+            if (strip.isMaster)
+                s->setAttribute ("master", 1);
             for (const auto& effect : strip.effects)
             {
                 auto* e = s->createNewChildElement ("EFFECT");

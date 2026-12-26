@@ -78,7 +78,7 @@ std::vector<LibraryItem> PluginHost::library() const
     for (const auto& [path, entry] : knownChains.entries())
     {
         LibraryItem item;
-        item.kind     = path.endsWithIgnoreCase (".rekafx") ? scan::FileKind::rekafx : scan::FileKind::reka;
+        item.kind     = ChainCatalog::kindOf (path);
         item.name     = juce::File (path).getFileNameWithoutExtension().toStdString();
         item.path     = path.toStdString();
         item.modified = entry.stamp;

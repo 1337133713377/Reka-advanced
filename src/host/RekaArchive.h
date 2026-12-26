@@ -1,4 +1,5 @@
-// Ouvre et écrit les archives zip que sont les .reka et les .rekafx. Leur contenu est l'affaire de core/model/RekaFile.h.
+// Ouvre les .reka, les .rekafx (des archives zip) et les .rpp de REAPER (du texte), et écrit les scènes. Leur contenu est
+// l'affaire de core/model/RekaFile.h.
 #pragma once
 
 #include "core/model/RekaFile.h"

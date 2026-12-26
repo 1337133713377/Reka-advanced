@@ -24,6 +24,9 @@ la [licence de REKA Advanced](LICENSE) ne les couvre pas.
 | PlutoVG 1.3.2 | MIT | <https://github.com/sammycage/plutovg> |
 | SheenBidi 2.9.0 | Apache 2.0 | <https://github.com/Tehreer/SheenBidi> |
 
+Aucun fichier du **SDK VST2** de Steinberg n'est dans le programme ni dans le dépôt : voir [COMPROMIS.md](docs/COMPROMIS.md#vst2). VST est une marque de
+Steinberg Media Technologies GmbH.
+
 Ne sont pas dans le programme :
 
 - **doctest** (MIT, <https://github.com/doctest/doctest>) ne sert qu'aux tests ;

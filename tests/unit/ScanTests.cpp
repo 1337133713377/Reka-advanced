@@ -40,6 +40,8 @@ TEST_CASE ("un fichier se reconnaît à son nom")
     CHECK (kind ("DELAY.VST3", true) == FileKind::vst3);
     CHECK (kind ("Scène.reka") == FileKind::reka);
     CHECK (kind ("Voix.RekaFx") == FileKind::rekafx);
+    CHECK (kind ("Mixage.RPP") == FileKind::rpp);
+    CHECK_FALSE (kind ("Mixage.rpp-bak")); // REAPER en laisse une à côté de chaque projet
     CHECK (kind ((std::string ("vieux") + kLibraryExtension).c_str()) == FileKind::vst2);
     CHECK_FALSE (kind ("scène.reka", true));
     CHECK_FALSE (kind (".vst3"));
@@ -152,7 +154,9 @@ TEST_CASE ("un plugin impossible à charger est expliqué sans être lancé")
    #if defined(_WIN32)
     writeFile (file, fakePe ({ "VSTPluginMain" }, 0x14c));
    #else
-    writeFile (file, fakeElf ({ "VSTPluginMain" }, 3));
+    auto old = fakeElf ({ "VSTPluginMain" }, 3);
+    old[4] = 1; // 32 bits
+    writeFile (file, old);
    #endif
     CHECK (vst2Problem (file).find ("32 bits") != std::string::npos);
 }

@@ -215,7 +215,7 @@ bool PluginScanner::explore (std::vector<scan::FoundFile>& found)
     for (const auto& [path, stamp] : knownPlugins)
         check (path, path.endsWithIgnoreCase (".vst3") ? scan::FileKind::vst3 : scan::FileKind::vst2);
     for (const auto& [path, stamp] : knownChains)
-        check (path, path.endsWithIgnoreCase (".rekafx") ? scan::FileKind::rekafx : scan::FileKind::reka);
+        check (path, ChainCatalog::kindOf (path));
     const std::scoped_lock lock (mutex);
     gone.addArray (lost);
     return true;
