@@ -77,7 +77,7 @@ Un plugin absent garde sa place et ses réglages, et se charge dès qu'il est in
 REAPER ou Equalizer APO s'ouvrent aussi ; les effets propres à ces logiciels, eux, sont signalés et laissés de côté.
 
 **Ctrl+S** enregistre aussi vos propres scènes en `.reka` : toute la console, à rouvrir ou à partager. Elles s'ouvrent dans
-REKA Advanced, à partir de la version 0.0.2, mais pas dans REKA, dont la console est différente.
+REKA Advanced, à partir de la version 0.0.3, mais pas dans REKA, dont la console est différente.
 
 ## Thèmes
 

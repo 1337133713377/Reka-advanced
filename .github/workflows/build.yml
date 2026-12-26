@@ -145,6 +145,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # les nouveautés viennent des titres des commits
       - uses: actions/download-artifact@v4
         with: { name: reka-advanced-windows-x64, path: dist }
       - uses: actions/download-artifact@v4

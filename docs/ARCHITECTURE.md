@@ -279,7 +279,7 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 
 | Fichier | Contenu | Portable |
 |---|---|---|
-| scène `*.reka` | tous les réglages, racks et états de plugins ; `*.json` jusqu'à la version 0.0.1, toujours lu | oui |
+| scène `*.reka` | tous les réglages, racks et états de plugins ; `*.json` jusqu'à la version 0.0.2, toujours lu | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
 | `settings.json` | périphériques, dossiers à analyser, thème, vue affichée, projet ouvert | non |
 | projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |

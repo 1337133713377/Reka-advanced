@@ -75,6 +75,8 @@ mais résiste moins bien à la charge.
 **Il augmente tout seul à chaque version publiée.** La CI lit celui de la version en ligne et ajoute un au dernier chiffre : 0.0.2, 0.0.3, 0.0.4…
 Si le numéro n'était pas plus grand que celui en ligne, elle refuserait de publier (`packaging/version.py`).
 
+La fenêtre de mise à jour montre le titre du commit publié ; pour une fusion, ceux des commits qu'elle apporte au programme.
+
 Pour un plus grand pas, écrivez le numéro voulu dans `project(RekaAdvanced VERSION ...)`, en haut de `CMakeLists.txt`, ou posez un tag `v0.1.0`.
 
 ## Options de l'application

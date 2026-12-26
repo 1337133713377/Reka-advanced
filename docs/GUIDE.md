@@ -544,7 +544,7 @@ rouvre ; tout est aussi dans le menu en haut à gauche. Elle s'ouvre aussi bien 
 la fenêtre. Les appareils, eux, restent propres à chaque ordinateur.
 
 - Vos anciennes scènes `.json` s'ouvrent toujours. Ctrl+S les enregistre alors en `.reka`, à côté : l'ancien fichier reste.
-- REKA refuse ces fichiers, car sa console est différente. REKA Advanced les ouvre à partir de la version 0.0.2.
+- REKA refuse ces fichiers, car sa console est différente. REKA Advanced les ouvre à partir de la version 0.0.3.
 
 À la fermeture, tout est enregistré, et retrouvé au lancement suivant. Avec Voicemeeter, ses propres niveaux et routes l'emportent à la connexion.
 
