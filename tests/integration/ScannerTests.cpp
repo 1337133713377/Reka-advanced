@@ -175,19 +175,30 @@ TEST_CASE_FIXTURE (HostFixture, "une nouvelle demande remplace l'analyse en cour
     CHECK (find (host.library(), "B")->status == LibraryItem::Status::blocked);
 }
 
-TEST_CASE_FIXTURE (HostFixture, "deux cents analyses à la suite")
+TEST_CASE_FIXTURE (HostFixture, "deux cents analyses à la suite : à la fin de chacune, tout est dans la bibliothèque")
 {
-    write (plugins.getChildFile ("B.vst3"));
     PluginHost host (data);
     host.scanner().systemFolders = false;
-    int finished = 0;
+    int finished = 0, incomplete = 0;
+    const auto name = [&] { return "P" + std::to_string (finished); };
+    const auto next = [&]
+    {
+        write (plugins.getChildFile (juce::String (name()) + ".vst3"));
+        host.scanner().scan ({ plugins.getFullPathName() });
+    };
     host.scanner().onProgress = [&]
     {
-        if (! host.scanner().progress().running && ++finished < 200)
-            host.scanner().scan ({ plugins.getFullPathName() });
+        if (host.scanner().progress().running)
+            return;
+        const auto items = host.library();
+        const auto* item = find (items, name());
+        incomplete += item == nullptr || item->status != LibraryItem::Status::blocked ? 1 : 0;
+        if (++finished < 200)
+            next();
     };
-    host.scanner().scan ({ plugins.getFullPathName() });
-    CHECK (pumpUntil ([&] { return finished == 200; }));
+    next();
+    CHECK (pumpUntil ([&] { return finished >= 200; }));
+    CHECK (incomplete == 0);
 }
 
 // À la main : reka_advanced_host_tests --test-case="tout l'ordinateur*" --no-skip
