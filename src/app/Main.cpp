@@ -5,6 +5,7 @@
 //   --apres-mise-a-jour   usage interne : attend que l'ancien programme soit fermé
 //   --scan-plugin   usage interne : ce processus analyse un seul plugin puis se termine
 #include "core/model/SceneSerializer.h"
+#include "core/util/Priority.h"
 #include "host/AudioFiles.h"
 #include "host/RunningProgram.h"
 #include "host/Updater.h"
@@ -109,6 +110,7 @@ public:
             return quit();
         }
 
+        priority::keepFullSpeed();
         runningProgram(); // retenu avant toute mise à jour
         juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (ui::utf8 (kFrench), false));
         const bool demo = arguments.contains ("--demo");
@@ -188,7 +190,7 @@ public:
         if (controller == nullptr) // processus d'analyse
             return;
         host->scanner().onProgress = nullptr; // l'analyse peut se terminer pendant la fermeture
-        saveSession();
+        saveSession (ConsoleController::Capture::everything);
         saveSettings();
         controller->stop();
         studio->shutdown(); // garde la prise en cours
@@ -252,7 +254,7 @@ private:
 
     static void write (const juce::File& file, const std::string& text) { file.replaceWithText (juce::String::fromUTF8 (text.c_str()), false, false, "\n"); }
     void saveSettings() { write (settingsFile(), settings.toJson()); }
-    void saveSession() { write (sessionFile(), scene::toJson (controller->captureScene())); }
+    void saveSession (ConsoleController::Capture what) { write (sessionFile(), scene::toJson (controller->captureScene (what))); }
     void saveStudio()
     {
         write (studioFile(), studio::toJson (studio->project()));
@@ -270,7 +272,7 @@ private:
         if ((sinceLastSave += kTickMs) >= 60000)
         {
             sinceLastSave = 0;
-            saveSession();
+            saveSession (ConsoleController::Capture::changesOnly);
             saveDj();
         }
     }

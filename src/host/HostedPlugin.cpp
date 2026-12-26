@@ -74,6 +74,7 @@ void HostedPlugin::process (float* const* stereo, int numSamples) noexcept
 
 std::string HostedPlugin::saveState()
 {
+    changed.store (false); // avant de lire : ce qui change pendant la lecture sera relu
     juce::MemoryBlock state;
     plugin->getStateInformation (state);
     return juce::Base64::toBase64 (state.getData(), state.getSize()).toStdString();
@@ -92,6 +93,17 @@ void HostedPlugin::audioProcessorChanged (juce::AudioProcessor* p, const ChangeD
 {
     if (details.latencyChanged)
         latency.store (p->getLatencySamples(), std::memory_order_relaxed);
+    if (details.nonParameterStateChanged || details.programChanged)
+        changed.store (true);
+}
+
+// Appelable depuis le thread audio. Les vumètres que certains plugins publient comme des paramètres bougent sans
+// arrêt, mais ne sont pas des réglages.
+void HostedPlugin::audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float)
+{
+    const auto& parameters = p->getParameters();
+    if (! juce::isPositiveAndBelow (index, parameters.size()) || parameters.getUnchecked (index)->isAutomatable())
+        changed.store (true);
 }
 
 // Pas de transport dans une console : on annonce une lecture continue à 120 BPM, pour que les effets

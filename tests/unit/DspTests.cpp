@@ -66,6 +66,25 @@ TEST_CASE ("la ligne à retard retarde exactement")
     CHECK (test::nonZeroPositions (x) == std::vector<size_t> { 100 });
 }
 
+TEST_CASE ("la ligne à retard change de retard sans claquer, même au milieu d'un changement")
+{
+    const auto tone = [] (int i) { return std::sin (2.0 * std::numbers::pi * 440.0 * i / test::kRate); };
+    dsp::DelayLine d;
+    d.prepare (480);
+    std::vector<float> all;
+    int position = 0;
+    for (const int delay : { 0, 0, 0, 480, 480, 480, 480, 0, 200, 480, 0, 0, 0, 0 })
+    {
+        std::vector<float> x (240);
+        for (auto& v : x)
+            v = (float) tone (position++);
+        d.process (x.data(), (int) x.size(), delay);
+        all.insert (all.end(), x.begin(), x.end());
+    }
+    CHECK (test::worstClick (all, 440.0) < 0.01); // un saut : jusqu'à 2
+    CHECK (all.back() == doctest::Approx (tone (position - 1)).epsilon (0.001)); // arrivé au dernier retard demandé
+}
+
 TEST_CASE ("les 16 programmes produisent un signal borné, puis s'éteignent")
 {
     for (int program = 0; program < spec::kNumPrograms; ++program)

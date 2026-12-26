@@ -47,7 +47,7 @@ public:
     std::vector<std::vector<float>> busesOut { 64, std::vector<float> (4096, 0.0f) };
 
     std::atomic<bool> installed { true }, running { false }, otherAppUsesInserts { false };
-    std::atomic<int> edition { vmr::editionPotato }, launchedType { 0 }, logins { 0 }, logouts { 0 }, launches { 0 }, starts { 0 };
+    std::atomic<int> edition { vmr::editionPotato }, launchedType { 0 }, logins { 0 }, logouts { 0 }, launches { 0 }, starts { 0 }, deviceLists { 0 };
     std::atomic<bool> callbackActive { false };
 
     // Interne, public pour les fonctions C.

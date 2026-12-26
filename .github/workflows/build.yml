@@ -32,7 +32,26 @@ env:
     -DREKA_ADVANCED_FEED=https://github.com/${{ github.repository }}/releases/download/build-latest/
 
 jobs:
+  version: # un numéro de plus que la version en ligne
+    name: Numéro de version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.number.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          gh release download build-latest -p version.json -D en-ligne || echo "Aucune version en ligne"
+          number=$(python3 packaging/version.py prochaine en-ligne/version.json "$TAG")
+          echo "REKA Advanced $number (build $GITHUB_RUN_NUMBER)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
   linux:
+    needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -46,7 +65,7 @@ jobs:
             libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
             libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
       - name: Configuration
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $BUILD_OPTIONS
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $BUILD_OPTIONS -DREKA_ADVANCED_VERSION=${{ needs.version.outputs.number }}
       - name: Compilation
         run: cmake --build build
       - name: Tests
@@ -62,12 +81,13 @@ jobs:
           path: build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced
 
   windows:
+    needs: version
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Configuration
-        run: cmake -S . -B build -A x64 $env:BUILD_OPTIONS.Split(' ')
+        run: cmake -S . -B build -A x64 $env:BUILD_OPTIONS.Split(' ') '-DREKA_ADVANCED_VERSION=${{ needs.version.outputs.number }}'
       - name: Compilation
         run: cmake --build build --config Release --parallel
       - name: Tests
@@ -85,6 +105,7 @@ jobs:
           $info = (Get-Item $exe).VersionInfo
           $info | Format-List ProductName, ProductVersion, FileDescription, CompanyName, LegalCopyright
           if ($info.CompanyName -ne 'Regrettable et Zerka') { throw 'crédits absents' }
+          if ($info.ProductVersion -ne '${{ needs.version.outputs.number }}') { throw "mauvais numéro de version : $($info.ProductVersion)" }
       - name: La vidéo d'ouverture passe, puis la console s'affiche
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -113,7 +134,7 @@ jobs:
 
   publication:
     name: Publication (mises à jour automatiques)
-    needs: [linux, windows]
+    needs: [version, linux, windows]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -121,6 +142,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -130,7 +152,7 @@ jobs:
       - name: Descriptions de la mise à jour
         run: |
           mv dist/RekaAdvanced dist/RekaAdvanced-linux-x86_64
-          python3 packaging/describe_update.py dist
+          python3 packaging/describe_update.py dist "$VERSION"
       - name: Release numérotée (tag « v… »)
         if: github.ref_type == 'tag'
         run: |
@@ -147,10 +169,14 @@ jobs:
             if [ "$online" -gt "$GITHUB_RUN_NUMBER" ]; then
               echo "build-latest contient déjà la compilation $online : rien à publier"; exit 0
             fi
+            # Une autre branche a pu publier ce numéro entre-temps.
+            if ! python3 packaging/version.py augmente "$VERSION" en-ligne/version.json; then
+              echo "::error::Chaque version publiée porte un numéro plus grand que la précédente. Relancez toute la compilation (« Re-run all jobs ») : elle prendra le numéro suivant."; exit 1
+            fi
           fi
           gh release delete build-latest --yes --cleanup-tag || true
           gh release create build-latest dist/* --prerelease --target "$GITHUB_SHA" \
-            --title "REKA Advanced — dernière version (build $GITHUB_RUN_NUMBER)" \
+            --title "REKA Advanced $VERSION — dernière version (build $GITHUB_RUN_NUMBER)" \
             --notes "Construit automatiquement depuis $GITHUB_REF_NAME, $GITHUB_SHA. REKA Advanced s'y met à jour tout seul.
 
           - **Windows** : téléchargez **RekaAdvanced.exe** et lancez-le. Il faut Voicemeeter Banana ou Potato.

@@ -88,7 +88,7 @@ Par défaut, les platines arrivent dans la voie 9/10 et les pistes du studio dan
 | Thread | Rôle | Interdits |
 |---|---|---|
 | Messages (UI) | état, plugins, `pump()` | attendre l'audio |
-| Audio (Voicemeeter, PipeWire ou JACK) | `ConsoleEngine`, `RouterMixEngine` | verrou, allocation, appel système |
+| Audio (Voicemeeter, PipeWire ou JACK) | `ConsoleEngine`, `RouterMixEngine` | verrou, allocation, appel système (sauf la demande de priorité, au premier bloc) |
 | Moteur de routage | connexion, reconnexion, `IsParametersDirty` | toucher à l'UI |
 | Analyse | conduit le parcours du disque, lit les chaînes, lance un processus par plugin | charger un plugin lui-même, toucher à l'UI |
 | Parcours du disque (4 à 16) | lisent les dossiers, à basse priorité | attendre l'UI |
@@ -98,6 +98,18 @@ Entre UI et audio, deux mécanismes sans verrou :
 - `TripleBuffer<T>` pour les réglages : l'audio lit toujours la version la plus récente ;
 - `RealtimeSwap<T>` pour la structure des racks : la nouvelle chaîne est construite et préparée à
   part, puis échangée. L'ancienne est détruite sur le thread de messages.
+
+**Le son passe avant tout le reste** (`core/util/Priority`). Voicemeeter attend notre réponse à chaque bloc : un retard s'entend. Le
+thread audio prend donc la priorité « Pro Audio » de Windows. Le programme refuse aussi d'être ralenti quand sa fenêtre est réduite ou
+cachée : comme c'est Voicemeeter qui joue, Windows croit la console silencieuse
+([documentation](https://learn.microsoft.com/windows/win32/procthread/quality-of-service)). Les processus d'analyse des plugins, eux,
+cèdent la place. Sous Linux, PipeWire et JACK donnent eux-mêmes la priorité temps réel.
+
+Pour la même raison, pendant que le son joue :
+
+- la liste des cartes n'est relue que si une carte change ou si on la regarde, car elle interroge tous les pilotes ;
+- la sauvegarde de chaque minute ne demande leur état qu'aux plugins qui ont changé (`IRackEffect::stateMayHaveChanged`). Enregistrer une
+  scène ou fermer la console relit tout.
 
 Quand la fréquence ou la taille de bloc change, l'audio passe sans effet jusqu'à ce que
 `ConsoleEngine::service()` ait tout préparé sur le thread de messages.
@@ -190,6 +202,10 @@ plugin garde ses réglages, sa fenêtre et sa mémoire.
 
 La compensation de latence (PDC) aligne, dans cet ordre : dry et wet d'un slot, branches parallèles
 d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effets. Elle se désactive dans Réglages.
+
+**Aucun geste ne claque.** Une chaîne modifiée prend la place de l'ancienne au creux d'un fondu de 5 ms de chaque côté. Quand un effet
+change le retard à compenser, les autres voies glissent vers leur nouveau retard en 11 ms (`DelayLine`). Pendant le fondu, l'alignement
+suit la chaîne qui joue vraiment (`Rack::liveLatency`), pas celle qui arrive.
 
 ## Hébergement VST
 
@@ -309,7 +325,8 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 **Les mises à jour** (`Updater`) suivent le principe de REKA. La CI donne son numéro à chaque compilation et publie, dans la release
 `build-latest`, les programmes et leur description : `version.json` pour Windows, `version-linux.json` pour Linux.
 
-1. Un numéro en ligne plus grand que le nôtre est une mise à jour. Compilé à la main, le programme a le numéro 0 et ne cherche rien.
+1. Un numéro de compilation en ligne plus grand que le nôtre est une mise à jour. Compilé à la main, le programme a le numéro 0 et ne cherche rien.
+   Le numéro de version, celui que l'on voit, augmente aussi à chaque publication : voir [BUILD.md](BUILD.md#numéro-de-version).
 2. Le fichier est téléchargé depuis cette même release, puis comparé à la taille et à l'empreinte SHA-256 annoncées.
 3. Le programme en cours est renommé `RekaAdvanced.old.exe` (Windows le permet, mais pas de l'écraser), et le nouveau prend sa place. En
    cas d'échec, l'ancien retrouve son nom.

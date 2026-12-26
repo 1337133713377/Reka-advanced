@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(RekaAdvanced VERSION 0.0.1 LANGUAGES C CXX)
+# Numéro de départ : à chaque publication, la CI l'augmente toute seule (packaging/version.py).
+project(RekaAdvanced VERSION 0.0.2 LANGUAGES C CXX)
 
 if(NOT (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     message(FATAL_ERROR "REKA Advanced ne prend en charge que Windows et Linux.")
@@ -12,6 +13,13 @@ option(REKA_ADVANCED_WARNINGS_AS_ERRORS "Traiter les avertissements de notre cod
 set(REKA_ADVANCED_VST2_SDK_DIR "" CACHE PATH "Dossier du SDK VST2 (facultatif, voir docs/BUILD.md)")
 
 # Posés par la CI. Un programme compilé à la main garde 0 : il ne se compare pas aux versions en ligne.
+set(REKA_ADVANCED_VERSION "" CACHE STRING "Numéro de version donné au programme ; vide : celui de project()")
+if(REKA_ADVANCED_VERSION)
+    if(NOT REKA_ADVANCED_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+        message(FATAL_ERROR "REKA_ADVANCED_VERSION doit ressembler à 0.0.2, et non à « ${REKA_ADVANCED_VERSION} ».")
+    endif()
+    set(PROJECT_VERSION ${REKA_ADVANCED_VERSION})
+endif()
 set(REKA_ADVANCED_BUILD 0 CACHE STRING "Numéro de compilation, pour les mises à jour automatiques")
 set(REKA_ADVANCED_FEED "https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/"
     CACHE STRING "Release où chercher les mises à jour, terminée par /")
@@ -58,6 +66,7 @@ add_library(reka_advanced_core STATIC
     src/core/studio/StudioEngine.cpp
     src/core/studio/StudioExport.cpp
     src/core/studio/StudioProject.cpp
+    src/core/util/Priority.cpp
     src/control/AppSettings.cpp
     src/control/ChainLoad.cpp
     src/control/ConsoleController.cpp
@@ -81,7 +90,7 @@ set_target_properties(reka_advanced_core PROPERTIES POSITION_INDEPENDENT_CODE ON
 reka_advanced_enable_warnings(reka_advanced_core)
 
 if(WIN32)
-    target_link_libraries(reka_advanced_core PRIVATE advapi32 winmm)
+    target_link_libraries(reka_advanced_core PRIVATE advapi32 avrt winmm)
 else()
     target_sources(reka_advanced_core PRIVATE
         src/routing/linux/JackGraph.cpp

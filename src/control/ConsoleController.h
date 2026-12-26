@@ -56,7 +56,10 @@ public:
     }
 
     void loadScene (ConsoleState scene, bool isSessionRestore = false);
-    ConsoleState captureScene(); // état courant, avec celui des plugins
+    // État courant, avec celui des plugins. Certains bloquent un instant le son quand on les interroge : la sauvegarde
+    // automatique ne demande donc rien à ceux qui n'ont pas changé.
+    enum class Capture { everything, changesOnly };
+    ConsoleState captureScene (Capture = Capture::everything);
 
     // Nouvel essai pour les seuls plugins qui n'ont pas pu être chargés, par exemple parce que la scène
     // a été ouverte avant la fin de l'analyse. Les effets en service ne sont ni coupés ni recréés.
@@ -86,7 +89,7 @@ public:
     const Rack& liveRack (RackId id) const { return const_cast<ConsoleController*> (this)->audioRack (id); }
 
     // Une chaîne entière : la relever avec les réglages de ses plugins, la remplacer d'un geste.
-    RackState captureRack (RackId);
+    RackState captureRack (RackId, Capture = Capture::everything);
     void replaceRack (RackId, RackState);
 
     void addSlot (RackId, SlotState);
@@ -137,6 +140,8 @@ public:
     VoiceDelay voiceDelay (int bus) const;
     // Tout ce qui raccourcit ce retour : aucun délai, tampons et entrées WDM au plus court, WDM au lieu de MME.
     void minimiseDelay();
+    // L'inverse, un cran à la fois, quand le son craque. Rend faux s'il n'y a plus rien à rallonger ici.
+    bool steadySound();
 
     // Correction du casque ou des enceintes, par sortie A1..A5. Propre à la machine, comme les périphériques :
     // changer de scène n'y touche pas.

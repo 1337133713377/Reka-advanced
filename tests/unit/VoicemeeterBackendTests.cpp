@@ -201,6 +201,53 @@ TEST_CASE ("changement de périphérique : le flux est relancé")
     CHECK (waitUntil ([&] { return s.vm.starts > before; }, 1s));
 }
 
+TEST_CASE ("bouger un réglage n'interroge pas les pilotes de son ; ouvrir la liste des cartes, si")
+{
+    Setup s;
+    REQUIRE (s.connect());
+    std::this_thread::sleep_for (100ms);
+    const int before = s.vm.deviceLists;
+    CHECK (before >= 1);
+    for (int i = 0; i < 40; ++i) // un fader déplacé dans la fenêtre de Voicemeeter
+    {
+        s.vm.userChanges ("Strip[0].Gain", -(float) i);
+        std::this_thread::sleep_for (10ms);
+    }
+    CHECK (waitUntil ([&] { return s.backend.params().strips[0].gainDb == -39.0f; }));
+    CHECK (s.vm.deviceLists == before); // relue à chaque geste, elle pouvait faire craquer le son
+
+    {
+        const std::scoped_lock lock (s.vm.mutex);
+        s.vm.outputDevices.push_back ({ FakeVoicemeeter::wdm, "Casque branché à l'instant" });
+    }
+    s.vm.sendCommand (vmr::change); // Voicemeeter a changé de carte
+    CHECK (waitUntil ([&] { return s.backend.devices().size() == 3; }));
+}
+
+TEST_CASE ("décrochages : comptés quand un bloc se fait attendre, pas quand le moteur est relancé")
+{
+    Setup s;
+    REQUIRE (s.connect());
+    REQUIRE (waitUntil ([&] { return s.vm.callbackActive.load(); }));
+    const auto stall = [&] (std::chrono::milliseconds pause)
+    {
+        s.vm.runAudio();
+        std::this_thread::sleep_for (pause);
+        s.vm.runAudio();
+    };
+    s.vm.runAudio();
+    const auto before = s.backend.status().xruns;
+    stall (150ms); // un bloc dure 5,3 ms
+    CHECK (s.backend.status().xruns > before);
+
+    const auto counted = s.backend.status().xruns;
+    const int starts = s.vm.starts;
+    s.vm.sendCommand (vmr::change);
+    REQUIRE (waitUntil ([&] { return s.vm.starts > starts; }));
+    s.vm.runAudio();
+    CHECK (s.backend.status().xruns == counted);
+}
+
 TEST_CASE ("insert déjà pris par une autre application")
 {
     Setup s;

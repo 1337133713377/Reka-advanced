@@ -2,6 +2,7 @@
 #include "FakeVoicemeeter.h"
 #include "control/ChainLoad.h"
 #include "control/DjController.h"
+#include "control/DropoutWatch.h"
 #include "core/model/SceneSerializer.h"
 #include "routing/SimulatedBackend.h"
 #include "routing/voicemeeter/VoicemeeterBackend.h"
@@ -305,6 +306,53 @@ TEST_CASE_FIXTURE (BananaSetup, "retard au minimum : les cartes quittent MME qua
     CHECK_FALSE (vm.strings.contains ("Bus[1].device.wdm")); // n'existe que par MME : elle y reste
 }
 
+TEST_CASE_FIXTURE (BananaSetup, "le son craque : un cran de plus à chaque fois, sans jamais rien raccourcir")
+{
+    REQUIRE (connect());
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value(); }));
+    console.minimiseDelay();
+    const auto size = [&] (AudioDriver d) { return backend.timing()->buffers[(size_t) d]; };
+    CHECK (backend.timing()->swiftInput);
+
+    CHECK (console.steadySound());
+    CHECK_FALSE (backend.timing()->swiftInput);
+    CHECK (size (AudioDriver::wdm) == 256);
+    CHECK (size (AudioDriver::ks) == 256);
+    CHECK (size (AudioDriver::mme) == 512);
+    auto t = *backend.timing();
+    t.buffers[(size_t) AudioDriver::ks] = t.buffers[(size_t) AudioDriver::mme] = 2048;
+    backend.setTiming (t);
+    CHECK (console.steadySound());
+    CHECK (size (AudioDriver::wdm) == 512);
+    CHECK (console.steadySound());
+    CHECK (size (AudioDriver::wdm) == 1024);
+    CHECK (size (AudioDriver::ks) == 2048);
+    CHECK (size (AudioDriver::mme) == 2048);
+    CHECK_FALSE (console.steadySound()); // déjà au plus sûr
+    CHECK (waitUntil ([&] { return vm.value ("Option.buffer.wdm") == 1024.0f && vm.value ("Option.mode.swift") == 0.0f; }));
+    CHECK (vm.writeCount ("Option.buffer.asio") == 0);
+}
+
+TEST_CASE ("l'aide contre les décrochages : ni au démarrage, ni pour un seul, ni deux fois de suite")
+{
+    DropoutWatch watch;
+    double now = 100.0;
+    const auto after = [&] (double seconds, std::uint32_t dropouts) { return watch.update (true, dropouts, now += seconds); };
+    CHECK_FALSE (after (0.0, 0));
+    CHECK_FALSE (after (5.0, 50));  // le moteur démarre
+    CHECK_FALSE (after (20.0, 51));
+    CHECK_FALSE (after (40.0, 53)); // espacés : on oublie les anciens
+    CHECK_FALSE (after (1.0, 54));
+    CHECK (after (1.0, 55));
+    CHECK_FALSE (after (1.0, 90));  // déjà proposé
+    CHECK (after (DropoutWatch::kQuietSeconds, 95));
+
+    CHECK_FALSE (watch.update (false, 95, now += 700.0));
+    CHECK_FALSE (after (1.0, 95)); // reconnecté : nouveau démarrage
+    CHECK_FALSE (after (1.0, 120));
+    CHECK (after (30.0, 130));
+}
+
 TEST_CASE_FIXTURE (BananaSetup, "Banana : il impose ce qu'il a, la console garde le reste")
 {
     vm.userChanges ("Strip[3].Gain", -18.0f); // VAIO, voie 7/8
@@ -405,6 +453,38 @@ TEST_CASE ("plugin absent : la scène garde son état et la console fonctionne")
     const auto saved = c.captureScene();
     CHECK (saved.master.insert.slots[0].pluginState == "original");
     CHECK (saved.master.insert.slots[1].pluginState == "state-of-fake");
+}
+
+TEST_CASE ("sauvegarde automatique : seuls les plugins qui ont changé sont interrogés")
+{
+    struct Counting final : IRackEffect
+    {
+        std::string name() const override { return "Compteur"; }
+        void prepare (double, int) override {}
+        void process (float* const*, int) noexcept override {}
+        int latencySamples() const noexcept override { return 0; }
+        std::string saveState() override { changed = false; return "état " + std::to_string (++saves); }
+        bool stateMayHaveChanged() const noexcept override { return changed; }
+        bool changed = true;
+        int saves = 0;
+    };
+    struct CountingLoader final : IPluginLoader
+    {
+        std::shared_ptr<IRackEffect> loadPlugin (SlotState&, std::string&) override { return effect; }
+        std::shared_ptr<Counting> effect = std::make_shared<Counting>();
+    } loader;
+    SimulatedBackend backend;
+    ConsoleController c (backend, loader);
+    c.addSlot (kMaster, plugin ("Compteur"));
+    const auto saved = [&] (ConsoleController::Capture what) { return c.captureScene (what).master.insert.slots[0].pluginState; };
+    using Capture = ConsoleController::Capture;
+
+    CHECK (saved (Capture::changesOnly) == "état 1");
+    CHECK (saved (Capture::changesOnly) == "état 1"); // gardé, sans rien lui demander
+    CHECK (loader.effect->saves == 1);
+    loader.effect->changed = true;
+    CHECK (saved (Capture::changesOnly) == "état 2");
+    CHECK (saved (Capture::everything) == "état 3"); // scène enregistrée, fermeture : on relit tout
 }
 
 TEST_CASE ("une chaîne entière se remplace, puis revient avec les réglages de ses plugins")

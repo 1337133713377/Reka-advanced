@@ -65,9 +65,17 @@ mais résiste moins bien à la charge.
 | `REKA_ADVANCED_BUILD_TESTS` | `ON` | tests |
 | `REKA_ADVANCED_WARNINGS_AS_ERRORS` | `OFF` | activé dans la CI |
 | `REKA_ADVANCED_JUCE_DIR` | vide | copie locale de JUCE 9, pour compiler hors ligne |
+| `REKA_ADVANCED_VERSION` | vide | numéro de version, posé par la CI ; vide : celui de `project()` |
 | `REKA_ADVANCED_BUILD` | `0` | numéro de compilation, posé par la CI ; `0` : pas de mise à jour automatique |
 | `REKA_ADVANCED_FEED` | release `build-latest` | où chercher les mises à jour |
 | `REKA_ADVANCED_VST2_SDK_DIR` | vide | active VST2 ; voir [COMPROMIS.md](COMPROMIS.md) |
+
+## Numéro de version
+
+**Il augmente tout seul à chaque version publiée.** La CI lit celui de la version en ligne et ajoute un au dernier chiffre : 0.0.2, 0.0.3, 0.0.4…
+Si le numéro n'était pas plus grand que celui en ligne, elle refuserait de publier (`packaging/version.py`).
+
+Pour un plus grand pas, écrivez le numéro voulu dans `project(RekaAdvanced VERSION ...)`, en haut de `CMakeLists.txt`, ou posez un tag `v0.1.0`.
 
 ## Options de l'application
 
@@ -86,6 +94,6 @@ mais résiste moins bien à la charge.
 | « Les points d'insertion de Voicemeeter sont déjà pris » (Windows) | fermer l'application nommée |
 | Le son ou la voix arrive en retard | Réglages > Retour de la voix et délais > RETARD AU MINIMUM ; puis casque Bluetooth, « Écouter ce périphérique » de Windows |
 | « On n'entend pas cette platine » | suivre la raison affichée, le plus souvent allumer A1 sur sa voie |
-| Craquements | Retour de la voix et délais : décocher « swift », puis ÉQUILIBRÉ ou SÛR ; regarder le CPU de chaque slot |
+| Craquements | Retour de la voix et délais : **LE SON CRAQUE ?** ; regarder les décrochages en bas à droite et le CPU de chaque slot |
 | Un plugin n'apparaît pas | Bibliothèque (Ctrl+L) : dossiers analysés, fichiers en rouge avec leur raison |
 | Un plugin 32 bits | non pris en charge |

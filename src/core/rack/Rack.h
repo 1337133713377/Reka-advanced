@@ -34,10 +34,17 @@ public:
     int latencySamples() const noexcept { return latency.load (std::memory_order_relaxed); }
     float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); }
 
-    // --- Thread audio ---
-    // Renvoie false si la chaîne est vide (signal inchangé, aucune latence).
-    bool process (float* const* stereo, int numSamples) noexcept;
     bool isEmpty() const noexcept { return empty.load (std::memory_order_relaxed); }
+
+    // --- Thread audio ---
+    // Une chaîne modifiée remplace l'ancienne au creux d'un fondu de quelques millisecondes : sans lui, ajouter ou
+    // retirer un effet claquerait. À appeler en début de bloc quand on a besoin de liveLatency() avant process().
+    void beginBlock (int numSamples) noexcept;
+    // Latence de la chaîne qui traite vraiment ce bloc : latencySamples() annonce déjà la suivante.
+    int liveLatency() const noexcept;
+    bool isIdle() const noexcept; // rien à traiter : ni effet, ni changement en cours
+    // Renvoie false si la chaîne est vide (aucune latence ; signal inchangé, sauf fondu en cours).
+    bool process (float* const* stereo, int numSamples) noexcept;
 
 private:
     struct Branch
@@ -56,10 +63,12 @@ private:
         std::array<dsp::DelayLine, 2> dryDelay;
         std::array<std::vector<float>, 2> dry;
         std::array<std::vector<float>, 2> input;
+        std::vector<float> fade;
     };
 
     std::unique_ptr<Plan> buildPlan() const;
     int computeLatency() const noexcept;
+    void processPlan (Plan&, float* const* stereo, int numSamples) noexcept;
 
     std::vector<Entry> chain; // thread de messages
     double rate = 0.0;
@@ -69,6 +78,7 @@ private:
     std::atomic<bool> bypassed { false }, empty { true };
     std::atomic<int> latency { 0 };
     std::atomic<float> load { 0.0f };
-    dsp::Smoothed active;
+    dsp::Smoothed active, change; // change : 1 en temps normal, 0 à l'instant où la chaîne est remplacée
+    bool begun = false, swapNow = false;
 };
 } // namespace c1202

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cmath>
 #include <complex>
+#include <utility>
 #include <vector>
 
 namespace c1202::dsp
@@ -203,7 +204,8 @@ private:
     float s1 = 0.0f, s2 = 0.0f;
 };
 
-// Retard entier, taille fixée dans prepare(). Sert à la compensation de latence (PDC).
+// Retard entier, taille fixée dans prepare(). Sert à la compensation de latence (PDC). Quand le retard change en
+// cours de route, l'ancien et le nouveau se fondent l'un dans l'autre : sauter d'un coup claquerait sur toutes les voies.
 class DelayLine
 {
 public:
@@ -215,6 +217,8 @@ public:
         buffer.assign (size, 0.0f);
         mask = size - 1;
         writePos = 0;
+        started  = false;
+        fadeLeft = 0;
     }
 
     void reset() noexcept { std::fill (buffer.begin(), buffer.end(), 0.0f); }
@@ -224,18 +228,46 @@ public:
     {
         if (buffer.empty())
             return;
-        const auto d = static_cast<std::size_t> (std::clamp (delay, 0, maxDelay()));
+        const auto wanted = static_cast<std::size_t> (std::clamp (delay, 0, maxDelay()));
+        if (! std::exchange (started, true))
+            now = wanted;
+        if (fadeLeft == 0 && now == wanted) // presque toujours
+        {
+            for (int i = 0; i < numSamples; ++i)
+            {
+                buffer[writePos & mask] = data[i];
+                data[i] = buffer[(writePos - now) & mask];
+                ++writePos;
+            }
+            return;
+        }
         for (int i = 0; i < numSamples; ++i)
         {
             buffer[writePos & mask] = data[i];
-            data[i] = buffer[(writePos - d) & mask];
+            data[i] = buffer[(writePos - now) & mask];
+            if (fadeLeft == 0 && now != wanted)
+            {
+                next     = wanted;
+                fadeLeft = kFade;
+            }
+            if (fadeLeft > 0)
+            {
+                const float mix = 1.0f - static_cast<float> (--fadeLeft) / kFade;
+                data[i] += (buffer[(writePos - next) & mask] - data[i]) * mix;
+                if (fadeLeft == 0)
+                    now = next;
+            }
             ++writePos;
         }
     }
 
 private:
+    static constexpr int kFade = 512; // 11 ms à 48 kHz
+
     std::vector<float> buffer;
-    std::size_t mask = 0, writePos = 0;
+    std::size_t mask = 0, writePos = 0, now = 0, next = 0;
+    int fadeLeft = 0;
+    bool started = false;
 };
 
 // Crête maximale depuis la dernière lecture par l'UI.

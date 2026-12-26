@@ -19,7 +19,11 @@ public:
         setVisible (true);
     }
 
-    ~Window() override { clearContentComponent(); }
+    ~Window() override
+    {
+        clearContentComponent();
+        plugin.editorClosed();
+    }
 
     // L'objet se détruit lui-même ici : ne rien faire ensuite.
     void closeButtonPressed() override { owner.close (plugin); }

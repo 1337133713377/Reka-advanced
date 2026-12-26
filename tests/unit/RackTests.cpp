@@ -122,6 +122,42 @@ TEST_CASE ("un changement de latence du plugin est pris en compte")
     CHECK (rack.latencySamples() == 77);
 }
 
+TEST_CASE ("ajouter, déplacer ou retirer un effet pendant que le son joue ne claque pas")
+{
+    Rack rack;
+    rack.prepare (test::kRate, kBlock);
+    const auto half = test::entry (std::make_shared<FakeEffect> (0.5f, 480)), inverted = test::entry (std::make_shared<FakeEffect> (-1.0f));
+    std::vector<float> played;
+    int position = 0;
+    const auto play = [&] (std::vector<Rack::Entry> chain)
+    {
+        for (auto& e : chain)
+            if (! e.slot->isPreparedFor (test::kRate, kBlock))
+                e.slot->prepare (test::kRate, kBlock);
+        rack.setEntries (std::move (chain));
+        for (int b = 0; b < 30; ++b)
+        {
+            std::vector<float> l (kBlock), r (kBlock);
+            for (size_t i = 0; i < l.size(); ++i)
+                l[i] = r[i] = 0.8f * (float) std::sin (2.0 * std::numbers::pi * 440.0 * position++ / test::kRate);
+            float* stereo[2] { l.data(), r.data() };
+            rack.process (stereo, kBlock);
+            played.insert (played.end(), l.begin(), l.end());
+            rack.service();
+        }
+        return *std::max_element (played.end() - 480, played.end());
+    };
+    CHECK (play ({}) == doctest::Approx (0.8f).epsilon (0.01));
+    CHECK (play ({ half }) == doctest::Approx (0.4f).epsilon (0.01));
+    CHECK (rack.liveLatency() == 480);
+    CHECK (play ({ half, inverted }) == doctest::Approx (0.4f).epsilon (0.01));
+    CHECK (play ({ inverted, half }) == doctest::Approx (0.4f).epsilon (0.01));
+    CHECK (play ({ inverted }) == doctest::Approx (0.8f).epsilon (0.01));
+    CHECK (play ({}) == doctest::Approx (0.8f).epsilon (0.01));
+    CHECK (rack.isIdle());
+    CHECK (test::worstClick (played, 440.0) < 0.01); // sans fondu : de 0,4 à 1,6
+}
+
 TEST_CASE ("rack vide : signal intact, latence nulle")
 {
     Rack rack;

@@ -8,6 +8,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -68,6 +69,16 @@ struct FakeEffect final : IRackEffect
     int calls = 0, prepared = 0;
     dsp::DelayLine delay[2];
 };
+
+// Pire écart avec une onde pure de `hz` : nul tant qu'elle est continue, environ la hauteur du saut quand elle claque.
+inline double worstClick (const std::vector<float>& x, double hz)
+{
+    const double k = 2.0 * std::cos (2.0 * std::numbers::pi * hz / kRate);
+    double worst = 0.0;
+    for (size_t i = 2; i < x.size(); ++i)
+        worst = std::max (worst, std::abs (x[i] - k * x[i - 1] + x[i - 2]));
+    return worst;
+}
 
 inline Rack::Entry entry (std::shared_ptr<IRackEffect> e, bool parallel = false)
 {

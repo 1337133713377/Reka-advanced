@@ -400,6 +400,65 @@ TEST_CASE ("les bus ne sont traités que si leurs strips l'ont été, sans prép
     CHECK (busesProcessed (96000.0));
 }
 
+TEST_CASE ("aucun geste ne fait claquer le son en cours")
+{
+    EngineHarness h;
+    auto s = neutral();
+    s.channels[0].fxDb[0] = 0.0f; // l'effet A renvoie la voie 1 vers A1
+    h.engine.fxRack (0).setEntries ({ test::entry (std::make_shared<FakeEffect> (0.5f)) });
+
+    std::vector<float> played;
+    int position = 0;
+    const auto play = [&] (int blocks)
+    {
+        h.engine.setState (s);
+        for (int b = 0; b < blocks; ++b)
+        {
+            for (size_t i = 0; i < (size_t) EngineHarness::kBlock; ++i)
+            {
+                const auto v = 0.3f * (float) std::sin (2.0 * std::numbers::pi * 440.0 * position++ / test::kRate);
+                h.in[0][0][i] = v;
+                h.in[0][1][i] = -v; // l'autre moitié de la prise mono, en opposition
+            }
+            h.runBlock();
+            played.insert (played.end(), h.out[A1][0].begin(), h.out[A1][0].end());
+        }
+        h.engine.service();
+    };
+    play (60);
+    played.clear();
+
+    const auto slow = [] { return std::vector<Rack::Entry> { test::entry (std::make_shared<FakeEffect> (1.0f, 480)) }; };
+    const std::vector<std::pair<const char*, std::function<void()>>> gestures {
+        { "retour d'effet retiré de A1", [&] { s.fx[0].routes[A1] = false; } },
+        { "retour d'effet remis", [&] { s.fx[0].routes[A1] = true; } },
+        { "prise droite", [&] { s.channels[0].monoSource = MonoSource::right; } },
+        { "prise gauche", [&] { s.channels[0].monoSource = MonoSource::left; } },
+        { "plugin lent sur une AUTRE voie", [&] { h.engine.channelRack (1, ConsoleEngine::InsertPoint::preFader).setEntries (slow()); } },
+        { "plugin lent sur cette voie, après le fader", [&] { h.engine.channelRack (0, ConsoleEngine::InsertPoint::postFader).setEntries (slow()); } },
+        { "plugin lent sur un autre bus d'effets", [&] { h.engine.fxRack (1).setEntries (slow()); } },
+        { "plugin lent sur le master", [&] { h.engine.masterRack().setEntries (slow()); } },
+        { "compensation coupée", [&] { s.latencyCompensation = false; } },
+        { "compensation remise", [&] { s.latencyCompensation = true; } },
+        { "plugins retirés", [&]
+          {
+              h.engine.channelRack (1, ConsoleEngine::InsertPoint::preFader).setEntries ({});
+              h.engine.channelRack (0, ConsoleEngine::InsertPoint::postFader).setEntries ({});
+              h.engine.fxRack (1).setEntries ({});
+              h.engine.masterRack().setEntries ({});
+          } },
+    };
+    for (const auto& [name, act] : gestures)
+    {
+        CAPTURE (name);
+        act();
+        play (20);
+        CHECK (test::worstClick (played, 440.0) < 0.01); // les claquements d'avant : de 0,1 à 0,9
+        played.clear();
+    }
+    CHECK (h.engine.latency().total() == 0);
+}
+
 TEST_CASE ("réglages et service pendant que l'audio tourne")
 {
     EngineHarness h;

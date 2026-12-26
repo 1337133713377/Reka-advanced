@@ -1,5 +1,6 @@
 #include "VoicemeeterBackend.h"
 
+#include "core/util/Priority.h"
 #include "core/util/ScopedNoDenormals.h"
 #include "core/util/Utf16.h"
 
@@ -21,6 +22,9 @@ constexpr auto kAudioTimeout    = 1500ms;
 constexpr auto kTimingPeriod    = 500ms; // les délais et tampons changent rarement
 constexpr auto kRestartDelay    = 200ms; // regroupe plusieurs réglages en une seule relance du moteur
 constexpr auto kDeviceHoldOff   = 1500ms; // le temps que Voicemeeter ouvre une autre carte et annonce son nom
+constexpr auto kDevicePeriod    = 5s;    // liste des cartes, pendant qu'elle est affichée
+constexpr auto kDriverJitter    = 10ms;  // irrégularité normale des pilotes de Windows
+constexpr auto kPause           = 2s;    // au-delà, le moteur s'était arrêté
 constexpr size_t kMmeNameLength = 31;    // Windows coupe là les noms des périphériques MME
 constexpr const char* kEngine   = "Voicemeeter";
 constexpr const char* kLicenseNotice =
@@ -123,6 +127,7 @@ RouterStatus VoicemeeterBackend::status() const
     auto s = currentStatus;
     s.sampleRate = audioRate.load();
     s.blockSize  = audioBlock.load();
+    s.xruns      = dropouts.load();
     return s;
 }
 
@@ -154,6 +159,7 @@ RouterLevels VoicemeeterBackend::readLevels()
 
 std::vector<AudioDevice> VoicemeeterBackend::devices() const
 {
+    devicesWatched.store (true, std::memory_order_relaxed);
     const std::scoped_lock lock (mutex);
     return deviceList;
 }
@@ -424,10 +430,8 @@ void VoicemeeterBackend::run (std::stop_token token)
         }
 
         if (dirty > 0)
-        {
             readParameters (false);
-            readDevices();
-        }
+        refreshDevices();
         flushWrites();
         updateRealtime();
         readDevicesInUse();
@@ -532,6 +536,7 @@ void VoicemeeterBackend::startAudio()
     const auto mode = vmr::modeInputInsert | vmr::modeOutputInsert;
     const auto result = api->audioCallbackRegister (mode, &VoicemeeterBackend::audioCallback, this, client);
     callbackRegistered = result == 0;
+    streamBroken.store (true, std::memory_order_relaxed);
     if (callbackRegistered)
         api->audioCallbackStart();
 
@@ -566,6 +571,7 @@ void VoicemeeterBackend::superviseAudio()
     // Changement de périphérique ou de fréquence : l'API demande de relancer le flux.
     if (audioChanged.exchange (false) && callbackRegistered)
     {
+        devicesChanged = true;
         api->audioCallbackStart();
         lastAudioStart = now;
     }
@@ -704,8 +710,21 @@ void VoicemeeterBackend::readTiming()
     knownTiming = t;
 }
 
+void VoicemeeterBackend::refreshDevices()
+{
+    // Dresser la liste interroge tous les pilotes de son : le faire à chaque réglage touché peut faire craquer
+    // certains d'entre eux. On ne la relit donc que si une carte a changé, ou pendant que quelqu'un la regarde.
+    const auto now = Clock::now();
+    if (! devicesChanged && now - lastDeviceRead < kDevicePeriod)
+        return;
+    const bool watched = devicesWatched.exchange (false, std::memory_order_relaxed);
+    if (std::exchange (devicesChanged, false) || watched)
+        readDevices();
+}
+
 void VoicemeeterBackend::readDevices()
 {
+    lastDeviceRead = Clock::now();
     std::vector<AudioDevice> found;
     const auto enumerate = [&found] (bool input, vmr::Long count, auto describe)
     {
@@ -749,10 +768,17 @@ void VoicemeeterBackend::readDevicesInUse()
     const std::scoped_lock lock (mutex);
     if (! pendingDevices.empty()) // choisi pendant la lecture
         return;
+    const auto update = [this] (bool isInput, size_t index, DevicePath& path, const std::string& name)
+    {
+        const bool isNew = path.name != name && ! name.empty();
+        path = findPath (isInput, index, name);
+        if (isNew && std::all_of (path.choices.begin(), path.choices.end(), [] (const auto& id) { return id.empty(); }))
+            devicesChanged = true; // carte branchée depuis la dernière liste
+    };
     for (size_t i = 0; i < inputs.size(); ++i)
-        used.inputs[i] = findPath (true, i, inputs[i]);
+        update (true, i, used.inputs[i], inputs[i]);
     for (size_t b = 0; b < outputs.size(); ++b)
-        used.outputs[b] = findPath (false, b, outputs[b]);
+        update (false, b, used.outputs[b], outputs[b]);
 }
 
 // L'API donne le nom du périphérique en service, pas son pilote. On le déduit de la liste des périphériques ; si
@@ -837,14 +863,19 @@ void VoicemeeterBackend::handleAudio (vmr::Long command, void* data) noexcept
 {
     if (command == vmr::change)
     {
+        streamBroken.store (true, std::memory_order_relaxed);
         audioChanged.store (true); // relance faite par le thread de scrutation, jamais ici
         return;
     }
     if (command != vmr::bufferIn && command != vmr::bufferOut)
         return;
 
+    priority::claimAudioThread();
+    const auto start = Clock::now();
     auto& buffer = *static_cast<vmr::AudioBuffer*> (data);
     const int n = buffer.numSamples;
+    if (command == vmr::bufferIn)
+        watchPace (start, n, buffer.sampleRate);
 
     // Tous les canaux sont d'abord recopiés : l'insert doit toujours produire un signal, y compris
     // sur les canaux 3 à 8 (7.1) que la console, stéréo, ne traite pas.
@@ -862,14 +893,28 @@ void VoicemeeterBackend::handleAudio (vmr::Long command, void* data) noexcept
         audioBlocks.fetch_add (1, std::memory_order_relaxed);
         stripsDone = false;
     }
-    if (console == nullptr || edition == nullptr || n > kMaxBlock)
-        return;
+    if (console != nullptr && edition != nullptr && n <= kMaxBlock)
+    {
+        const ScopedNoDenormals noDenormals;
+        if (command == vmr::bufferIn && count >= edition->inputChannels)
+            processInputs (buffer, *edition, *console);
+        else if (command == vmr::bufferOut && count >= edition->outputChannels)
+            processOutputs (buffer, *edition, *console);
+    }
+    blockWork += Clock::now() - start;
+}
 
-    const ScopedNoDenormals noDenormals;
-    if (command == vmr::bufferIn && count >= edition->inputChannels)
-        processInputs (buffer, *edition, *console);
-    else if (command == vmr::bufferOut && count >= edition->outputChannels)
-        processOutputs (buffer, *edition, *console);
+// L'API ne dit pas quand le son décroche. Deux signes l'indiquent : nous avons mis plus de temps que le bloc n'en
+// dure, ou le bloc suivant s'est fait attendre bien au-delà de l'irrégularité normale des pilotes.
+void VoicemeeterBackend::watchPace (Clock::time_point now, int numSamples, int sampleRate) noexcept
+{
+    const auto work = std::exchange (blockWork, {});
+    const auto gap  = now - std::exchange (lastBlockStart, now);
+    const auto length = std::exchange (blockLength, std::chrono::duration_cast<Clock::duration> (std::chrono::duration<double> ((double) numSamples / std::max (1, sampleRate))));
+    if (streamBroken.exchange (false, std::memory_order_relaxed) || length == Clock::duration {})
+        return; // premier bloc, ou moteur relancé
+    if (work > length || (gap > 2 * length + kDriverJitter && gap < kPause))
+        dropouts.fetch_add (1, std::memory_order_relaxed);
 }
 
 void VoicemeeterBackend::processInputs (vmr::AudioBuffer& buffer, const VoicemeeterLayout& edition, IRouterAudioProcessor& console) noexcept

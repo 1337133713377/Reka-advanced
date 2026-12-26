@@ -106,7 +106,7 @@ Long describe (const FakeVoicemeeter::Devices& devices, Long index, Long* type, 
     copyText ("", id);
     return 0;
 }
-Long C1202_VMR_CALL outputCount() { return (Long) self().outputDevices.size(); }
+Long C1202_VMR_CALL outputCount() { ++self().deviceLists; return (Long) self().outputDevices.size(); }
 Long C1202_VMR_CALL outputDevice (Long i, Long* type, char16_t* name, char16_t* id) { return describe (self().outputDevices, i, type, name, id); }
 Long C1202_VMR_CALL inputCount() { return (Long) self().inputDevices.size(); }
 Long C1202_VMR_CALL inputDevice (Long i, Long* type, char16_t* name, char16_t* id) { return describe (self().inputDevices, i, type, name, id); }

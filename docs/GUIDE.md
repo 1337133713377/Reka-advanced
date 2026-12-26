@@ -406,7 +406,7 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 ### Sous Windows
 1. Cliquez sur les **millisecondes** à côté de A1, A2 ou A3.
 2. Cliquez sur **RETARD AU MINIMUM**. Le son se coupe un instant, c'est normal.
-3. **Ça craque ?** Décochez « swift », puis passez à **ÉQUILIBRÉ 256**, puis à **SÛR 512**.
+3. **Ça craque ?** Cliquez sur **LE SON CRAQUE ?**, dans la même fenêtre. Chaque clic allonge les tampons d'un cran.
 
 | Réglage | À savoir |
 |---|---|
@@ -612,12 +612,22 @@ seul : voir [Linux](#mettre-à-jour).
 
 | Symptôme | Quoi faire |
 |---|---|
-| Craquements | tampon plus long : ÉQUILIBRÉ ou SÛR sous Windows, `PIPEWIRE_LATENCY=1024/48000 RekaAdvanced` sous Linux ; puis retirez les effets gourmands |
+| Craquements | [le son craque](#le-son-craque) |
 | Sifflement qui monte | larsen : F12, puis éteignez A1 sur la voie du micro |
 | Vos amis s'entendent parler | éteignez **B1** sur la voie qui reçoit Discord |
 | Vos amis ne vous entendent pas | **B1** allumé sur la voie du micro ; dans Discord, le micro doit être la sortie B1 |
 | Un plugin siffle ou sature | **SANS EFFETS**, puis rallumez-les un à un |
 | Voix en retard | [entendre sa voix sans retard](#entendre-sa-voix-sans-retard) |
+
+### Le son craque
+
+La console compte les **décrochages** en bas à droite, et propose **Stabiliser** quand il y en a plusieurs de suite.
+
+1. **Sous Windows**, *Réglages > Retour de la voix et délais...*, puis **LE SON CRAQUE ?** Recliquez si ça craque encore. En ASIO, allongez
+   plutôt le tampon dans le panneau de votre carte son. **Sous Linux** : `PIPEWIRE_LATENCY=1024/48000 RekaAdvanced`.
+2. **Le compteur monte** : l'ordinateur ne suit pas. Dans *Rack détaillé*, retirez l'effet dont le CPU est le plus haut.
+3. **Le compteur ne bouge pas** : le défaut vient d'ailleurs. Appuyez sur **SANS EFFETS** ; si le bruit s'arrête, un effet en est la cause.
+   Sinon, essayez un autre port USB, sans multiprise, et réglez Windows et Voicemeeter sur la même fréquence, par exemple 48 000 Hz.
 
 ### Plugins et fichiers .reka
 
@@ -664,7 +674,7 @@ seul : voir [Linux](#mettre-à-jour).
 - Aux platines, changer la vitesse change aussi la hauteur du son, comme sur un vinyle.
 - **+48 V** n'est qu'un témoin : l'alimentation du micro se commute sur votre carte son.
 - Sous Linux, JACK seul fonctionne, mais sans entrées virtuelles visibles par les autres applications.
-- Version 0.0.1 : la partie Voicemeeter est testée contre un simulateur, et reste à éprouver sur de vraies machines.
+- La partie Voicemeeter est testée contre un simulateur, et reste à éprouver sur de vraies machines.
 
 Pour aller plus loin : [compilation et options](BUILD.md) · [fonctionnement interne](ARCHITECTURE.md) · [compromis techniques](COMPROMIS.md) ·
 [interface en détail](UI_SPEC.md) · [plan de tests](TEST_PLAN.md)
