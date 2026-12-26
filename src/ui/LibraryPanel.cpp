@@ -231,7 +231,7 @@ void LibraryPanel::showDetails()
                     lines.add (utf8 ("   • ") + utf8 (e.label()) + (e.alias.empty() ? juce::String() : "  (" + utf8 (e.name) + ")") + utf8 (e.enabled ? "" : "  — contourné"));
             }
             if (item->contents.empty() && entries.at (utf8 (item->path)).problem.isEmpty())
-                lines.add (utf8 ("Aucun effet dans ce fichier."));
+                lines.add (utf8 (doc.isScene ? "Toute la console, sans aucun VST." : "Aucun effet dans ce fichier."));
         }
     }
     if (const auto text = lines.joinIntoString ("\n"); details.getText() != text)
@@ -347,7 +347,7 @@ void LibraryPanel::paintCell (juce::Graphics& g, int row, int column, int w, int
             g.drawText (kindName (item->kind), tag, juce::Justification::centred);
             break;
         }
-        case makerColumn:  g.drawText (item->isChain() && item->status != Status::blocked ? juce::String (item->contents.size()) + (item->contents.size() < 2 ? " effet" : " effets") : utf8 (item->maker), area, juce::Justification::centredLeft, true); break;
+        case makerColumn:  g.drawText (item->isChain() && item->status != Status::blocked ? juce::String (item->contents.size()) + (item->scene ? " VST" : item->contents.size() < 2 ? " effet" : " effets") : utf8 (item->maker), area, juce::Justification::centredLeft, true); break;
         case dateColumn:   g.drawText (dateText (item->modified, "%d/%m/%Y"), area, juce::Justification::centredLeft, true); break;
         case folderColumn: g.drawText (utf8 (folderOf (item->path)), area, juce::Justification::centredLeft, true); break;
         default: break;
