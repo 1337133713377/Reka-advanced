@@ -6,8 +6,9 @@ Tout pour installer la console et s'en servir, du premier lancement au set DJ. P
 
 - **Installer** : [Linux](#installer-sous-linux) · [Windows](#installer-sous-windows)
 - **Commencer** : [premier lancement](#premier-lancement) · [comprendre en deux minutes](#comprendre-en-deux-minutes) · [recettes](#recettes)
-- **Tout utiliser** : [mixeur](#le-mixeur) · [effets et VST](#effets-et-vst) · [retour de la voix](#entendre-sa-voix-sans-retard) ·
-  [correction du casque](#corriger-le-son-du-casque) · [platines DJ](#platines-dj) · [studio](#studio) · [scènes et fichiers](#scènes-et-fichiers) · [mises à jour](#mises-à-jour)
+- **Tout utiliser** : [mixeur](#le-mixeur) · [effets et VST](#effets-et-vst) · [bibliothèque](#bibliothèque) ·
+  [fichiers .reka](#ouvrir-un-fichier-reka) · [retour de la voix](#entendre-sa-voix-sans-retard) ·
+  [correction du casque](#corriger-le-son-du-casque) · [platines DJ](#platines-dj) · [studio](#studio) · [thèmes](#thèmes) · [scènes et fichiers](#scènes-et-fichiers) · [mises à jour](#mises-à-jour)
 - **Au besoin** : [raccourcis](#raccourcis) · [dépannage](#dépannage) · [ce que la console ne fait pas](#ce-que-la-console-ne-fait-pas)
 
 ---
@@ -136,6 +137,7 @@ sudo rm -f /usr/local/bin/Mixeur2027 /usr/local/share/applications/mixeur2027.de
 ```bash
 sudo rm -f /usr/local/bin/RekaAdvanced /usr/local/share/applications/reka-advanced.desktop \
   /usr/local/share/icons/hicolor/512x512/apps/reka-advanced.png
+sudo rm -rf /usr/local/share/doc/reka-advanced
 ```
 
 Vos réglages restent dans `~/.config/RekaAdvanced` ; supprimez ce dossier pour repartir de zéro.
@@ -183,7 +185,7 @@ passe ; *Réglages > Vidéo au démarrage* la retire.
 
 1. **L'assistant** s'affiche tant que le moteur audio n'est pas prêt. Il montre ce qui bloque, avec un bouton quand il peut le réparer.
    Il disparaît seul. Un clic sur la barre d'état, en bas, le rouvre.
-2. **Choisissez vos appareils** : *Réglages > Périphériques et plugins...*
+2. **Choisissez vos appareils** : *Réglages > Périphériques...*
    - **Entrée 1** : votre micro.
    - **A1** : votre casque ou vos enceintes. A1 est la sortie principale.
    - Sous Linux, « Automatique » suit le micro et la sortie par défaut du système.
@@ -330,12 +332,68 @@ GATED REV, FLANGER+REV, VOCAL ECHO.
 
 Sur Fedora et openSUSE, `lib64` remplace `lib` dès que `/usr/lib64/vst3` existe. Dans le doute, `~/.vst3` marche partout.
 
-Pour un autre dossier : *Réglages > Périphériques et plugins... > Ajouter un dossier...*, puis **Analyser les plugins**. Un plugin qui plante pendant
-l'analyse est mis de côté avec la raison, sans faire tomber la console.
+Pour un autre dossier, ou tout l'ordinateur : la [bibliothèque](#bibliothèque).
 
 - Sous Linux, il faut la **version Linux** du plugin : un VST de Windows ne s'y charge pas.
 - Les VST2 (`.dll` seuls) et les plugins 32 bits ne sont pas pris en charge dans les versions fournies.
 - Une **ligne rouge** signale un plugin absent ou en panne ; laissez la souris dessus pour lire pourquoi.
+
+---
+
+## Bibliothèque
+
+Tous vos plugins et toutes vos chaînes d'effets REKA, au même endroit. Bouton **Bibliothèque** en haut, ou **Ctrl+L**.
+
+![Bibliothèque](images/bibliotheque.png)
+
+### Analyser
+
+1. **Ajouter un dossier...**, autant de fois qu'il faut, ou déposez des dossiers dans la liste. La croix en retire un. Aucun dossier : tout
+   l'ordinateur est analysé, comme en cochant **Scanner tout le PC**.
+2. **ANALYSER**, ou F5. La barre, le nombre d'éléments trouvés, le chemin lu et le temps écoulé suivent en direct.
+3. **ANNULER**, ou Échap, arrête l'analyse. Ce qui est déjà trouvé reste.
+
+La console joue pendant ce temps, et vous pouvez fermer la fenêtre : un message annonce la fin.
+
+- **Rapide** : seuls les fichiers nouveaux ou modifiés sont ouverts. La première analyse d'un gros disque prend quelques secondes à quelques
+  minutes, selon le disque et le nombre de plugins ; les suivantes, bien moins.
+- **Tout le PC** : disques internes et externes, pas les lecteurs réseau. Windows, la corbeille, les caches, `.git` et `node_modules` sont
+  passés, puisqu'on n'y trouve jamais de plugin. Un plugin rangé dans un tel endroit se trouve en ajoutant son dossier.
+- **Dossiers interdits et raccourcis brisés** : comptés sous la barre, puis passés.
+- **Plugin en panne** : point rouge et raison à droite. **Réessayer**, en bas, ouvre à nouveau tous ceux qui ont échoué.
+
+### Chercher et utiliser
+
+| Geste | Effet |
+|---|---|
+| Taper dans la recherche | nom, éditeur, dossier, ou effet contenu dans une chaîne ; les accents ne comptent pas |
+| VST3, VST2, .reka, .rekafx | afficher ou cacher ce type |
+| Tous les dossiers | n'en garder qu'un |
+| Clic sur un titre de colonne | trier |
+| Double-clic, Entrée | ajouter le plugin à une voie, ou ouvrir la chaîne |
+| Clic droit | ajouter, ouvrir le dossier, copier le chemin |
+
+Point jaune : la chaîne contient des effets que vous n'avez pas. Point rouge : le fichier est inutilisable.
+
+---
+
+## Ouvrir un fichier .reka
+
+[REKA](https://github.com/1337133713377/reka) enregistre toute sa console dans un `.reka`, et la chaîne d'effets d'une entrée dans un `.rekafx`.
+REKA Advanced en reprend les chaînes d'effets : l'ordre, les bypass, les surnoms et les réglages de chaque plugin.
+
+![Charger une chaîne](images/chaine.png)
+
+1. **Ouvrez-le** : double-clic dans la [bibliothèque](#bibliothèque), **Ouvrir un fichier...** (Ctrl+O dans la bibliothèque), ou déposez-le sur la fenêtre.
+2. **Choisissez la voie** de chaque chaîne, ou « Ne pas charger ». Vert : prêt. Gris : contourné. Rouge : absent de cet ordinateur.
+3. **Remplacer les effets déjà en place** : décochez pour ajouter à la suite.
+4. **CHARGER**. Un message confirme, avec un bouton **Annuler** pour revenir à ce que vous aviez.
+
+- Un plugin **absent** garde sa place et ses réglages. Installez-le, analysez : il se charge tout seul.
+- Les fichiers que REKA enregistre avec **REAPER** ou **Equalizer APO** s'ouvrent aussi, sans les réglages dans le second cas. Les effets
+  propres à REAPER (JS, CLAP) et les instruments sont signalés et laissés de côté. Avec **FL Studio**, REKA ne joint pas les effets au fichier.
+- Un **VST2** ne se charge que si l'application a été compilée avec lui ; sinon il reste rouge.
+- Les niveaux, les sorties et les volumes de REKA ne sont pas repris : seulement les effets.
 
 ---
 
@@ -452,6 +510,23 @@ enregistrez **L MIX R** sur une piste.
 
 ---
 
+## Thèmes
+
+*Réglages > Apparence et thèmes...* Un clic change toute l'application aussitôt, sans rien couper. Le choix revient à chaque ouverture.
+
+![Les six thèmes](images/themes.png)
+
+| Thème | Pour |
+|---|---|
+| **Studio sombre** | la pénombre ; celui d'origine |
+| **Clair net** | le plein jour |
+| **Minuit cyber** | la scène et les sets |
+| **Studio analogique** | bois, cuivre et ambre |
+| **Nord** | des tons froids et doux |
+| **Contraste élevé** | lire sans effort |
+
+---
+
 ## Scènes et fichiers
 
 Une **scène** garde toute la console : niveaux, sorties, effets et réglages des plugins. Menu en haut à gauche, ou Ctrl+S et Ctrl+O. Une scène s'ouvre aussi
@@ -491,8 +566,22 @@ seul : voir [Linux](#mettre-à-jour).
 | Partout | |
 |---|---|
 | **F12** | couper ou remettre tout le son |
+| Ctrl+L | bibliothèque |
+| Ctrl+, | réglages |
 | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Maj+S | scène : nouvelle, ouvrir, enregistrer, enregistrer sous |
 | Tab | passer d'une commande à l'autre |
+
+| Bibliothèque | |
+|---|---|
+| Ctrl+F | chercher |
+| F5 | analyser |
+| Échap | annuler l'analyse, ou effacer la recherche |
+| Haut, Bas, Entrée | choisir, utiliser |
+| Ctrl+O | ouvrir un fichier `.reka` ou `.rekafx` |
+
+| Réglages | |
+|---|---|
+| Ctrl+Tab, Ctrl+Maj+Tab | page suivante, précédente |
 
 | Studio | |
 |---|---|
@@ -514,7 +603,7 @@ seul : voir [Linux](#mettre-à-jour).
 
 ### On n'entend rien
 1. **COUPER TOUT** est-il allumé ? Appuyez sur F12.
-2. L'afficheur de la voie bouge-t-il ? Sinon, vérifiez l'entrée dans *Réglages > Périphériques et plugins...*
+2. L'afficheur de la voie bouge-t-il ? Sinon, vérifiez l'entrée dans *Réglages > Périphériques...*
 3. **A1** est-il allumé sur la voie, son fader levé, et aucune autre voie en **SOLO** ?
 4. **A1** a-t-il un appareil, et n'est-il pas coupé par **M**, dans SORTIES ?
 5. *Réglages > Diagnostic du moteur audio...* dit ce qui manque.
@@ -529,6 +618,16 @@ seul : voir [Linux](#mettre-à-jour).
 | Vos amis ne vous entendent pas | **B1** allumé sur la voie du micro ; dans Discord, le micro doit être la sortie B1 |
 | Un plugin siffle ou sature | **SANS EFFETS**, puis rallumez-les un à un |
 | Voix en retard | [entendre sa voix sans retard](#entendre-sa-voix-sans-retard) |
+
+### Plugins et fichiers .reka
+
+| Symptôme | Quoi faire |
+|---|---|
+| Un plugin n'apparaît pas | dans la [bibliothèque](#bibliothèque), ajoutez son dossier et analysez ; vérifiez qu'aucun filtre n'est éteint |
+| Il apparaît avec un point rouge | lisez la raison à droite, réinstallez-le, puis **Réessayer** |
+| Un `.dll` n'apparaît pas | il n'est pas un VST2, ou il est en 32 bits |
+| « Ce fichier de REKA est abîmé » | il est incomplet : reprenez l'original |
+| Une chaîne faite avec Equalizer APO s'ouvre sans ses réglages | Equalizer APO ne les donne pas : réglez les effets, puis enregistrez une scène |
 
 ### Sous Windows
 
@@ -561,6 +660,7 @@ seul : voir [Linux](#mettre-à-jour).
 ## Ce que la console ne fait pas
 
 - Pas de MIDI, ni d'instruments virtuels, ni de contrôleur DJ.
+- Les `.reka` et `.rekafx` se lisent, mais ne s'écrivent pas : enregistrez une scène.
 - Aux platines, changer la vitesse change aussi la hauteur du son, comme sur un vinyle.
 - **+48 V** n'est qu'un témoin : l'alimentation du micro se commute sur votre carte son.
 - Sous Linux, JACK seul fonctionne, mais sans entrées virtuelles visibles par les autres applications.

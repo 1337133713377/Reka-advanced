@@ -8,19 +8,24 @@ chaque envoi.
 | Suite | Vérifie | Windows | Linux |
 |---|---|:-:|:-:|
 | `unit.scene` | aller-retour JSON exact, fichiers abîmés ou incomplets, valeurs hors plage, accents | ✓ | ✓ |
+| `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés | ✓ | ✓ |
+| `unit.scan` | dossiers écartés, liens brisés et en boucle, dossiers interdits, raccourcis Windows, en-têtes des plugins, annulation, mémoire des fichiers déjà vus | ✓ | ✓ |
+| `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés | ✓ | ✓ |
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic | ✓ | ✓ |
 | `unit.eq` | profils AutoEq, Equalizer APO et REW, refus expliqués, son conforme à la courbe, fondu sans clic, sortie seule corrigée ; recherche, liste gardée, hors ligne, avec un **faux réseau** | ✓ | ✓ |
 | `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio | ✓ | ✓ |
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse, chaîne chargée puis annulée | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu ; vidéo d'ouverture : images, son, durée, fichier abîmé | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
 | `unit.update` | description des mises à jour, refus de celles qui sont abîmées ou mènent ailleurs | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT ; son de l'ouverture hors de la console | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
+| `integration.Scanner` | vraie analyse : plugins bon, planteur et figé, seconde passe sans rien rouvrir, annulation, fichiers effacés ou modifiés, catalogue gardé | ✓ | ✓ |
+| `integration.Chains` | `.reka` ouvert puis chargé dans un vrai plugin VST3, réglages retrouvés, plugin absent gardé en place | ✓ | ✓ |
 | `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
@@ -100,6 +105,10 @@ faux Voicemeeter.
 | P6 | Tuer l'application pendant l'utilisation, relancer | la session revient sans plugins et propose de les recharger |
 | P7 | Glisser un plugin d'une colonne à l'autre, fenêtre ouverte, pendant la lecture ; puis avec Ctrl | il suit avec ses réglages ; la copie est indépendante ; pas de coupure |
 | P8 | Supprimer `plugins.xml` du dossier de réglages, relancer avec une session contenant un plugin | rouge pendant l'analyse, puis vert sans intervention |
+| P9 | Bibliothèque : « Scanner tout le PC » pendant la lecture d'un morceau, annuler, relancer | pas de coupure ; l'annulation répond aussitôt ; la seconde analyse est bien plus courte |
+| P10 | Ouvrir un `.reka` enregistré sur ce PC par REKA, puis Annuler | mêmes effets, mêmes réglages ; l'annulation rend la console d'avant |
+| P11 | Déposer un `.rekafx` sur la fenêtre, et un dossier dans la liste de la bibliothèque | la chaîne s'ouvre ; le dossier s'ajoute |
+| P12 | Passer les six thèmes, une fenêtre de plugin et une plaque détachée ouvertes, puis relancer | tout change aussitôt, le choix est retrouvé |
 
 ## 5. Studio et platines, avec une vraie carte son
 

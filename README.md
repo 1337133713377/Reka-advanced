@@ -18,6 +18,10 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 - **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes JSON.
 - **VST dans chaque colonne** : voies, retour USB, quatre bus d'effets et master. Les effets
   s'ajoutent, se glissent d'une colonne à l'autre, en série ou en parallèle, latence compensée.
+- **Bibliothèque** : tous vos VST et toutes vos chaînes REKA, trouvés en un instant dans vos dossiers ou sur tout le PC,
+  avec recherche immédiate.
+- **Fichiers `.reka` et `.rekafx`** : les chaînes d'effets de [REKA](https://github.com/1337133713377/reka) s'ouvrent
+  ici, plugins et réglages compris.
 - **Studio** : pistes, clips, enregistrement, automation et export, à la manière d'un Cubase simplifié.
 - **Platines DJ** : deux platines avec tempo détecté, synchro, boucles, repères et effets, à la manière
   de Virtual DJ.
@@ -27,7 +31,55 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
   [AutoEq](https://github.com/jaakkopasanen/AutoEq), appliquée à la sortie de votre choix.
 - **Le mélangeur toujours là** : à côté du studio et des platines, il reste affiché avec son bouton
   COUPER TOUT. Changer de vue n'arrête rien de ce qui joue.
+- **Six thèmes** : sombre, clair, néon, bois, nordique ou à fort contraste, appliqués d'un clic à toute l'application.
 - **Toujours à jour** : une nouvelle version est signalée en bas à droite, et s'installe d'un clic.
+
+[Installer](#installer) · [Bibliothèque](#trouver-ses-vst) · [Fichiers .reka](#ouvrir-un-fichier-reka) · [Thèmes](#thèmes) ·
+[Studio](#studio) · [Platines DJ](#platines-dj) · [Raccourcis](#raccourcis) · [Compiler](#compiler) · [Documentation](#documentation) · [Licence](#licence)
+
+## Trouver ses VST
+
+![Bibliothèque](docs/images/bibliotheque.png)
+
+Bouton **Bibliothèque**, ou **Ctrl+L**.
+
+1. **Où chercher.** Ajoutez un ou plusieurs dossiers, avec le bouton ou en les déposant dans la liste. Sans dossier, ou si vous
+   cochez **Scanner tout le PC**, tous les disques de l'ordinateur sont parcourus.
+2. **ANALYSER** (F5). La progression, le nombre d'éléments trouvés, le chemin en cours de lecture et le temps écoulé s'affichent
+   en direct. **ANNULER** arrête tout, et garde ce qui est déjà trouvé. La console continue de jouer pendant ce temps.
+3. **Chercher.** Tapez un nom, un éditeur, un dossier, ou un effet contenu dans une chaîne. Les boutons VST3, VST2, .reka et
+   .rekafx filtrent par type, le menu par dossier, et un clic sur une colonne trie.
+4. **Utiliser.** Double-clic ou Entrée : un plugin rejoint la voie de votre choix, une chaîne s'ouvre.
+
+| | |
+|---|---|
+| **Vitesse** | plusieurs dossiers lus à la fois, sans ouvrir ce qui n'est pas un plugin. Les dossiers habituels des plugins sont lus à chaque démarrage |
+| **Déjà vu** | un fichier inchangé n'est jamais rouvert : seuls les nouveaux et les modifiés sont vérifiés |
+| **Laissés de côté** | Windows, WinSxS, corbeille, `node_modules`, `.git`, caches et dossiers temporaires |
+| **Dossier interdit, raccourci brisé** | compté, puis passé. L'analyse continue |
+| **Plugin en panne** | chaque plugin est ouvert dans un programme à part : s'il plante ou se fige, il apparaît en rouge avec la raison, et **Réessayer** lui redonne sa chance |
+
+## Ouvrir un fichier .reka
+
+![Charger une chaîne](docs/images/chaine.png)
+
+Un `.reka` est une sauvegarde complète de REKA, un `.rekafx` la chaîne d'effets d'une seule entrée. La bibliothèque les trouve
+comme les VST, et montre leur date, leur version et les effets qu'ils contiennent.
+
+- **Ouvrir** : double-clic dans la bibliothèque, **Ctrl+O** dans la bibliothèque, ou déposez le fichier sur la fenêtre.
+- **Choisir** : chaque entrée du fichier propose sa voie, changez-la ou laissez-la de côté. Décochez **Remplacer les effets déjà en
+  place** pour ajouter la chaîne à la suite.
+- **CHARGER** : ordre, bypass, surnoms et réglages des plugins sont rétablis. **Annuler** revient en arrière.
+
+Un plugin absent garde sa place et ses réglages, et se charge dès qu'il est installé. Les fichiers enregistrés par REKA avec
+REAPER ou Equalizer APO s'ouvrent aussi ; les effets propres à ces logiciels, eux, sont signalés et laissés de côté.
+REKA Advanced lit ces fichiers mais ne les écrit pas : ses propres réglages s'enregistrent dans une scène.
+
+## Thèmes
+
+![Les six thèmes](docs/images/themes.png)
+
+*Réglages > Apparence et thèmes...* Un clic applique le thème à toute l'application ; il est enregistré et revient à chaque ouverture.
 
 ## Studio
 
@@ -90,10 +142,44 @@ sudo cmake --install build --component reka-advanced
 RekaAdvanced
 ```
 
+Pour qui préfère ne rien compiler, le [programme tout prêt](docs/GUIDE.md#sans-compiler).
+
 ### Windows
 
 Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), redémarrez, puis lancez
 [`RekaAdvanced.exe`](https://github.com/1337133713377/Reka-advanced/releases/download/build-latest/RekaAdvanced.exe) : [le détail](docs/GUIDE.md#installer-sous-windows).
+
+## Raccourcis
+
+| | |
+|---|---|
+| **F12** | couper ou remettre tout le son |
+| Ctrl+L · Ctrl+, | bibliothèque · réglages |
+| Ctrl+N · Ctrl+O · Ctrl+S · Ctrl+Maj+S | scène : nouvelle, ouvrir, enregistrer, enregistrer sous |
+| Dans la bibliothèque | Ctrl+F chercher · F5 analyser · Ctrl+O ouvrir un fichier · flèches et Entrée · Échap annuler ou effacer la recherche |
+
+Ceux du studio et des platines sont dans [le guide](docs/GUIDE.md#raccourcis).
+
+## Compiler
+
+C++20, CMake 3.24 ou plus récent, et Visual Studio 2022 sous Windows ou GCC 12 sous Linux.
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release     # Windows : cmake -S . -B build -A x64
+cmake --build build                                         # Windows : ajoutez --config Release
+ctest --test-dir build --output-on-failure                  # Windows : ajoutez -C Release
+./build/src/app/RekaAdvanced_artefacts/Release/RekaAdvanced --demo   # sans Voicemeeter ni serveur audio
+```
+
+| Dépendance | Version | D'où |
+|---|---|---|
+| [JUCE](https://github.com/juce-framework/JUCE) | 9.0.7 | téléchargée par CMake |
+| [nlohmann/json](https://github.com/nlohmann/json) | 3.11.3 | téléchargée par CMake |
+| [doctest](https://github.com/doctest/doctest) | 2.4.12 | téléchargée par CMake, pour les tests seulement |
+| [PL_MPEG](https://github.com/phoboslab/pl_mpeg) | copie dans `third_party` | fournie |
+| PipeWire, JACK, ALSA, X11, FreeType, Fontconfig, libcurl | celles du système | Linux : paquets de la section [Installer](#linux) |
+
+Options, dépannage et compilation hors ligne : [BUILD.md](docs/BUILD.md).
 
 ## Documentation
 
@@ -101,7 +187,7 @@ Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), red
 |---|---|
 | [**GUIDE.md**](docs/GUIDE.md) | **installer et utiliser la console, de A à Z** |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | trajet du signal, threads, moteurs de routage, arborescence, scènes |
-| [COMPROMIS.md](docs/COMPROMIS.md) | licences JUCE et VST2, X11 et Wayland, latence, écarts avec la console |
+| [COMPROMIS.md](docs/COMPROMIS.md) | licences de JUCE et du VST2, X11 et Wayland, latence, écarts avec la console |
 | [UI_SPEC.md](docs/UI_SPEC.md) | composants et gestes |
 | [BUILD.md](docs/BUILD.md) | compilation, options, dépannage de développement |
 | [TEST_PLAN.md](docs/TEST_PLAN.md) | tests automatiques et vérifications à faire sur de vraies machines |
@@ -112,10 +198,21 @@ Version 0.0.1. Le studio et les platines sont testés avec le moteur simulé et 
 essayer avec de vraies cartes son. La logique Voicemeeter, Banana et Potato, est testée contre un simulateur, **pas encore
 contre un vrai Voicemeeter** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
 
-## Licence et marques
+## Licence
 
-Aucune licence n'est encore choisie pour ce dépôt ; JUCE impose l'AGPLv3 ou une licence commerciale
-(voir [COMPROMIS.md](docs/COMPROMIS.md)).
+REKA Advanced suit la même licence que [REKA](https://github.com/1337133713377/reka) : il est **gratuit à utiliser**, même pour un
+stream monétisé, mais il **n'est pas open source**. © 2026 Regrettable et Zerka, tous droits réservés.
+
+- ✅ Télécharger REKA Advanced depuis les [releases officielles](https://github.com/1337133713377/Reka-advanced/releases), lire le code, le compiler
+  pour soi, proposer une pull request, partager ses scènes, ses `.reka` et ses `.rekafx`.
+- ❌ Reprendre le code, l'interface, les thèmes ou le nom dans un autre logiciel, ou redistribuer REKA Advanced (modifié ou
+  non) ailleurs.
+
+Le texte complet est dans [LICENSE](LICENSE), celui des composants tiers dans [LICENCES-TIERCES.md](LICENCES-TIERCES.md). L'application les
+affiche aussi : *Réglages > À propos et licence...* Pour une autorisation, ouvrez une [issue](https://github.com/1337133713377/Reka-advanced/issues).
+Il n'y a ni compte, ni clé d'activation.
+
+### Composants et marques
 
 Les profils de casque viennent d'[AutoEq](https://github.com/jaakkopasanen/AutoEq) (licence MIT), téléchargés à
 la demande et non fournis ici.
