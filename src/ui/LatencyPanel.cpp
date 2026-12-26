@@ -34,7 +34,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     setUp (hint, 13.0f, false, colour::silkscreen);
     hint.setJustificationType (juce::Justification::topLeft);
     hint.setMinimumHorizontalScale (1.0f); // à la ligne plutôt que resserré
-    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &swift, &exclusive })
+    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive })
         addAndMakeVisible (child);
     minimise.setTooltip (utf8 ("D'un coup : aucun délai, tampons au plus court, micros et sorties par WDM plutôt que MME"));
     setTinted (minimise, colour::confirm);
@@ -47,6 +47,13 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     removeDelays.setTooltip (utf8 ("Remet à zéro le délai de toutes les sorties, y compris celui que cache leur égaliseur"));
     setTinted (removeDelays, colour::danger);
     removeDelays.onClick = [this] { change ([] (EngineTiming& t) { t.removeDelays(); }); };
+
+    steady.setTooltip (utf8 ("Un cran de plus contre les craquements : sans le mode swift, et des tampons plus longs. Recliquez si le son craque encore."));
+    steady.onClick = [this]
+    {
+        console.steadySound();
+        refresh();
+    };
 
     const auto addDevice = [this] (Device& row, bool isInput, size_t index, const juce::String& name)
     {
@@ -239,6 +246,8 @@ void LatencyPanel::refresh()
         same.setBuffers (kPresets[i]);
         presets[i].setToggleState (same == t, juce::dontSendNotification);
     }
+    auto steadier = t;
+    steady.setEnabled (steadier.steady());
     swift.setToggleState (t.swiftInput, juce::dontSendNotification);
     exclusive.setToggleState (t.exclusiveInput, juce::dontSendNotification);
     say (hint, advice (t, used, heard));
@@ -257,9 +266,9 @@ juce::String LatencyPanel::advice (const EngineTiming& t, const EngineDevices& u
         return utf8 ("Vos effets retardent la voix de ") + formatMs (now.effectsMs) + utf8 (". Dans « Rack détaillé », la latence de chacun est indiquée : écartez le plus lent de la voie du micro.");
     juce::String text;
     if (now.outputMs > 3.0 || now.micMs > 3.0)
-        text = utf8 ("Pour gagner encore, essayez RAPIDE et le mode swift. Si le son craque, revenez d'un cran.");
+        text = utf8 ("Pour gagner encore, essayez RAPIDE et le mode swift. S'il craque, cliquez sur « Le son craque ? ».");
     else
-        text = utf8 ("Tout est au plus court. Si le son craque : décochez swift, puis passez sur ÉQUILIBRÉ.");
+        text = utf8 ("Tout est au plus court. Si le son craque, cliquez sur « Le son craque ? ».");
     const int phones = console.state().master.monitorBus;
     if (phones != A1 && phones != kUnassigned && phones < kNumHardwareBuses)
         text << utf8 (" Branchez le casque sur A1 : c'est la sortie qui donne le rythme aux autres, donc la plus directe.");
@@ -320,6 +329,7 @@ void LatencyPanel::resized()
 
     area.removeFromTop (12);
     bufferTitle = area.removeFromTop (42);
+    steady.setBounds (bufferTitle.removeFromRight (180).withSizeKeepingCentre (180, 26));
     auto line = area.removeFromTop (30);
     const int width = line.getWidth() / (int) presets.size();
     for (auto& p : presets)

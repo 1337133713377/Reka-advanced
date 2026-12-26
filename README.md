@@ -101,7 +101,7 @@ l'autre platine.
 
 Cliquez sur les millisecondes affichées à côté de A1, A2 ou A3, ou Réglages > Retour de la voix et délais.
 RETARD AU MINIMUM fait tout d'un coup : délais à zéro, tampons au plus court, cartes sorties du pilote MME.
-Si le son craque, passez sur ÉQUILIBRÉ. Un tampon de 512 échantillons dure 10,7 ms, et il en faut un pour le
+Si le son craque, cliquez sur **LE SON CRAQUE ?** dans la même fenêtre : les tampons s'allongent d'un cran. Un tampon de 512 échantillons dure 10,7 ms, et il en faut un pour le
 micro et un pour la sortie.
 
 ## Corriger le son du casque
@@ -194,7 +194,7 @@ Options, dépannage et compilation hors ligne : [BUILD.md](docs/BUILD.md).
 
 ## État
 
-Version 0.0.1. Le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
+Les premières versions : le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
 essayer avec de vraies cartes son. La logique Voicemeeter, Banana et Potato, est testée contre un simulateur, **pas encore
 contre un vrai Voicemeeter** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
 

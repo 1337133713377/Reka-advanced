@@ -21,11 +21,13 @@ public:
     int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
     std::string saveState() override;
     bool restoreState (const std::string& base64);
+    bool stateMayHaveChanged() const noexcept override { return changed.load(); }
+    void editorClosed() noexcept { changed.store (true); } // tous les plugins ne signalent pas ce qu'on y a réglé
 
     juce::AudioPluginInstance& instance() noexcept { return *plugin; }
 
 private:
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float) override;
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
     juce::Optional<PositionInfo> getPosition() const override;
 
@@ -33,6 +35,7 @@ private:
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
     std::atomic<int> latency { 0 };
+    std::atomic<bool> changed { true }; // depuis le dernier saveState()
     juce::int64 samplePosition = 0;
     double rate = 48000.0;
 };

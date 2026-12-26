@@ -4,6 +4,7 @@
 #include "RunningProgram.h"
 #include "core/scan/PluginBinary.h"
 #include "core/util/Paths.h"
+#include "core/util/Priority.h"
 
 #include <atomic>
 #include <cstring>
@@ -419,6 +420,7 @@ std::optional<int> PluginScanner::runChildIfRequested (const juce::StringArray& 
         return std::nullopt;
     if (flag + 3 >= arguments.size())
         return 2;
+    priority::stepAside(); // le son joue peut-être déjà
 
    #if JUCE_WINDOWS
     // Un plantage doit rendre la main tout de suite, sans fenêtre « a cessé de fonctionner ».

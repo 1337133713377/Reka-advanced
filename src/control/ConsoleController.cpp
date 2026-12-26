@@ -287,6 +287,15 @@ void ConsoleController::minimiseDelay()
             router.selectDriver (false, (int) b, AudioDriver::wdm);
 }
 
+bool ConsoleController::steadySound()
+{
+    auto t = router.timing();
+    if (! t || ! t->steady())
+        return false;
+    router.setTiming (*t);
+    return true;
+}
+
 void ConsoleController::setOutputEq (int bus, EqSettings eq)
 {
     eq.sanitise();
@@ -294,10 +303,10 @@ void ConsoleController::setOutputEq (int bus, EqSettings eq)
     audio.setOutputEqs (eqs);
 }
 
-ConsoleState ConsoleController::captureScene()
+ConsoleState ConsoleController::captureScene (Capture what)
 {
     for (const auto id : allRacks())
-        captureRack (id);
+        captureRack (id, what);
     auto scene = current;
     if (mutesBefore)
         for (size_t b = 0; b < scene.buses.size(); ++b)
@@ -474,13 +483,14 @@ void ConsoleController::removeSlot (RackId id, size_t position)
     apply();
 }
 
-RackState ConsoleController::captureRack (RackId id)
+RackState ConsoleController::captureRack (RackId id, Capture what)
 {
     auto& rack = editableRack (id);
     const auto& instances = live (id);
     for (size_t i = 0; i < rack.slots.size(); ++i)
         // Un plugin absent de cette machine garde l'état lu dans la scène d'origine.
-        if (rack.slots[i].kind == SlotState::Kind::plugin && instances[i].effect != nullptr)
+        if (rack.slots[i].kind == SlotState::Kind::plugin && instances[i].effect != nullptr
+            && (what == Capture::everything || instances[i].effect->stateMayHaveChanged()))
             rack.slots[i].pluginState = instances[i].effect->saveState();
     return rack;
 }

@@ -76,8 +76,18 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
             p->setValue (0.25f);
     for (int i = 0; i < 4; ++i) // le paramètre passe par le thread audio du plugin
         rack.process (stereo, kBlock);
+    CHECK (effect->stateMayHaveChanged());
     slot.pluginState = effect->saveState();
     CHECK_FALSE (slot.pluginState.empty());
+    CHECK_FALSE (effect->stateMayHaveChanged()); // la sauvegarde automatique le laissera tranquille
+    for (int i = 0; i < 4; ++i)
+        rack.process (stereo, kBlock);
+    CHECK_FALSE (effect->stateMayHaveChanged());
+    for (auto* p : plugin.instance().getParameters())
+        if (p->getName (32) == "Gain")
+            p->setValueNotifyingHost (0.25f);
+    CHECK (effect->stateMayHaveChanged());
+    effect->saveState();
     auto second = host.loadPlugin (slot, error);
     REQUIRE (second != nullptr);
     CHECK (second->saveState() == slot.pluginState);
@@ -91,6 +101,7 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
         windows.show (*effect, "Test");
         windows.close (*effect);
         CHECK_FALSE (windows.isOpen (*effect));
+        CHECK (effect->stateMayHaveChanged());
     }
     else
         MESSAGE ("pas d'écran : fenêtre non testée");

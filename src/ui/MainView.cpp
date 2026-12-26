@@ -223,6 +223,7 @@ void MainView::timerCallback()
         return;
 
     console.pump();
+    watchDropouts();
     if (hasSideMixer())
         sideMixer.refresh();
     else if (settings.mode == MainMode::console)
@@ -255,6 +256,23 @@ void MainView::timerCallback()
     else if (connected && ! wasConnected)
         diagnostic.setVisible (false);
     wasConnected = connected;
+}
+
+// Le son décroche plusieurs fois de suite : on propose le remède, sans rien changer soi-même.
+void MainView::watchDropouts()
+{
+    const auto& s = console.status();
+    if (! dropouts.update (s.state == RouterState::running, s.xruns, juce::Time::getMillisecondCounterHiRes() / 1000.0))
+        return;
+    auto t = console.backend().timing();
+    if (! t || ! t->steady()) // rien à rallonger : le diagnostic et le guide donnent les autres pistes
+        return;
+    notify (Toasts::Kind::warning, utf8 ("Le son décroche. Des tampons plus longs l'évitent, contre quelques millisecondes de retard. Le son sera coupé un instant."), "Stabiliser",
+            [safe = SafePointer (this)]
+            {
+                if (safe != nullptr && safe->console.steadySound())
+                    safe->notify (Toasts::Kind::success, utf8 ("Tampons rallongés. S'il craque encore : Réglages, Retour de la voix et délais."));
+            });
 }
 
 void MainView::show (MainMode mode)

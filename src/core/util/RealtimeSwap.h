@@ -50,6 +50,10 @@ public:
         return current;
     }
 
+    // Thread audio : un nouvel objet attend, et acquire() le prendrait. Permet de choisir le moment du changement.
+    bool hasNext() const noexcept { return retired.load (std::memory_order_acquire) == nullptr && pending.load (std::memory_order_acquire) != nullptr; }
+    T* held() const noexcept { return current; }
+
 private:
     std::atomic<T*> pending { nullptr }, retired { nullptr };
     T* current = nullptr; // n'appartient qu'au thread audio

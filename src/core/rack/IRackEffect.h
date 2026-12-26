@@ -23,5 +23,7 @@ public:
 
     // Thread de messages : état opaque à enregistrer dans la scène (base64 pour un plugin).
     virtual std::string saveState() { return {}; }
+    // Faux : saveState() rendrait encore la même chose que la dernière fois.
+    virtual bool stateMayHaveChanged() const noexcept { return true; }
 };
 } // namespace c1202

@@ -27,6 +27,12 @@ foreach(suite IN ITEMS scene reka scan library dsp eq rack mix engine voicemeete
     set_tests_properties(unit.${suite} PROPERTIES TIMEOUT 60)
 endforeach()
 
+# Numérotation des versions publiées.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME packaging.version COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/packaging/version_tests.py")
+endif()
+
 # Tests sur de vrais serveurs audio. Chaque test démarre les siens, isolés de la session courante.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PipeWire_FOUND)
     add_executable(reka_advanced_linux_audio_tests integration/LinuxAudioTests.cpp)

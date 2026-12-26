@@ -14,6 +14,7 @@
 #include "SideMixer.h"
 #include "StudioView.h"
 #include "UpdatePanel.h"
+#include "control/DropoutWatch.h"
 
 namespace c1202::ui
 {
@@ -97,6 +98,7 @@ private:
     void setOutputEq (int bus, AppSettings::OutputEq);
     void newScene();
     void openScene();
+    void watchDropouts();
     void saveScene (bool chooseFile);
     void writeSceneTo (const juce::File&);
 
@@ -125,6 +127,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tooltips { this, 600 };
     Toasts toasts;
+    DropoutWatch dropouts;
     juce::File sceneFile;
     bool wasConnected = false, skipConsole = false, announceScan = false, dropping = false;
 };

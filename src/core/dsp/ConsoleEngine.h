@@ -81,6 +81,7 @@ private:
     {
         std::array<dsp::Biquad, 2> lowCut, high, mid, low;
         std::array<float, 3> appliedEq {}; // gains (dB) actuellement chargés dans les filtres
+        dsp::Smoothed fromLeft, fromRight; // source d'une voie mono
         dsp::Smoothed input, auxPre, auxPost, panL, panR, fader, audible, usbMix, lowCutMix, pfl;
         std::array<dsp::Smoothed, kNumFxBuses> fx;
         std::array<dsp::DelayLine, 2> alignPre, alignPost;
@@ -111,6 +112,7 @@ private:
     std::array<std::array<dsp::DelayLine, 2>, kNumFxBuses> fxAlign;
     std::array<std::array<dsp::DelayLine, 2>, kNumBuses> busAlign;
     std::array<dsp::Smoothed, kNumFxBuses> fxSendGain, fxMixGain, fxAuxGain;
+    std::array<std::array<dsp::Smoothed, kNumBuses>, kNumFxBuses> fxRouteGain;
     dsp::Smoothed auxGain, pflFade;
     StereoBuffer pflMix, usbRaw;
     std::vector<float> auxPreMix, auxPostMix, faderRamp;

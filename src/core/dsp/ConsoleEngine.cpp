@@ -154,7 +154,7 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     for (size_t c = 0; c < channels.size(); ++c)
     {
         auto& ch = channels[c];
-        for (auto* s : { &ch.input, &ch.auxPre, &ch.auxPost, &ch.panL, &ch.panR, &ch.fader, &ch.audible, &ch.usbMix, &ch.lowCutMix, &ch.pfl })
+        for (auto* s : { &ch.fromLeft, &ch.fromRight, &ch.input, &ch.auxPre, &ch.auxPost, &ch.panL, &ch.panR, &ch.fader, &ch.audible, &ch.usbMix, &ch.lowCutMix, &ch.pfl })
             s->prepare (rate);
         for (auto& f : ch.fx)
             f.prepare (rate);
@@ -182,6 +182,8 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
         fxRacks[f].prepare (rate, maxBlock);
         for (auto* s : { &fxSendGain[f], &fxMixGain[f], &fxAuxGain[f] })
             s->prepare (rate);
+        for (auto& route : fxRouteGain[f])
+            route.prepare (rate);
         for (size_t side = 0; side < 2; ++side)
         {
             fxAlign[f][side].prepare (kMaxCompensatedLatency);
@@ -276,17 +278,21 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
         welcomeGuests (block);
 
     // Latence la plus longue à chaque étage : toutes les voies s'alignent dessus.
+    for (auto* racks : { &preRacks, &postRacks })
+        for (auto& rack : *racks)
+            rack.beginBlock (n);
+    usbRack.beginBlock (n);
     int maxPre = 0, maxPost = 0;
     if (active.compensate)
     {
         for (size_t c = 0; c < channels.size(); ++c)
             if (active.channels[c].strip != kUnassigned)
             {
-                maxPre  = std::max (maxPre, preRacks[c].latencySamples());
-                maxPost = std::max (maxPost, postRacks[c].latencySamples());
+                maxPre  = std::max (maxPre, preRacks[c].liveLatency());
+                maxPost = std::max (maxPost, postRacks[c].liveLatency());
             }
         if (active.usbStrip != kUnassigned)
-            maxPre = std::max (maxPre, usbRack.latencySamples());
+            maxPre = std::max (maxPre, usbRack.liveLatency());
     }
 
     // Signal du retour USB, capté avant tout traitement pour les sélecteurs LINE | USB.
@@ -320,7 +326,7 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
         }
         float* stereo[2] { io[0], io[1] };
         if (usbRack.process (stereo, n))
-            usbLatency = usbRack.latencySamples();
+            usbLatency = usbRack.liveLatency();
     }
 
     // Le retour USB et les strips hors console restent alignés avec les voies.
@@ -389,6 +395,8 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
 
     // --- Étage d'entrée ---
     updateEq (ch, p, n, false);
+    ch.fromLeft.setTarget (p.source == MonoSource::left ? 1.0f : p.source == MonoSource::sum ? 0.5f : 0.0f);
+    ch.fromRight.setTarget (p.source == MonoSource::right ? 1.0f : p.source == MonoSource::sum ? 0.5f : 0.0f);
     ch.input.setTarget (p.inputGain);
     ch.lowCutMix.setTarget (p.lowCut ? 1.0f : 0.0f);
     ch.usbMix.setTarget (p.usb && usbAvailable ? 1.0f : 0.0f);
@@ -407,7 +415,7 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
         }
         else
         {
-            l = p.source == MonoSource::left ? l : p.source == MonoSource::right ? r : 0.5f * (l + r);
+            l = l * ch.fromLeft.next() + r * ch.fromRight.next();
             r = l;
         }
 
@@ -431,7 +439,7 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
     float* stereo[2] { left, right };
 
     // --- Insert pré-fader, puis alignement ---
-    const int preLatency = preRacks[index].process (stereo, n) ? preRacks[index].latencySamples() : 0;
+    const int preLatency = preRacks[index].process (stereo, n) ? preRacks[index].liveLatency() : 0;
     for (size_t side = 0; side < 2; ++side)
         ch.alignPre[side].process (stereo[side], n, maxPre - preLatency);
     for (auto* guest : guests)
@@ -456,7 +464,7 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
         faderRamp[(size_t) i] = ch.fader.next();
 
     int postLatency = 0;
-    if (! postRacks[index].isEmpty())
+    if (! postRacks[index].isIdle())
     {
         for (int i = 0; i < n; ++i)
         {
@@ -465,7 +473,7 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
             right[i] *= g;
         }
         if (postRacks[index].process (stereo, n))
-            postLatency = postRacks[index].latencySamples();
+            postLatency = postRacks[index].liveLatency();
         for (int i = 0; i < n; ++i)
         {
             const float g = 1.0f / std::max (kMinCompensatedGain, faderRamp[(size_t) i]);
@@ -517,9 +525,12 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     const int n = block.numSamples;
 
     int maxFx = 0;
-    if (active.compensate)
-        for (auto& rack : fxRacks)
-            maxFx = std::max (maxFx, rack.latencySamples());
+    for (auto& rack : fxRacks)
+    {
+        rack.beginBlock (n);
+        if (active.compensate)
+            maxFx = std::max (maxFx, rack.liveLatency());
+    }
 
     // --- AUX SEND (mono, comme sur la console), puis alignement de tous les bus sur les effets ---
     auxGain.setTarget (active.auxMaster);
@@ -556,22 +567,31 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
             continue; // rack vide : pas de retour, sinon le signal direct doublerait
 
         for (size_t side = 0; side < 2; ++side)
-            fxAlign[f][side].process (stereo[side], n, maxFx - fxRacks[f].latencySamples());
+            fxAlign[f][side].process (stereo[side], n, maxFx - fxRacks[f].liveLatency());
 
         for (int i = 0; i < n; ++i)
         {
             const float toMix = fxMixGain[f].next(), toAux = fxAuxGain[f].next();
-            for (size_t b = 0; b < active.fxRoutes[f].size(); ++b)
-                if (active.fxRoutes[f][b])
-                {
-                    block.channels[b][0][i] += stereo[0][i] * toMix;
-                    block.channels[b][1][i] += stereo[1][i] * toMix;
-                }
             if (active.auxBus != kUnassigned)
             {
                 const float mono = 0.5f * (stereo[0][i] + stereo[1][i]) * toAux;
                 block.channels[(size_t) active.auxBus][0][i] += mono;
                 block.channels[(size_t) active.auxBus][1][i] += mono;
+            }
+            stereo[0][i] *= toMix;
+            stereo[1][i] *= toMix;
+        }
+        for (size_t b = 0; b < fxRouteGain[f].size(); ++b)
+        {
+            auto& route = fxRouteGain[f][b];
+            route.setTarget (active.fxRoutes[f][b] ? 1.0f : 0.0f);
+            if (! route.isSmoothing() && route.value() == 0.0f)
+                continue;
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = route.next();
+                block.channels[b][0][i] += stereo[0][i] * g;
+                block.channels[b][1][i] += stereo[1][i] * g;
             }
         }
     }

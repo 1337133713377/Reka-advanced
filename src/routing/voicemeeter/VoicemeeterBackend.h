@@ -81,6 +81,7 @@ private:
     void flushWrites();
     void readParameters (bool initial);
     void readTiming();
+    void refreshDevices();
     void readDevices();
     void readDevicesInUse();
     DevicePath findPath (bool isInput, size_t index, const std::string& name) const; // sous le verrou
@@ -91,6 +92,7 @@ private:
 
     static vmr::Long C1202_VMR_CALL audioCallback (void* user, vmr::Long command, void* data, vmr::Long extra);
     void handleAudio (vmr::Long command, void* data) noexcept;
+    void watchPace (Clock::time_point now, int numSamples, int sampleRate) noexcept;
     void processInputs (vmr::AudioBuffer&, const VoicemeeterLayout&, IRouterAudioProcessor&) noexcept;
     void processOutputs (vmr::AudioBuffer&, const VoicemeeterLayout&, IRouterAudioProcessor&) noexcept;
 
@@ -127,7 +129,9 @@ private:
     std::array<std::atomic<bool>, kNumStrips> rtHushed {}; // voie de Voicemeeter à taire : solo sur une voie qu'il ignore
     std::atomic<std::uint64_t> audioBlocks { 0 };
     std::atomic<int> audioRate { 0 }, audioBlock { 0 };
-    std::atomic<bool> audioChanged { false };
+    std::atomic<bool> audioChanged { false }, streamBroken { true }; // streamBroken : l'écart avec le bloc précédent ne veut rien dire
+    std::atomic<std::uint32_t> dropouts { 0 };
+    mutable std::atomic<bool> devicesWatched { false }; // la liste des cartes est affichée
 
     std::atomic<std::uint32_t> connections { 0 };
     // Voies et bus absents de l'édition : le son y passe par nos propres tampons. Thread audio.
@@ -138,9 +142,12 @@ private:
     std::array<dsp::Smoothed, kNumStrips> hush;
     double faderRate = 0.0;
     bool stripsDone = false; // processInputs() a rempli localStrips pour ce bloc
+    Clock::time_point lastBlockStart {};
+    Clock::duration blockWork {}, blockLength {}; // du bloc précédent
 
     std::uint64_t lastSeenBlocks = 0;
-    Clock::time_point lastAudioProgress {}, lastAudioStart {}, lastTimingRead {}, lastTimingWrite {}, lastDeviceWrite {};
+    Clock::time_point lastAudioProgress {}, lastAudioStart {}, lastTimingRead {}, lastTimingWrite {}, lastDeviceWrite {}, lastDeviceRead {};
+    bool devicesChanged = false; // thread de scrutation : la liste des cartes est à relire
     std::optional<Clock::time_point> restartAt; // les nouveaux tampons demandent de relancer le moteur
     bool callbackRegistered = false;
     std::jthread thread;

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace c1202
@@ -110,7 +111,7 @@ inline constexpr std::array<const char*, 4> kDriverNames { "MME", "WDM", "KS", "
 struct EngineTiming
 {
     static constexpr float kMaxDelayMs = 500.0f;
-    static constexpr int kMinBuffer = 128, kMaxBuffer = 2048, kUnknownBuffer = -1;
+    static constexpr int kMinBuffer = 128, kMaxBuffer = 2048, kSafestBuffer = 1024, kUnknownBuffer = -1;
 
     // Délai de synchronisation, ajouté exprès à chaque sortie A1..A5. À zéro, le son sort aussitôt.
     std::array<float, kNumHardwareBuses> delayMs {};
@@ -144,6 +145,27 @@ struct EngineTiming
     {
         buffers[(size_t) AudioDriver::mme] = std::clamp (2 * samples, 512, kMaxBuffer);
         buffers[(size_t) AudioDriver::wdm] = buffers[(size_t) AudioDriver::ks] = samples;
+    }
+    // Un cran de plus contre les craquements : sans le mode swift, et des tampons WDM et KS plus longs. Rien n'est
+    // raccourci. Rend faux si tout est déjà au plus sûr ; ASIO se règle dans son propre panneau.
+    bool steady() noexcept
+    {
+        bool changed = std::exchange (swiftInput, false);
+        const auto fast = { AudioDriver::wdm, AudioDriver::ks };
+        int shortest = kSafestBuffer;
+        for (const auto d : fast)
+            if (const int size = buffers[(size_t) d]; size != kUnknownBuffer)
+                shortest = std::min (shortest, size);
+        const int wanted = shortest < 256 ? 256 : shortest < 512 ? 512 : kSafestBuffer;
+        for (const auto d : fast)
+            if (auto& size = buffers[(size_t) d]; size != kUnknownBuffer && size < wanted)
+            {
+                size    = wanted;
+                changed = true;
+            }
+        if (auto& mme = buffers[(size_t) AudioDriver::mme]; changed && mme != kUnknownBuffer)
+            mme = std::max (mme, std::min (2 * wanted, kMaxBuffer));
+        return changed;
     }
 };
 
