@@ -159,6 +159,7 @@ public:
         if (intro != nullptr && ! intro->isPlayable())
             intro.reset();
         window = std::make_unique<Window> (*view, intro.get());
+        pluginWindows.stayInFrontOf (*window);
         controller->start();
 
         juce::StringArray folders;
@@ -338,7 +339,8 @@ private:
                                           .withMessage (ui::utf8 ("Vos réglages sont revenus, mais les plugins n'ont pas été rechargés au cas où l'un d'eux serait en cause.\n\n"
                                                                   "Vous pourrez aussi les recharger plus tard depuis Réglages."))
                                           .withButton ("Recharger les plugins", 1)
-                                          .withButton ("Continuer sans", 0),
+                                          .withButton ("Continuer sans", 0)
+                                          .withAssociatedComponent (window.get()),
                                       [this] (int result)
                                       {
                                           if (view != nullptr && result == 1)

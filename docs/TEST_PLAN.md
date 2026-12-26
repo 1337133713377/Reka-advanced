@@ -120,6 +120,7 @@ faux Voicemeeter.
 | P12 | Passer les six thèmes, une fenêtre de plugin et une plaque détachée ouvertes, puis relancer | tout change aussitôt, le choix est retrouvé |
 | P13 | Ouvrir un vrai `.rpp`, « Répartir dans l'ordre », envoyer un VST sur un bus d'effets, CHARGER | mêmes effets et mêmes réglages que dans REAPER ; Annuler rend la console d'avant |
 | P14 | Sous Windows, plusieurs VST2 du commerce : fenêtre, son, scène enregistrée et rouverte | ils se comportent comme les VST3 |
+| P15 | Ouvrir un plugin et la bibliothèque, cliquer sur la console, la réduire, la ramener, puis passer à un autre logiciel | les deux restent devant la console, partent et reviennent avec elle, sans rester devant l'autre logiciel |
 
 ## 5. Studio et platines, avec une vraie carte son
 

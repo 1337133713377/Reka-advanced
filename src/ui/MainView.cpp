@@ -9,14 +9,22 @@ namespace
 constexpr int kToolbarHeight = 40, kStatusHeight = 26, kRackMinWidth = 380;
 constexpr float kSideShare = 0.32f; // part de la largeur donnée au mélangeur latéral
 
-// Fenêtre annexe dont la croix se contente de prévenir.
+// Fenêtre annexe, toujours devant la console. Sa croix se contente de prévenir.
 struct ToolWindow final : juce::DocumentWindow
 {
-    ToolWindow (const juce::String& title, std::function<void()> closed)
-        : juce::DocumentWindow (title, colour::chassis, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton), onClose (std::move (closed))
+    // Pas de bouton pour la réduire : elle suit la console dans la barre des tâches.
+    ToolWindow (const juce::String& title, const juce::Component& console, std::function<void()> closed)
+        : juce::DocumentWindow (title, colour::chassis, juce::DocumentWindow::closeButton, false), onClose (std::move (closed))
     {
         setUsingNativeTitleBar (true);
+        stayInFrontOf (console);
+        addToDesktop();
         setThemeColour (*this, juce::ResizableWindow::backgroundColourId, colour::chassis);
+    }
+    void stayInFrontOf (const juce::Component& console)
+    {
+        if (console.getPeer() != nullptr) // pendant la vidéo d'ouverture, la console n'est encore dans aucune fenêtre
+            setAssociatedComponent (console.getTopLevelComponent());
     }
     void closeButtonPressed() override { juce::MessageManager::callAsync (onClose); } // pas pendant son propre rappel
     void activeWindowStatusChanged() override // sous Linux, la fenêtre reçoit le clavier après son ouverture
@@ -31,9 +39,9 @@ struct ToolWindow final : juce::DocumentWindow
     std::function<bool (const juce::KeyPress&)> onKey; // raccourcis de la fenêtre principale
 };
 
-void showMessage (const juce::String& title, const juce::String& text)
+void showMessage (juce::Component& console, const juce::String& title, const juce::String& text)
 {
-    juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon).withTitle (title).withMessage (text).withButton ("OK", 0), nullptr);
+    juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon).withTitle (title).withMessage (text).withButton ("OK", 0).withAssociatedComponent (&console), nullptr);
 }
 
 juce::File documentsFolder()
@@ -46,8 +54,8 @@ juce::File documentsFolder()
 class MainView::RackWindow final
 {
 public:
-    RackWindow (RackView& rack, std::function<void()> closed, std::function<bool (const juce::KeyPress&)> onKey)
-        : window (utf8 ("Rack d'effets — REKA Advanced"), std::move (closed))
+    RackWindow (RackView& rack, const juce::Component& console, std::function<void()> closed, std::function<bool (const juce::KeyPress&)> onKey)
+        : window (utf8 ("Rack d'effets — REKA Advanced"), console, std::move (closed))
     {
         window.onKey = std::move (onKey);
         window.setContentNonOwned (&rack, false);
@@ -57,7 +65,11 @@ public:
         window.setVisible (true);
     }
     ~RackWindow() { window.clearContentComponent(); }
-    void toFront() { window.toFront (true); }
+    void raise (const juce::Component& console)
+    {
+        window.stayInFrontOf (console);
+        window.toFront (true);
+    }
 
 private:
     ToolWindow window;
@@ -309,7 +321,7 @@ void MainView::applyLayout()
     rack.setDetached (settings.rackDetached);
     rack.setVisible (settings.rackShown);
     if (settings.rackShown && settings.rackDetached)
-        rackWindow = std::make_unique<RackWindow> (rack,
+        rackWindow = std::make_unique<RackWindow> (rack, *this,
                                                    [safe = SafePointer (this)]
                                                    {
                                                        if (safe == nullptr)
@@ -342,7 +354,7 @@ void MainView::openRack (RackId id)
 void MainView::raiseRackWindow()
 {
     if (rackWindow != nullptr)
-        rackWindow->toFront();
+        rackWindow->raise (*this);
 }
 
 void MainView::resized()
@@ -486,7 +498,7 @@ void MainView::newScene()
 {
     juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle (utf8 ("Nouvelle scène"))
                                       .withMessage (utf8 ("Remettre tous les réglages à zéro ? Les changements non enregistrés seront perdus."))
-                                      .withButton (utf8 ("Remettre à zéro"), 1).withButton ("Annuler", 0),
+                                      .withButton (utf8 ("Remettre à zéro"), 1).withButton ("Annuler", 0).withAssociatedComponent (this),
                                   [safe = SafePointer (this)] (int result)
                                   {
                                       if (safe == nullptr || result != 1)
@@ -524,7 +536,7 @@ void MainView::openSceneFrom (const juce::File& file)
     }
     juce::MouseCursor::hideWaitCursor();
     if (! loaded)
-        return showMessage (utf8 ("Scène illisible"), file.getFileName() + "\n\n" + utf8 (loaded.error));
+        return showMessage (*this, utf8 ("Scène illisible"), file.getFileName() + "\n\n" + utf8 (loaded.error));
     notify (Toasts::Kind::success, utf8 ("Scène « ") + file.getFileNameWithoutExtension() + utf8 (" » ouverte."));
 }
 
@@ -548,7 +560,7 @@ void MainView::saveScene (bool chooseFile)
                                   return writeSceneTo (target);
                               // Sans l'extension, le sélecteur n'a pas pu prévenir.
                               juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle (utf8 ("Ce fichier existe déjà"))
-                                                                .withMessage (target.getFileName() + "\n\n" + utf8 ("Voulez-vous le remplacer ?")).withButton ("Remplacer", 1).withButton ("Annuler", 0),
+                                                                .withMessage (target.getFileName() + "\n\n" + utf8 ("Voulez-vous le remplacer ?")).withButton ("Remplacer", 1).withButton ("Annuler", 0).withAssociatedComponent (this),
                                                             [safe = SafePointer (this), target] (int result) { if (safe != nullptr && result == 1) safe->writeSceneTo (target); });
                           });
 }
@@ -558,7 +570,7 @@ void MainView::writeSceneTo (const juce::File& file)
     auto scene = console.captureScene();
     scene.sceneName = file.getFileNameWithoutExtension().toStdString();
     if (const auto problem = saveSceneFile (file, scene, REKA_ADVANCED_VERSION); problem.isNotEmpty())
-        return showMessage ("Enregistrement impossible", problem);
+        return showMessage (*this, "Enregistrement impossible", problem);
     console.edit ([&] (ConsoleState& s) { s.sceneName = scene.sceneName; });
     sceneFile = file;
     notify (Toasts::Kind::success, utf8 ("Scène « ") + utf8 (scene.sceneName) + utf8 (" » enregistrée dans ") + file.getFileName() + ".");
@@ -601,7 +613,7 @@ void MainView::showSettingsMenu()
 
 std::unique_ptr<juce::DocumentWindow> MainView::createWindow (const juce::String& title, std::unique_ptr<juce::DocumentWindow> MainView::* place, std::unique_ptr<juce::Component> content)
 {
-    auto window = std::make_unique<ToolWindow> (title + utf8 (" — REKA Advanced"), [safe = SafePointer (this), place] { if (safe != nullptr) (safe->*place).reset(); });
+    auto window = std::make_unique<ToolWindow> (title + utf8 (" — REKA Advanced"), *this, [safe = SafePointer (this), place] { if (safe != nullptr) (safe->*place).reset(); });
     window->onKey = [this] (const juce::KeyPress& key) { return handleGlobalKey (key); };
     window->setContentOwned (content.release(), true);
     auto size = window->getBounds();
@@ -710,7 +722,7 @@ void MainView::openRekaFile (const juce::File& file, bool chosen)
             return openSceneFrom (file);
         return juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle (utf8 ("Ouvrir la scène « ") + file.getFileNameWithoutExtension() + utf8 (" » ?"))
                                                  .withMessage (utf8 ("Elle remplace tous les réglages de la console. Les changements non enregistrés seront perdus."))
-                                                 .withButton ("Ouvrir", 1).withButton ("Annuler", 0),
+                                                 .withButton ("Ouvrir", 1).withButton ("Annuler", 0).withAssociatedComponent (this),
                                              [safe = SafePointer (this), file] (int result) { if (safe != nullptr && result == 1) safe->openSceneFrom (file); });
     }
     if (loaded.document->numEffects() == 0)
@@ -791,7 +803,7 @@ void MainView::openTiming()
 {
     if (timingWindow == nullptr)
     {
-        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — REKA Advanced"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
+        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — REKA Advanced"), *this, [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
         timingWindow->setContentOwned (new LatencyPanel (console, [this]
                                        {
                                            settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
@@ -808,7 +820,7 @@ void MainView::openEq (int bus)
 {
     if (eqWindow == nullptr)
     {
-        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — REKA Advanced"), [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
+        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — REKA Advanced"), *this, [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
         eqWindow->setContentOwned (new EqPanel (console, settings, headphones, [this] (int b, AppSettings::OutputEq eq) { setOutputEq (b, std::move (eq)); }), true);
         eqWindow->centreWithSize (eqWindow->getWidth(), eqWindow->getHeight());
     }
@@ -837,7 +849,7 @@ void MainView::openUpdate()
             juce::MessageManager::callAsync (close);
         };
         panel->onRestart = [this] { if (onRestart) onRestart(); };
-        updateWindow = std::make_unique<ToolWindow> (utf8 ("Mise à jour — REKA Advanced"), close);
+        updateWindow = std::make_unique<ToolWindow> (utf8 ("Mise à jour — REKA Advanced"), *this, close);
         updateWindow->setContentOwned (panel.release(), true);
         updateWindow->centreWithSize (updateWindow->getWidth(), updateWindow->getHeight());
     }

@@ -7,6 +7,13 @@
 #include "host/PluginWindows.h"
 #include "routing/SimulatedBackend.h"
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
+
 using namespace c1202;
 using Fixture = HostFixture;
 
@@ -94,9 +101,29 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
 
     if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr)
     {
+        juce::DocumentWindow console ("Console", juce::Colours::black, 0);
         PluginWindows windows;
+        windows.stayInFrontOf (console);
         windows.show (*effect, "Test");
         CHECK (windows.isOpen (*effect));
+        // Le système la garde devant la console.
+        const auto& desktop = juce::Desktop::getInstance();
+        int attached = 0;
+        for (int i = 0; i < desktop.getNumComponents(); ++i)
+            if (auto* c = desktop.getComponent (i); c->getName() == "Test")
+            {
+                attached += c->getPeer()->getAssociatedComponent() == &console ? 1 : 0;
+                console.setVisible (true);
+                console.toFront (true);
+                pumpUntil ([] { return false; }, 100);
+               #if JUCE_WINDOWS
+                bool consoleIsBehind = false;
+                for (auto w = (HWND) c->getPeer()->getNativeHandle(); w != nullptr; w = GetWindow (w, GW_HWNDNEXT))
+                    consoleIsBehind = consoleIsBehind || w == (HWND) console.getPeer()->getNativeHandle();
+                CHECK (consoleIsBehind);
+               #endif
+            }
+        CHECK (attached == 1);
         pumpUntil ([] { return false; }, 200);
         windows.show (*effect, "Test");
         windows.close (*effect);

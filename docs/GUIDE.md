@@ -315,6 +315,9 @@ l'application qui joue : Spotify, Deezer, VLC, YouTube dans le navigateur... Lai
 **Les autres vues** : *Console fidèle* montre seulement les commandes de la console d'origine. *Rack détaillé* ouvre les effets dans un panneau
 ou une fenêtre à part. Changer de vue n'arrête jamais le son.
 
+**Les fenêtres ouvertes restent devant la console** : plugins, bibliothèque, réglages, rack détaché. Un clic sur la console ne les cache plus. Elles se
+déplacent et se réduisent avec elle, et n'encombrent pas la barre des tâches ; les autres logiciels passent toujours devant quand vous y allez.
+
 ![Console fidèle](images/console-fidele.png)
 
 ---
