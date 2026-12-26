@@ -132,13 +132,15 @@ TEST_CASE ("une scène venue de l'autre OS retrouve le plugin ; un plugin absent
 TEST_CASE ("un plugin qui a fait tomber l'application au chargement est bloqué au démarrage suivant")
 {
     Fixture f;
-    const auto file = f.install (C1202_TEST_PLUGIN);
+    f.install (C1202_TEST_PLUGIN);
+    juce::String file;
     {
         PluginHost host (f.data);
         f.scan (host);
         REQUIRE (Fixture::testPlugin (host) != nullptr);
+        file = Fixture::testPlugin (host)->fileOrIdentifier;
     }
-    f.data.getChildFile ("plugin-en-chargement.txt").replaceWithText ("VST3\n" + file.getFullPathName() + "\n");
+    f.data.getChildFile ("plugin-en-chargement.txt").replaceWithText ("VST3\n" + file + "\n");
     PluginHost host (f.data);
     CHECK (Fixture::testPlugin (host) == nullptr);
     CHECK (host.catalog().blocked().size() == 1);

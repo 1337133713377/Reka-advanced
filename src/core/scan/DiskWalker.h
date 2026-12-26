@@ -70,6 +70,9 @@ private:
     std::filesystem::path current;
 };
 
+// Un dossier tel que le parcours le nomme dans ses résultats : liens suivis, noms courts de Windows (« PROGRA~1 ») développés.
+std::filesystem::path realFolder (const std::filesystem::path&);
+
 // Racines à parcourir pour tout l'ordinateur : disques internes et externes, sans lecteurs réseau ni disques optiques.
 std::vector<std::filesystem::path> computerRoots();
 

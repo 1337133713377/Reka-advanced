@@ -23,7 +23,7 @@ namespace
 std::map<std::string, FileKind> walk (DiskWalker& walker, const fs::path& base, WalkRequest request)
 {
     std::map<std::string, FileKind> found;
-    CHECK (walker.run (request, [&] (FoundFile f) { CHECK (found.emplace (f.path.lexically_relative (base).generic_string(), f.kind).second); }, {}));
+    CHECK (walker.run (request, [&] (FoundFile f) { CHECK (found.emplace (fromPath (f.path.lexically_relative (base).generic_u8string()), f.kind).second); }, {}));
     return found;
 }
 
@@ -133,6 +133,8 @@ TEST_CASE ("un VST3 impossible à charger est expliqué sans être lancé")
     const auto bundle = folder.path / "B.vst3";
     fs::create_directories (bundle);
     CHECK (vst3Problem (bundle).find ("incomplet") != std::string::npos);
+    fs::create_directories (bundle / "Contents" / toPath ("日本-語")); // hors de l'alphabet d'un Windows français
+    CHECK (vst3Problem (bundle).size() > 0);
     fs::create_directories (bundle / "Contents" / "MacOS");
     CHECK (vst3Problem (bundle).find ("MacOS") != std::string::npos);
    #if defined(_WIN32)

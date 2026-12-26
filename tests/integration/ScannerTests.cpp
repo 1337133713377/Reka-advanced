@@ -112,6 +112,22 @@ TEST_CASE_FIXTURE (HostFixture, "analyse suivante : ajouts, modifications et dis
     CHECK (host.library().empty());
 }
 
+TEST_CASE_FIXTURE (HostFixture, "un dossier choisi par un lien emporte aussi ce qu'il contenait")
+{
+    write (plugins.getChildFile ("B.vst3"));
+    const auto link = root.getChildFile ("lien");
+    if (! plugins.createSymbolicLink (link, true)) // Windows le réserve aux administrateurs et aux développeurs
+        return;
+    PluginHost host (data);
+    host.scanner().systemFolders = false;
+    host.scanner().scan ({ link.getFullPathName() });
+    REQUIRE (pumpUntil ([&] { return ! host.scanner().progress().running && host.library().size() == 1; }));
+    host.forgetFolder (link.getFullPathName(), { plugins.getFullPathName() });
+    CHECK (host.library().size() == 1); // choisi aussi sous son vrai nom
+    host.forgetFolder (link.getFullPathName(), {});
+    CHECK (host.library().empty());
+}
+
 TEST_CASE_FIXTURE (HostFixture, "une analyse annulée garde ce qu'elle a trouvé, et la suivante termine le travail")
 {
     install (C1202_TEST_PLUGIN);
