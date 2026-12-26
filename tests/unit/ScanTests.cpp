@@ -102,7 +102,7 @@ TEST_CASE ("l'en-tête d'un programme dit s'il est un plugin")
         for (size_t i = 0; i < whole.size(); ++i)
         {
             auto damaged = whole;
-            damaged[i] = (char) 0xff;
+            damaged[i] = '\xff';
             read (damaged);
         }
     }
