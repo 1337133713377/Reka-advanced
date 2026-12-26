@@ -1,6 +1,6 @@
 #include "AudioHelpers.h"
 #include "FakeVoicemeeter.h"
-#include "control/ConsoleController.h"
+#include "control/ChainLoad.h"
 #include "control/DjController.h"
 #include "core/model/SceneSerializer.h"
 #include "routing/SimulatedBackend.h"
@@ -405,6 +405,76 @@ TEST_CASE ("plugin absent : la scène garde son état et la console fonctionne")
     const auto saved = c.captureScene();
     CHECK (saved.master.insert.slots[0].pluginState == "original");
     CHECK (saved.master.insert.slots[1].pluginState == "state-of-fake");
+}
+
+TEST_CASE ("une chaîne entière se remplace, puis revient avec les réglages de ses plugins")
+{
+    SimulatedBackend backend;
+    Loader loader;
+    ConsoleController c (backend, loader);
+    constexpr RackId voice { RackId::Kind::channelPre, 0 };
+    c.addSlot (voice, plugin ("Présent"));
+    int closed = 0;
+    c.onEffectAboutToClose = [&] (IRackEffect&) { ++closed; };
+
+    const auto before = c.captureRack (voice);
+    CHECK (before.slots.at (0).pluginState == "state-of-fake");
+    RackState chain;
+    chain.bypass = true;
+    chain.slots = { plugin ("Absent"), plugin ("Présent") };
+    chain.slots[1].bypass = true;
+    c.replaceRack (voice, chain);
+    CHECK (closed == 1);
+    REQUIRE (c.slots (voice).size() == 2);
+    CHECK (c.slots (voice)[0].effect == nullptr);
+    CHECK (c.slots (voice)[1].effect != nullptr);
+    CHECK (c.rackState (voice).bypass);
+    CHECK (c.rackState (voice).slots[1].bypass);
+
+    c.replaceRack (voice, before);
+    REQUIRE (c.slots (voice).size() == 1);
+    CHECK (loader.loadedState == "state-of-fake");
+    CHECK_FALSE (c.rackState (voice).bypass);
+}
+
+TEST_CASE ("charger des chaînes : à la place ou à la suite, et retour en arrière")
+{
+    SimulatedBackend backend;
+    Loader loader;
+    ConsoleController c (backend, loader);
+    constexpr RackId voice { RackId::Kind::channelPre, 1 }, after { RackId::Kind::channelPost, 1 }, usb { RackId::Kind::usbReturn, 0 };
+    c.addSlot (voice, plugin ("Présent"));
+    c.addSlot (after, plugin ("Présent"));
+    const auto names = [&] (RackId id)
+    {
+        std::vector<std::string> result;
+        for (const auto& s : c.rackState (id).slots)
+            result.push_back (s.plugin.name + (s.bypass ? " (contourné)" : ""));
+        return result;
+    };
+    using Names = std::vector<std::string>;
+    const RackState one { false, { plugin ("A") } }, off { true, { plugin ("B") } };
+
+    auto before = loadChains (c, { { voice, one }, { usb, one }, { voice, off } }, true);
+    CHECK (names (voice) == Names { "A", "B (contourné)" });
+    CHECK (names (after).empty());
+    CHECK (names (usb) == Names { "A" });
+    restoreRacks (c, before);
+    CHECK (names (voice) == Names { "Présent" });
+    CHECK (names (after) == Names { "Présent" });
+    CHECK (names (usb).empty());
+    CHECK (loader.loadedState == "state-of-fake");
+
+    before = loadChains (c, { { voice, off } }, false);
+    CHECK (names (voice) == Names { "Présent", "B (contourné)" });
+    CHECK (names (after) == Names { "Présent" });
+    restoreRacks (c, before);
+    CHECK (names (voice) == Names { "Présent" });
+
+    const auto state = ConsoleState::makeDefault();
+    CHECK (rackOfStrip (state, state.channels[2].strip) == RackId { RackId::Kind::channelPre, 2 });
+    CHECK (rackOfStrip (state, state.usbReturn.strip) == usb);
+    CHECK_FALSE (rackOfStrip (state, kUnassigned));
 }
 
 TEST_CASE ("fin d'analyse : un plugin manquant est chargé sans toucher aux autres")

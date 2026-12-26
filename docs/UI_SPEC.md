@@ -192,6 +192,32 @@ Une sortie A à la fois. Case pour comparer, nom du profil, courbe de 20 Hz à 2
 (les plus fiables en tête). Double-clic ou UTILISER CE PROFIL : téléchargé puis appliqué. IMPORTER UN FICHIER lit un
 « ParametricEQ.txt », Equalizer APO ou REW. RETIRER LE PROFIL rend la sortie d'origine.
 
+### `LibraryPanel`, « Bibliothèque »
+Fenêtre à part, ouverte par la barre d'outils ou Ctrl+L. De haut en bas :
+- **`ScanPanel`** : dossiers choisis, « Scanner tout le PC », ANALYSER ou ANNULER, progression, compteurs, chemin lu (coupé au
+  milieu, jamais à la fin), temps écoulé. Sans dossier, la case est cochée et ne se décoche pas.
+- **Recherche et filtres** : le résultat suit chaque lettre. Un bouton par type, avec son nombre ; un menu des dossiers.
+- **Tableau et détails** : nom, type, éditeur ou nombre d'effets, date, dossier. À droite, tout ce que l'on sait de l'élément, dont
+  les effets d'une chaîne, et le bouton d'action.
+
+| État | Ce qui s'affiche |
+|---|---|
+| Rien n'a encore été trouvé | une phrase qui dit quoi faire, et le bouton qui le fait |
+| Aucun résultat | « Effacer les filtres » |
+| Analyse en cours | les éléments arrivent dans le tableau au fur et à mesure |
+| Fichiers en échec | point rouge, raison dans les détails, « Réessayer » en bas |
+
+### `ChainPanel`, « Charger une chaîne »
+Une carte par entrée du fichier : ses effets en pastilles (vert : prêt, gris : contourné, rouge : absent) et la voie où ils iront.
+Entrée charge, Échap ferme. Rien ne change dans la console avant CHARGER.
+
+### `SettingsPanel`, « Réglages »
+Quatre pages : Périphériques, Plugins, Apparence, À propos / Licence. Les anciennes entrées du menu Réglages mènent à leur page.
+
+### `Toasts`
+Messages courts en bas à droite, quatre au plus : 5 s, 10 s avec un bouton (« Annuler »), 12 s pour une erreur. Ils attendent tant que la
+souris est dessus, se ferment d'un clic, et sont lus par les lecteurs d'écran. Une question ou une erreur qui bloque garde sa fenêtre.
+
 ### Voies et bus absents
 Avec Banana, A4, A5 et B3 sont grisés partout. Les voies 4, 5 et USB portent « Interne » à la place de leur
 entrée : elles servent aux platines et au studio.
@@ -200,9 +226,18 @@ entrée : elles servent aux platines et au studio.
 Pastille (vert : actif, jaune : connecté sans audio, rouge : absent), moteur et version, fréquence,
 bloc, retour de la voix sur la sortie principale, CPU, décrochages, et mention sur la licence Voicemeeter si la place le permet.
 
+## Thèmes
+
+Six palettes, dans `ThemeCatalog.cpp`. Un écran ne nomme jamais une couleur, mais un rôle (`colour::text`, `colour::accent`,
+`colour::danger`...) : fonds, cartes, bordures, textes, états survolé et actif, ombres, commandes, mesures. Dans chaque thème :
+
+- le texte principal a un contraste d'au moins 7:1 sur son fond, le texte secondaire d'au moins 4,5:1. `unit.library` le vérifie ;
+- le vert, le jaune et le rouge gardent leur sens ;
+- les couleurs choisies par l'utilisateur (pistes, voies) ne changent pas.
+
 ## Raccourcis
 
-Ctrl+N nouvelle scène · Ctrl+O ouvrir · Ctrl+S enregistrer · Ctrl+Maj+S enregistrer sous · Tab passer
+Ctrl+L bibliothèque · Ctrl+, réglages · Ctrl+N nouvelle scène · Ctrl+O ouvrir · Ctrl+S enregistrer · Ctrl+Maj+S enregistrer sous · Tab passer
 d'une commande à l'autre · **F12 couper ou remettre le son**, dans toutes les vues.
 
 | Studio | |
@@ -220,5 +255,5 @@ d'une commande à l'autre · **F12 couper ou remettre le son**, dans toutes les 
 
 ## Accessibilité
 
-Chaque commande a un nom lu par les lecteurs d'écran (« Voie 1 · HIGH 12 kHz ») et se règle
-entièrement au clavier. Le focus est entouré de bleu.
+Le thème « Contraste élevé » est en noir et blanc francs. Chaque commande a un nom lu par les lecteurs d'écran (« Voie 1 · HIGH 12 kHz ») et se règle
+entièrement au clavier. Le focus est entouré de la couleur d'accent du thème.

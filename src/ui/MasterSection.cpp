@@ -38,7 +38,7 @@ MasterSection::MasterSection (ConsoleController& c)
       fxToMix ("RTN TO MIX", "FX RETURN TO MIX", ValueControl::send (0.0f), colour::knobFx),
       phones ("LEVEL", "PHONES / CTRL ROOM", ValueControl::fader(), colour::knobMaster),
       usbLevel ("LEVEL", "Retour USB / 2-TRACK", ValueControl::fader(), colour::knobMaster),
-      mainFader ("L MIX R", juce::Colour (0xffd64a3a))
+      mainFader ("L MIX R", colour::masterCap)
 {
     bind (phantom, [] (auto& s) -> auto& { return s.master.phantom48V; });
     bind (fxOn, [] (auto& s) -> auto& { return s.fx[0].on; });
@@ -56,13 +56,13 @@ MasterSection::MasterSection (ConsoleController& c)
     parameter.knob.onEdit = [this] (float v) { editConsoleEffect (-1, v); };
     programName.setJustificationType (juce::Justification::centred);
     programName.setFont (font (14.0f, true));
-    programName.setColour (juce::Label::backgroundColourId, juce::Colour (0xff0d1a12));
-    programName.setColour (juce::Label::textColourId, colour::ledGreen);
+    setThemeColour (programName, juce::Label::backgroundColourId, colour::screen);
+    setThemeColour (programName, juce::Label::textColourId, colour::ledGreen);
 
     openFxRack.setTooltip (utf8 ("Ouvrir la chaîne d'effets du bus FX 1"));
     openFxRack.onClick     = [this] { if (onOpenRack) onOpenRack ({ RackId::Kind::fx, 0 }); };
     openMasterRack.setTooltip (utf8 ("Effets en insert sur L MIX R"));
-    openMasterRack.setColour (juce::TextButton::buttonOnColourId, colour::knobFx);
+    setThemeColour (openMasterRack, juce::TextButton::buttonOnColourId, colour::knobFx);
     openMasterRack.onClick = [this] { if (onOpenRack) onOpenRack ({ RackId::Kind::master, 0 }); };
 
     for (auto* child : std::initializer_list<juce::Component*> { &power, &signal, &programName, &program, &parameter, &mainMeter, &openFxRack, &openMasterRack })

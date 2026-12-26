@@ -1,6 +1,7 @@
 #include "MainView.h"
 
 #include "core/model/SceneSerializer.h"
+#include "host/RekaArchive.h"
 
 namespace c1202::ui
 {
@@ -16,9 +17,17 @@ struct ToolWindow final : juce::DocumentWindow
         : juce::DocumentWindow (title, colour::chassis, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton), onClose (std::move (closed))
     {
         setUsingNativeTitleBar (true);
+        setThemeColour (*this, juce::ResizableWindow::backgroundColourId, colour::chassis);
     }
     void closeButtonPressed() override { juce::MessageManager::callAsync (onClose); } // pas pendant son propre rappel
-    bool keyPressed (const juce::KeyPress& key) override { return onKey != nullptr && onKey (key); }
+    void activeWindowStatusChanged() override // sous Linux, la fenêtre reçoit le clavier après son ouverture
+    {
+        juce::DocumentWindow::activeWindowStatusChanged();
+        if (auto* content = getContentComponent(); content != nullptr && content->getWantsKeyboardFocus() && isActiveWindow() && hasKeyboardFocus (false))
+            content->grabKeyboardFocus();
+    }
+    // Quand aucune commande n'a le focus, JUCE envoie les touches à la fenêtre : son contenu d'abord.
+    bool keyPressed (const juce::KeyPress& key) override { return (getContentComponent() != nullptr && getContentComponent()->keyPressed (key)) || (onKey != nullptr && onKey (key)); }
     std::function<void()> onClose;
     std::function<bool (const juce::KeyPress&)> onKey; // raccourcis de la fenêtre principale
 };
@@ -71,7 +80,7 @@ void MainView::ConsoleSurface::paint (juce::Graphics& g) { g.fillAll (colour::ch
 // --- Barre d'état ---------------------------------------------------------------------------
 MainView::StatusBar::StatusBar (ConsoleController& c) : console (c)
 {
-    updateButton.setColour (juce::TextButton::buttonColourId, colour::brandGreen.darker (0.45f));
+    setTinted (updateButton, colour::confirm);
     addChildComponent (updateButton);
 }
 
@@ -119,10 +128,10 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 
 // --- Vue principale -------------------------------------------------------------------------
 MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, const juce::File& djRecordings)
-    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), theme (themeFromId (s.theme)), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
       statusBar (c), diagnostic (c),
       studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
-      djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), juce::Colour (0xffff8d3f)),
+      djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::deckB),
       panicButton ("COUPER TOUT", utf8 ("Urgence (F12) : coupe toutes les sorties. Un second clic remet chaque sortie comme avant."), colour::ledRed)
 {
     // Toutes les fenêtres (plugins exclus) partagent le même style.
@@ -151,11 +160,14 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
 
     sceneButton.onClick     = [this] { showSceneMenu(); };
     settingsButton.onClick  = [this] { showSettingsMenu(); };
+    libraryButton.onClick   = [this] { openLibrary(); };
+    libraryButton.setTitle (utf8 ("Bibliothèque"));
+    libraryButton.setTooltip (utf8 ("Vos plugins VST et vos chaînes d'effets .reka, à chercher et à charger (Ctrl+L)"));
     mixerButton.onClick     = [this] { show (MainMode::mixer); };
     consoleButton.onClick   = [this] { show (MainMode::console); };
     studioButton.onEdit     = [this] (bool on) { show (on ? MainMode::studio : MainMode::mixer); };
     djButton.onEdit         = [this] (bool on) { show (on ? MainMode::dj : MainMode::mixer); };
-    panicButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff8c2b25));
+    setTinted (panicButton, colour::danger);
     panicButton.onEdit      = [this] (bool on) { console.setPanic (on); };
     studioView.onSettingsChanged = [this] { if (onSettingsChanged) onSettingsChanged(); };
     rackButton.setTooltip (utf8 ("Chaîne par chaîne : ordre, parallèle, dry/wet, CPU et latence"));
@@ -168,7 +180,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     diagnostic.onOpenTiming = [this] { openTiming(); };
     statusBar.setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &settingsButton, &mixerButton, &consoleButton, &studioButton, &djButton, &panicButton, &rackButton })
+    for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &libraryButton, &settingsButton, &mixerButton, &consoleButton, &studioButton, &djButton, &panicButton, &rackButton })
         toolbar.addAndMakeVisible (child);
     for (auto* child : std::initializer_list<juce::Component*> { &toolbar, &mixer, &surface, &statusBar })
         addAndMakeVisible (child);
@@ -176,6 +188,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
         addChildComponent (child);
     addChildComponent (rack);
     addChildComponent (diagnostic);
+    addChildComponent (toasts);
     setWantsKeyboardFocus (true);
 
     const bool small = settings.mode == MainMode::console;
@@ -190,6 +203,8 @@ MainView::~MainView()
     timingWindow.reset();
     eqWindow.reset();
     updateWindow.reset();
+    chainWindow.reset();
+    libraryWindow.reset();
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
@@ -320,9 +335,12 @@ void MainView::resized()
     placeBar (statusBar, statusArea);
     auto bar = toolbar.getLocalBounds().reduced (8, 6);
     // Dans une fenêtre étroite, les boutons se resserrent mais aucun ne disparaît, surtout pas l'urgence.
-    const bool tight = bar.getWidth() < 1166;
-    sceneButton.setBounds (bar.removeFromLeft (tight ? juce::jlimit (100, 220, bar.getWidth() - 613) : 220));
+    const bool tight = bar.getWidth() < 1180;
+    sceneButton.setBounds (bar.removeFromLeft (tight ? juce::jlimit (80, 220, bar.getWidth() - 663) : 220));
     bar.removeFromLeft (6);
+    libraryButton.setButtonText (tight ? juce::String ("VST") : utf8 ("Bibliothèque"));
+    libraryButton.setBounds (bar.removeFromLeft (tight ? 46 : 110));
+    bar.removeFromLeft (4);
     settingsButton.setBounds (bar.removeFromLeft (tight ? 92 : 110));
     rackButton.setBounds (bar.removeFromRight (tight ? 86 : 110));
     bar.removeFromRight (tight ? 4 : 12);
@@ -334,6 +352,7 @@ void MainView::resized()
     mixerButton.setBounds (bar.removeFromRight (tight ? 62 : 84));
     panicButton.setBounds (bar.removeFromRight (tight ? 98 : 140).reduced (tight ? 2 : 10, 0));
     diagnostic.setBounds (getLocalBounds().withBottom (statusArea.getY()));
+    toasts.setBounds (diagnostic.getBounds());
 
     const bool docked = settings.rackShown && ! settings.rackDetached;
     const auto fit = [&area] (int width, int height) { return std::min ((float) area.getWidth() / (float) width, (float) area.getHeight() / (float) height); };
@@ -397,11 +416,8 @@ bool MainView::keyPressed (const juce::KeyPress& key)
 {
     using juce::KeyPress;
     using juce::ModifierKeys;
-    if (key.isKeyCode (KeyPress::F12Key)) // dans toutes les vues
-    {
-        console.setPanic (! console.isPanic());
+    if (handleGlobalKey (key))
         return true;
-    }
     if (settings.mode == MainMode::studio && studioView.handleKey (key))
         return true;
     if (settings.mode == MainMode::dj && djView.handleKey (key))
@@ -412,6 +428,21 @@ bool MainView::keyPressed (const juce::KeyPress& key)
     else if (key == KeyPress ('s', ModifierKeys::commandModifier | ModifierKeys::shiftModifier, 0)) saveScene (true);
     else return false;
     return true;
+}
+
+bool MainView::handleGlobalKey (const juce::KeyPress& key)
+{
+    if (key.isKeyCode (juce::KeyPress::F12Key)) console.setPanic (! console.isPanic());
+    else if (key == juce::KeyPress ('l', juce::ModifierKeys::commandModifier, 0)) openLibrary();
+    else if (key == juce::KeyPress (',', juce::ModifierKeys::commandModifier, 0)) openSettings();
+    else return false;
+    return true;
+}
+
+void MainView::notify (Toasts::Kind kind, const juce::String& text, const juce::String& action, std::function<void()> onAction)
+{
+    auto& place = libraryWindow != nullptr && libraryWindow->isActiveWindow() ? static_cast<LibraryPanel*> (libraryWindow->getContentComponent())->toasts : toasts;
+    place.show (kind, text, action, std::move (onAction));
 }
 
 // --- Scènes ---------------------------------------------------------------------------------
@@ -436,6 +467,7 @@ void MainView::newScene()
                                       if (safe == nullptr || result != 1)
                                           return;
                                       safe->sceneFile = juce::File();
+                                      safe->toasts.dismissAll();
                                       safe->console.loadScene (ConsoleState::makeDefault());
                                   });
 }
@@ -452,7 +484,9 @@ void MainView::openScene()
         if (! loaded)
             return showMessage (utf8 ("Scène illisible"), file.getFileName() + "\n\n" + utf8 (loaded.error));
         sceneFile = file;
+        toasts.dismissAll(); // « Annuler » viserait l'ancienne scène
         console.loadScene (*loaded.state);
+        notify (Toasts::Kind::success, utf8 ("Scène « ") + file.getFileNameWithoutExtension() + utf8 (" » ouverte."));
     });
 }
 
@@ -480,13 +514,17 @@ void MainView::writeSceneTo (const juce::File& file)
         return showMessage ("Enregistrement impossible", file.getFullPathName());
     console.edit ([&] (ConsoleState& s) { s.sceneName = scene.sceneName; });
     sceneFile = file;
+    notify (Toasts::Kind::success, utf8 ("Scène « ") + utf8 (scene.sceneName) + utf8 (" » enregistrée."));
 }
 
 // --- Réglages -------------------------------------------------------------------------------
 void MainView::showSettingsMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem (utf8 ("Périphériques et plugins..."), [this] { openSettings(); });
+    menu.addItem (utf8 ("Périphériques..."), [this] { openSettings (SettingsPanel::Page::devices); });
+    menu.addItem ("Plugins et analyse...", [this] { openSettings (SettingsPanel::Page::plugins); });
+    menu.addItem (utf8 ("Apparence et thèmes..."), [this] { openSettings (SettingsPanel::Page::appearance); });
+    menu.addSeparator();
     menu.addItem (utf8 ("Retour de la voix et délais..."), [this] { openTiming(); });
     menu.addItem ("Correction du casque...", [this] { openEq (kUnassigned); });
     menu.addItem ("Recharger les plugins", [this] { reloadPlugins(); });
@@ -503,21 +541,186 @@ void MainView::showSettingsMenu()
             onSettingsChanged();
     });
     menu.addItem (utf8 ("Rechercher une mise à jour..."), [this] { updater.check(); openUpdate(); });
+    menu.addItem (utf8 ("À propos et licence..."), [this] { openSettings (SettingsPanel::Page::about); });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsButton));
 }
 
-void MainView::openSettings()
+std::unique_ptr<juce::DocumentWindow> MainView::createWindow (const juce::String& title, std::unique_ptr<juce::DocumentWindow> MainView::* place, std::unique_ptr<juce::Component> content)
+{
+    auto window = std::make_unique<ToolWindow> (title + utf8 (" — REKA Advanced"), [safe = SafePointer (this), place] { if (safe != nullptr) (safe->*place).reset(); });
+    window->onKey = [this] (const juce::KeyPress& key) { return handleGlobalKey (key); };
+    window->setContentOwned (content.release(), true);
+    auto size = window->getBounds();
+    if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) // tient dans l'écran, même petit
+        size = size.withSize (std::min (size.getWidth(), (int) display->userBounds.getWidth()), std::min (size.getHeight(), (int) display->userBounds.getHeight() - 30));
+    window->centreAroundComponent (this, size.getWidth(), size.getHeight());
+    return window;
+}
+
+void MainView::openSettings (std::optional<SettingsPanel::Page> page)
 {
     if (settingsWindow == nullptr)
     {
-        auto panel = std::make_unique<SettingsPanel> (console, host, settings);
-        panel->onChange = [this] { if (onSettingsChanged) onSettingsChanged(); };
-        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — REKA Advanced"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
-        settingsWindow->setContentOwned (panel.release(), true);
-        settingsWindow->centreWithSize (settingsWindow->getWidth(), settingsWindow->getHeight());
+        const auto& build = updater.build();
+        auto panel = std::make_unique<SettingsPanel> (console, host, settings, "Version " + utf8 (build.build > 0 ? build.describe() : build.version + ", compilée à la main"), [this] (int t) { setTheme (t); });
+        panel->onChange      = [this] { if (onSettingsChanged) onSettingsChanged(); };
+        panel->onOpenLibrary = [this] { openLibrary(); };
+        panel->onScanStarted = [this] { announceScan = true; };
+        settingsWindow = createWindow (utf8 ("Réglages"), &MainView::settingsWindow, std::move (panel));
+        settingsWindow->setResizable (true, false);
+        settingsWindow->setResizeLimits (700, 520, 1400, 1200);
     }
+    if (page)
+        static_cast<SettingsPanel*> (settingsWindow->getContentComponent())->show (*page);
     settingsWindow->setVisible (true);
     settingsWindow->toFront (true);
+}
+
+void MainView::setTheme (int wanted)
+{
+    settings.theme = themes()[(size_t) wanted].id;
+    theme.apply (wanted, { this, &rack }); // pendant la vidéo d'ouverture, ou fermé, l'un comme l'autre n'est dans aucune fenêtre
+    if (onSettingsChanged)
+        onSettingsChanged();
+}
+
+// --- Bibliothèque ---------------------------------------------------------------------------
+void MainView::openLibrary()
+{
+    if (libraryWindow == nullptr)
+    {
+        auto panel = std::make_unique<LibraryPanel> (host, settings);
+        panel->onSettingsChanged = [this] { if (onSettingsChanged) onSettingsChanged(); };
+        panel->onScanStarted     = [this] { announceScan = true; };
+        panel->onOpenChain       = [this] (const juce::File& file) { openChain (file); };
+        panel->onAddPlugin       = [this] (SlotState slot, juce::Component& anchor) { addPlugin (std::move (slot), anchor); };
+        libraryWindow = createWindow (utf8 ("Bibliothèque"), &MainView::libraryWindow, std::move (panel));
+        libraryWindow->setResizable (true, false);
+        libraryWindow->setResizeLimits (860, 480, 4000, 3000);
+    }
+    libraryWindow->setVisible (true);
+    libraryWindow->toFront (true);
+    libraryWindow->getContentComponent()->grabKeyboardFocus();
+}
+
+void MainView::scanFinished()
+{
+    if (! std::exchange (announceScan, false)) // celle du démarrage reste discrète
+        return;
+    const auto p = host.scanner().progress();
+    if (p.cancelled)
+        return notify (Toasts::Kind::info, utf8 ("Analyse interrompue. Ce qui a été trouvé est gardé."));
+    juce::String text = utf8 ("Analyse terminée : ") + juce::String (p.walk.found) + utf8 (p.walk.found < 2 ? " élément trouvé" : " éléments trouvés");
+    if (p.added > 0)
+        text << ", " << p.added << (p.added < 2 ? " nouveau" : " nouveaux");
+    if (p.failed > 0)
+        text << ", " << p.failed << (p.failed < 2 ? " inutilisable" : " inutilisables");
+    const bool shown = libraryWindow != nullptr;
+    notify (p.failed > 0 ? Toasts::Kind::warning : Toasts::Kind::success, text + ".", shown ? juce::String() : juce::String ("Voir"), [safe = SafePointer (this)] { if (safe != nullptr) safe->openLibrary(); });
+}
+
+void MainView::addPlugin (SlotState slot, juce::Component& anchor)
+{
+    RackView::rackMenu (console, {}, [this, slot = std::move (slot)] (RackId id)
+    {
+        const auto name = utf8 (slot.plugin.name);
+        juce::MouseCursor::showWaitCursor(); // un gros plugin peut mettre plusieurs secondes à s'ouvrir
+        console.addSlot (id, slot);
+        juce::MouseCursor::hideWaitCursor();
+        const auto added = console.slots (id).back();
+        const auto where = name + utf8 (" ajouté : ") + RackView::describe (id) + ".";
+        if (! added.problem.empty())
+            return notify (Toasts::Kind::warning, where + " " + utf8 (added.problem));
+        notify (Toasts::Kind::success, where, "Annuler", [safe = SafePointer (this), id, added]
+        {
+            if (safe == nullptr)
+                return;
+            const auto slots = safe->console.slots (id);
+            for (size_t i = 0; i < slots.size(); ++i)
+                if (slots[i].id == added.id)
+                    return safe->console.removeSlot (id, i);
+        });
+    }).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor));
+}
+
+void MainView::openChain (const juce::File& file)
+{
+    juce::MouseCursor::showWaitCursor();
+    auto loaded = loadRekaFile (file);
+    juce::MouseCursor::hideWaitCursor();
+    if (! loaded)
+        return notify (Toasts::Kind::error, file.getFileName() + " : " + utf8 (loaded.error));
+    if (loaded.document->numEffects() == 0)
+        return notify (Toasts::Kind::warning, file.getFileName() + " : aucun effet dans ce fichier.");
+    auto panel = std::make_unique<ChainPanel> (console, host, file, std::move (*loaded.document));
+    const auto close = [safe = SafePointer (this)] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chainWindow.reset(); }); }; // pas pendant le clic de son bouton
+    panel->onCancel = close;
+    panel->onLoad   = [this, close, name = file.getFileName()] (std::vector<RackChain> chains, bool replace)
+    {
+        close();
+        loadChain (name, std::move (chains), replace);
+    };
+    chainWindow = createWindow (utf8 ("Charger une chaîne d'effets"), &MainView::chainWindow, std::move (panel));
+    chainWindow->setVisible (true);
+    chainWindow->toFront (true);
+    chainWindow->getContentComponent()->grabKeyboardFocus();
+}
+
+void MainView::loadChain (const juce::String& name, std::vector<RackChain> chains, bool replace)
+{
+    const auto first = chains.front().first;
+    juce::MouseCursor::showWaitCursor();
+    auto before = loadChains (console, std::move (chains), replace);
+    juce::MouseCursor::hideWaitCursor();
+
+    int faulty = 0;
+    for (const auto& [id, state] : before)
+        for (const auto& slot : console.slots (id))
+            faulty += slot.problem.empty() ? 0 : 1;
+    auto text = name + utf8 (" est chargé.");
+    if (faulty > 0)
+        text << " " << faulty << utf8 (faulty == 1 ? " effet n'a pas pu s'ouvrir : le rack détaillé dit pourquoi." : " effets n'ont pas pu s'ouvrir : le rack détaillé dit pourquoi.");
+    if (settings.rackShown)
+        rack.show (first); // on voit ce qui vient d'arriver
+    if (libraryWindow != nullptr)
+        libraryWindow->toFront (true);
+    notify (faulty > 0 ? Toasts::Kind::warning : Toasts::Kind::success, text, "Annuler", [safe = SafePointer (this), before = std::move (before)]
+    {
+        if (safe == nullptr)
+            return;
+        restoreRacks (safe->console, before);
+        safe->notify (Toasts::Kind::info, utf8 ("Les effets d'avant sont revenus."));
+    });
+}
+
+bool MainView::isInterestedInFileDrag (const juce::StringArray& files) { return std::any_of (files.begin(), files.end(), LibraryPanel::isChainFile); }
+
+void MainView::filesDropped (const juce::StringArray& files, int, int)
+{
+    setDropping (false);
+    if (const auto it = std::find_if (files.begin(), files.end(), LibraryPanel::isChainFile); it != files.end())
+        openChain (juce::File (*it));
+}
+
+void MainView::setDropping (bool on)
+{
+    dropping = on;
+    repaint();
+}
+
+void MainView::paintOverChildren (juce::Graphics& g)
+{
+    if (! dropping)
+        return;
+    g.fillAll (colour::scrim.withAlpha (0.6f));
+    g.setColour (colour::accent);
+    g.drawRect (getLocalBounds().reduced (8), 3);
+    const auto box = getLocalBounds().withSizeKeepingCentre (420, 60);
+    g.setColour (colour::section);
+    g.fillRoundedRectangle (box.toFloat(), 6.0f);
+    g.setColour (colour::silkscreen);
+    g.setFont (font (17.0f, true));
+    g.drawText (utf8 ("Déposez pour charger la chaîne d'effets"), box, juce::Justification::centred);
 }
 
 void MainView::openTiming()

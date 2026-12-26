@@ -59,7 +59,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (colour::strip);
-        g.setColour (tint);
+        g.setColour (tint.get());
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.fillRect (name.getBounds());
         float x = (float) tag.getX();
@@ -70,7 +70,7 @@ public:
             const auto text = tags.size() == 1 ? full : full.fromLastOccurrenceOf (" ", false, false).substring (0, 1); // « A », « B », « S »
             g.setColour (colour);
             g.fillRoundedRectangle (box, 2.0f);
-            g.setColour (juce::Colour (0xff101214));
+            g.setColour (colour::ink);
             g.setFont (font (10.0f, true));
             g.drawFittedText (text, box.toNearestInt(), juce::Justification::centred, 1, 0.6f);
             x += w;
@@ -80,18 +80,18 @@ public:
 protected:
     using Tags = std::vector<std::pair<juce::String, juce::Colour>>;
 
-    SideColumn (ConsoleController& c, const juce::String& faderName, juce::Colour t, juce::Colour cap = juce::Colour (0xffd5d8dc))
+    SideColumn (ConsoleController& c, const juce::String& faderName, Tint t, Tint cap = colour::faderCap)
         : BoundPanel (c), fader (faderName, cap), tint (t)
     {
         name.setFont (font (12.0f, true));
         name.setJustificationType (juce::Justification::centred);
-        name.setColour (juce::Label::textColourId, juce::Colour (0xff14171a));
+        setThemeColour (name, juce::Label::textColourId, colour::ink);
         name.setMinimumHorizontalScale (0.6f);
         name.setBorderSize ({ 0, 1, 0, 1 });
         value.setFont (font (10.5f));
         value.setBorderSize ({});
         value.setJustificationType (juce::Justification::centred);
-        value.setColour (juce::Label::backgroundColourId, colour::groove);
+        setThemeColour (value, juce::Label::backgroundColourId, colour::field);
         value.setEditable (true);
         value.onTextChange = [this] { fader.setFromText (value.getText()); };
         for (auto* child : std::initializer_list<juce::Component*> { &fader, &meter, &value, &name })
@@ -112,7 +112,7 @@ protected:
     std::vector<juce::Component*> knobs;
     std::vector<LedButton*> buttons;
     BoundPanel* routes = nullptr;
-    const juce::Colour tint;
+    const Tint tint;
 
 private:
     juce::Rectangle<int> tag;
@@ -125,7 +125,7 @@ class SideMixer::Strip final : public SideColumn
 {
 public:
     Strip (ConsoleController& c, StudioController& s, DjController& d, int destination)
-        : SideColumn (c, destinationName (destination) + " fader", destination == kUsbDestination ? juce::Colour (0xff4db6a5) : channelTint (destination)),
+        : SideColumn (c, destinationName (destination) + " fader", destination == kUsbDestination ? Tint (colour::tintUsb) : Tint (channelTint (destination))),
           studio (s), dj (d), index (destination), usb (destination == kUsbDestination),
           mute ("MUTE", title() + "couper", colour::ledRed), solo ("SOLO", title() + "solo", colour::ledYellow),
           pfl ("PFL", title() + utf8 ("écoute avant fader dans le casque"), colour::ledGreen),
@@ -212,7 +212,7 @@ class SideMixer::Master final : public SideColumn
 {
 public:
     explicit Master (ConsoleController& c)
-        : SideColumn (c, "L MIX R fader", juce::Colour (0xffd9b44a), juce::Colour (0xffd64a3a)),
+        : SideColumn (c, "L MIX R fader", colour::tintMaster, colour::masterCap),
           phones ("CASQUE", "PHONES / CTRL ROOM", ValueControl::fader(), colour::accent), mute ("MUTE", "Couper L MIX R", colour::ledRed)
     {
         bind (fader, [] (auto& s) -> auto& { return s.buses[(size_t) s.master.mainBus].gainDb; });
@@ -257,7 +257,7 @@ SideMixer::SideMixer (ConsoleController& c, StudioController& s, DjController& d
     viewport.setViewedComponent (&row, false);
     viewport.setScrollBarsShown (false, true);
     viewport.setScrollBarThickness (9);
-    panic.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff8c2b25));
+    setTinted (panic, colour::danger);
     panic.onEdit       = [this] (bool on) { console.setPanic (on); };
     effectsOff.onEdit  = [this] (bool on) { console.edit ([on] (ConsoleState& state) { state.rackBypass = on; }); };
     stopPlayers.setButtonText ("STOP LECTURE");

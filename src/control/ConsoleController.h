@@ -85,6 +85,10 @@ public:
     std::vector<SlotView> slots (RackId) const;
     const Rack& liveRack (RackId id) const { return const_cast<ConsoleController*> (this)->audioRack (id); }
 
+    // Une chaîne entière : la relever avec les réglages de ses plugins, la remplacer d'un geste.
+    RackState captureRack (RackId);
+    void replaceRack (RackId, RackState);
+
     void addSlot (RackId, SlotState);
     void removeSlot (RackId, size_t position);
     void moveSlot (RackId, size_t from, size_t to);

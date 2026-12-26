@@ -165,8 +165,12 @@ public:
         // PluginHost refuse tout chargement tant que l'utilisateur n'a pas donné son accord.
         host->scanner().onProgress = [this]
         {
-            if (const auto progress = host->scanner().progress(); ! progress.running && progress.total > 0)
+            const auto progress = host->scanner().progress();
+            if (progress.running)
+                return;
+            if (progress.total > 0)
                 controller->loadMissingPlugins();
+            view->scanFinished();
         };
         host->scanner().scan (folders);
         if (intro != nullptr)
@@ -219,6 +223,7 @@ private:
             : juce::DocumentWindow ("REKA Advanced", ui::colour::chassis, juce::DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
+            ui::setThemeColour (*this, juce::ResizableWindow::backgroundColourId, ui::colour::chassis);
             setContentNonOwned (&content, true);
             setResizable (true, false);
             setResizeLimits (760, 520, 8000, 4000);

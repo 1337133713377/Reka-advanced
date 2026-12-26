@@ -3,9 +3,27 @@
 ## Licence de JUCE
 
 JUCE 9 est sous double licence : **AGPLv3** ou commerciale. Distribuer l'application gratuitement
-sous AGPLv3 oblige à publier tout le code sous cette licence. Pour la garder fermée, il faut une
-licence JUCE commerciale. Le dépôt ne contient pas encore de fichier `LICENSE` : ce choix vous revient, et il
-presse depuis que chaque envoi publie les programmes dans une release.
+sous AGPLv3 oblige à publier tout le code sous cette licence, que chacun peut alors reprendre.
+
+Le fichier `LICENSE` est aligné sur celui de REKA : « tous droits réservés ». **Ce choix suppose que les auteurs ont une licence
+JUCE commerciale**, au moins pour distribuer les programmes. JUCE en vend plusieurs niveaux, selon le chiffre d'affaires ; leurs
+conditions sont sur [juce.com](https://juce.com/get-juce/). Sans elle, il faut passer le dépôt sous AGPLv3. REKA, écrit en Python, n'a pas
+cette contrainte.
+
+## Fichiers .reka
+
+- **En lecture seule.** Écrire un `.reka` obligerait à inventer des niveaux et des réglages propres à REKA ; une scène garde tout, sans rien perdre.
+- **Seules les chaînes d'effets sont reprises**, pas les niveaux ni les sorties : les deux consoles n'ont pas les mêmes voies.
+- **VST2** : reconnu et listé, chargé seulement dans une version compilée avec son SDK.
+- **Pas d'association de fichiers** : un `.reka` s'ouvre depuis l'application ou en le déposant sur sa fenêtre, pas d'un double-clic dans
+  l'explorateur.
+
+## Analyse de tout l'ordinateur
+
+- Les dossiers écartés le sont par leur nom ou leur place, sans être ouverts. Un plugin rangé dans un dossier nommé `cache` n'est donc pas trouvé par
+  l'analyse du PC ; il l'est en choisissant son dossier.
+- Un disque lent reste lent : la première analyse d'un gros disque dur dépend surtout de lui.
+- Les lecteurs réseau et les disques optiques ne sont pas parcourus. Un dossier réseau peut être ajouté à la main.
 
 ## VST2
 

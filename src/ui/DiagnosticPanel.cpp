@@ -56,7 +56,7 @@ void DiagnosticPanel::update (std::vector<DiagnosticItem> newItems)
     {
         buttons.push_back (std::make_unique<juce::TextButton> (actionText (item.action)));
         buttons.back()->onClick = [this, action = item.action] { perform (action); };
-        buttons.back()->setColour (juce::TextButton::buttonColourId, colour::accent.darker (0.4f));
+        setTinted (*buttons.back(), colour::primary);
         addChildComponent (*buttons.back());
         buttons.back()->setVisible (item.action != RepairAction::none);
     }
@@ -108,7 +108,7 @@ void DiagnosticPanel::resized()
 
 void DiagnosticPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xd0101214));
+    g.fillAll (colour::scrim.withAlpha (0.82f));
     g.setColour (colour::section);
     g.fillRoundedRectangle (card.toFloat(), 8.0f);
     g.setColour (colour::line);

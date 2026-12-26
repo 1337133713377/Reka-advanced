@@ -1,7 +1,8 @@
-// Couleurs, polices et tracés communs. Les teintes sont approchées d'après les photos du
-// constructeur : elles sont toutes ici, pour être recalées d'un seul endroit.
+// Couleurs, polices et tracés communs. Les teintes de chaque thème sont dans control/ThemeCatalog : aucune n'est écrite
+// dans les écrans.
 #pragma once
 
+#include "control/ThemeCatalog.h"
 #include "core/util/Decibels.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -10,32 +11,109 @@ namespace c1202::ui
 {
 namespace colour
 {
-inline const juce::Colour chassis      { 0xff2b2e33 };
-inline const juce::Colour strip        { 0xff33373d };
-inline const juce::Colour stripAlt     { 0xff2f3338 };
-inline const juce::Colour section      { 0xff24272b };
-inline const juce::Colour groove       { 0xff16181a };
-inline const juce::Colour line         { 0xff4a4f57 };
-inline const juce::Colour silkscreen   { 0xffe4e6e8 };
-inline const juce::Colour dim          { 0xffa3a9b1 };
-inline const juce::Colour accent       { 0xff4aa3df };
+// Une couleur du thème choisi. Elle s'emploie comme une juce::Colour et change de valeur avec le thème : ce qui est
+// dessiné suit tout seul. Une couleur confiée à une commande de JUCE passe par setThemeColour().
+class Role final
+{
+public:
+    explicit Role (ThemeRole);
+    operator juce::Colour() const noexcept { return value; }
 
-// Le vert et le rouge du logo RK.
-inline const juce::Colour brandGreen   { 0xff3fc46b };
-inline const juce::Colour brandRed     { 0xffee3a3c };
+    juce::Colour withAlpha (float alpha) const { return value.withAlpha (alpha); }
+    juce::Colour withMultipliedAlpha (float amount) const { return value.withMultipliedAlpha (amount); }
+    juce::Colour withMultipliedBrightness (float amount) const { return value.withMultipliedBrightness (amount); }
+    juce::Colour brighter (float amount) const { return value.brighter (amount); }
+    juce::Colour darker (float amount) const { return value.darker (amount); }
+    juce::Colour interpolatedWith (juce::Colour other, float proportion) const { return value.interpolatedWith (other, proportion); }
 
-inline const juce::Colour knobGain     { 0xffc9cdd2 };
-inline const juce::Colour knobEq       { 0xff3f8fd0 };
-inline const juce::Colour knobAux      { 0xffd8a23a };
-inline const juce::Colour knobFx       { 0xffc4503f };
-inline const juce::Colour knobPan      { 0xff6d747d };
-inline const juce::Colour knobMaster   { 0xffc9cdd2 };
+    const ThemeRole role;
+    juce::Colour value; // changée par Theme::apply(), et par elle seule
+};
 
-inline const juce::Colour ledGreen     { 0xff49d160 };
-inline const juce::Colour ledYellow    { 0xfff2c230 };
-inline const juce::Colour ledRed       { 0xffff4a3d };
-inline const juce::Colour ledBlue      { 0xff55b4ff };
+const Role& of (ThemeRole);
+
+// Surfaces.
+inline Role chassis       { ThemeRole::chassis };
+inline Role strip         { ThemeRole::strip };
+inline Role stripAlt      { ThemeRole::stripAlt };
+inline Role stripSelected { ThemeRole::stripSelected };
+inline Role section       { ThemeRole::section };
+inline Role groove        { ThemeRole::groove };
+inline Role field         { ThemeRole::field };
+inline Role line          { ThemeRole::line };
+inline Role button        { ThemeRole::button };
+// Textes. `silkscreen`, la sérigraphie de la console, est le texte principal.
+inline Role silkscreen { ThemeRole::text };
+inline Role dim        { ThemeRole::dim };
+inline Role accentText { ThemeRole::accentText };
+inline Role okText     { ThemeRole::okText };
+inline Role warnText   { ThemeRole::warnText };
+inline Role errorText  { ThemeRole::errorText };
+inline Role onTint     { ThemeRole::onTint };
+inline Role ink        { ThemeRole::ink };
+// Actions.
+inline Role accent  { ThemeRole::accent };
+inline Role primary { ThemeRole::primary };
+inline Role confirm { ThemeRole::confirm };
+inline Role danger  { ThemeRole::danger };
+// Commandes.
+inline Role knobTop     { ThemeRole::knobTop };
+inline Role knobBottom  { ThemeRole::knobBottom };
+inline Role faderSlot   { ThemeRole::faderSlot };
+inline Role faderCap    { ThemeRole::faderCap };
+inline Role masterCap   { ThemeRole::masterCap };
+inline Role knobGain    { ThemeRole::knobGain };
+inline Role knobEq      { ThemeRole::knobEq };
+inline Role knobAux     { ThemeRole::knobAux };
+inline Role knobFx      { ThemeRole::knobFx };
+inline Role knobPan     { ThemeRole::knobPan };
+inline Role knobMaster  { ThemeRole::knobMaster };
+inline Role ledGreen    { ThemeRole::ledGreen };
+inline Role ledYellow   { ThemeRole::ledYellow };
+inline Role ledRed      { ThemeRole::ledRed };
+inline Role ledBlue     { ThemeRole::ledBlue };
+inline Role tintUsb     { ThemeRole::tintUsb };
+inline Role tintFx      { ThemeRole::tintFx };
+inline Role tintMaster  { ThemeRole::tintMaster };
+inline Role deckA       { ThemeRole::deckA };
+inline Role deckB       { ThemeRole::deckB };
+inline Role effectOn    { ThemeRole::effectOn };
+inline Role effectOff   { ThemeRole::effectOff };
+inline Role effectFault { ThemeRole::effectFault };
+// Afficheurs et pistes.
+inline Role screen       { ThemeRole::screen };
+inline Role screenText   { ThemeRole::screenText };
+inline Role screenDim    { ThemeRole::screenDim };
+inline Role lane         { ThemeRole::lane };
+inline Role laneBack     { ThemeRole::laneBack };
+inline Role laneSelected { ThemeRole::laneSelected };
+inline Role grid         { ThemeRole::grid };
+// Ombres et voiles.
+inline Role shadow { ThemeRole::shadow };
+inline Role scrim  { ThemeRole::scrim };
+
+// Le vert et le rouge du logo RK : les mêmes dans tous les thèmes.
+inline const juce::Colour brandGreen { 0xff3fc46b };
+inline const juce::Colour brandRed   { 0xffee3a3c };
 } // namespace colour
+
+// Couleur retenue par une commande : celle d'un rôle, qui suit le thème, ou une teinte fixe.
+class Tint final
+{
+public:
+    Tint (const colour::Role& r) : role ((int) r.role) {}
+    Tint (juce::Colour c) : fixed (c) {}
+    juce::Colour get() const { return role < 0 ? fixed : colour::of ((ThemeRole) role).value; }
+    int roleIndex() const noexcept { return role; } // -1 : teinte fixe
+
+private:
+    int role = -1;
+    juce::Colour fixed;
+};
+
+// Comme setColour(), mais la couleur suit le thème.
+void setThemeColour (juce::Component&, int colourId, Tint);
+void setTinted (juce::TextButton&, const colour::Role& background); // bouton coloré, et son texte lisible
 
 inline juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
 inline juce::String utf8 (const std::string& text) { return juce::String::fromUTF8 (text.c_str()); }
@@ -68,14 +146,24 @@ private:
 class Theme final : public juce::LookAndFeel_V4
 {
 public:
-    Theme();
+    explicit Theme (int theme = 0);
+    // Applique un thème à tout ce qui est à l'écran, sans rien recréer. `hidden` : composants qui ne sont dans aucune
+    // fenêtre pour l'instant.
+    void apply (int theme, std::initializer_list<juce::Component*> hidden = {});
+    int current() const noexcept { return theme; }
+
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float position, float start, float end, juce::Slider&) override;
     int getSliderThumbRadius (juce::Slider&) override;
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float position, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+    void drawTableHeaderColumn (juce::Graphics&, juce::TableHeaderComponent&, const juce::String& name, int id, int w, int h, bool over, bool down, int flags) override;
     juce::Font getTextButtonFont (juce::TextButton&, int height) override { return font (std::min (13.0f, (float) height * 0.62f), true); }
     juce::Font getComboBoxFont (juce::ComboBox&) override { return font (13.0f); }
     juce::Font getPopupMenuFont() override { return font (14.0f); }
+
+private:
+    void setPalette (int theme);
+    int theme;
 };
 } // namespace c1202::ui

@@ -90,7 +90,8 @@ Par défaut, les platines arrivent dans la voie 9/10 et les pistes du studio dan
 | Messages (UI) | état, plugins, `pump()` | attendre l'audio |
 | Audio (Voicemeeter, PipeWire ou JACK) | `ConsoleEngine`, `RouterMixEngine` | verrou, allocation, appel système |
 | Moteur de routage | connexion, reconnexion, `IsParametersDirty` | toucher à l'UI |
-| Analyse des plugins | lance un processus par fichier | charger un plugin lui-même |
+| Analyse | conduit le parcours du disque, lit les chaînes, lance un processus par plugin | charger un plugin lui-même, toucher à l'UI |
+| Parcours du disque (4 à 16) | lisent les dossiers, à basse priorité | attendre l'UI |
 
 Entre UI et audio, deux mécanismes sans verrou :
 
@@ -192,8 +193,8 @@ d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effe
 
 ## Hébergement VST
 
-1. **Analyse** : l'application se relance avec `--scan-plugin` pour chaque fichier nouveau ou modifié.
-   Un plugin qui plante ou ne répond pas en 30 s est mis en liste noire, avec sa raison.
+1. **Analyse** : l'application se relance avec `--scan-plugin` pour chaque fichier nouveau ou modifié, un à quatre à la fois.
+   Un plugin qui plante ou ne répond pas en 30 s est mis en liste noire, avec sa raison. Le [parcours du disque](#analyse-du-disque) dit quels fichiers ouvrir.
 2. **Cache** : `plugins.xml` garde les métadonnées ; un fichier inchangé n'est jamais rouvert. Une scène
    ouverte avant la fin de l'analyse reçoit ensuite les plugins qui lui manquaient, et eux seuls
    (`ConsoleController::loadMissingPlugins`).
@@ -204,17 +205,60 @@ d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effe
 Un plugin chargé partage la mémoire de l'application : s'il plante en cours de traitement, il
 l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc de latence en plus.
 
+## Analyse du disque
+
+```
+ScanPanel ─ scan (dossiers, tout le PC) ─► PluginScanner (son thread)
+                                             │ 1. DiskWalker : 4 à 16 threads, trouve .vst3, .dll/.so, .reka, .rekafx
+                                             │ 2. ChainCatalog::read : ouvre les chaînes nouvelles ou modifiées
+                                             │ 3. --scan-plugin : un processus par plugin nouveau ou modifié
+   Progress (copie, ~15 fois par seconde) ◄──┤
+   PluginCatalog, ChainCatalog ◄─────────────┘ par paquets, sur le thread de messages
+        └─► LibraryIndex ─► LibraryPanel
+```
+
+- **`ScanFilter`** : ce que l'on cherche et les dossiers écartés, d'après le nom ou la place, sans rien ouvrir.
+- **`DiskWalker`** : chaque thread a sa pile de dossiers et n'en cède que si un autre n'a plus rien. Un dossier interdit, un lien
+  brisé, une boucle de liens ou un nom illisible est compté et passé. Un `.dll` n'est un VST2 que si son en-tête le
+  dit (`PluginBinary`, quelques lectures, sans le charger) ; les autres sont retenus dans `analyse.cache` pour ne plus être rouverts.
+- **`Shortcut`** : suit les raccourcis Windows (`.lnk`) vers un plugin ou un dossier.
+- **Incrémental** : chemin et date inchangés, le fichier n'est pas rouvert. Un plugin effacé, ou dont le
+  disque est débranché, quitte le catalogue et y revient à l'analyse qui le retrouve.
+- **Annuler** : un `std::stop_token`, consulté entre deux dossiers et au milieu des plus gros. Ce qui est trouvé est gardé.
+- **`LibraryIndex`** : la recherche porte sur un texte déjà replié (minuscules, sans accents), donc instantanée sur des milliers d'éléments.
+
+## Chaînes d'effets de REKA
+
+Un `.reka` et un `.rekafx` sont des archives zip. `RekaArchive` les ouvre, `reka::read` (`RekaFile`) lit leur contenu sans JUCE, avec les
+mêmes limites de taille que REKA : rien n'est cru sur parole. `ReaperProject` lit les chaînes enregistrées dans un projet REAPER.
+
+`ChainImporter` retrouve chaque plugin sur cet ordinateur (identifiant, puis nom de fichier, puis nom et éditeur) et convertit ses réglages au
+format de JUCE. `loadChains` remplit les racks et rend leur contenu d'avant, dont se sert le bouton Annuler.
+
+## Thèmes
+
+`ThemeCatalog` associe à chaque `ThemeRole` une couleur par thème. L'UI n'emploie que des `colour::Role`, qui donnent la couleur du thème en
+cours au moment de dessiner : changer de thème, c'est changer de palette et tout redessiner. Les composants de JUCE, qui gardent leurs
+couleurs, les reçoivent par `setThemeColour` et sont mis à jour par `Theme::apply`, fenêtres cachées comprises. Le choix est dans `settings.json`.
+
+Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCatalog.cpp`.
+
 ## Fichiers
 
 | Fichier | Contenu | Portable |
 |---|---|---|
 | scène `*.json` | tous les réglages, racks et états de plugins | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
-| `settings.json` | périphériques, dossiers de plugins, vue affichée, projet ouvert | non |
+| `settings.json` | périphériques, dossiers à analyser, thème, vue affichée, projet ouvert | non |
 | projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |
 | `studio.json` | projet en cours, enregistré dans les secondes qui suivent une modification | non |
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |
 | `plugins.xml` | catalogue et liste noire | non |
+| `chaines.xml` | fichiers `.reka` et `.rekafx` trouvés, avec leurs effets, sans les réglages | non |
+| `analyse.cache` | empreintes des bibliothèques qui ne sont pas des plugins | non |
+| `.reka`, `.rekafx` | de REKA, en lecture seule | oui |
+
+Effacer `plugins.xml`, `chaines.xml` ou `analyse.cache` ne perd rien : ils sont refaits à l'analyse suivante.
 
 Sauf les scènes et les projets, tout est dans `%APPDATA%\RekaAdvanced` ou `~/.config/RekaAdvanced`. Les
 prises et les sets enregistrés vont dans `Musique/REKA Advanced`.
@@ -278,7 +322,8 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 ├── cmake/                    dépendances (JUCE, PipeWire, JSON, doctest), avertissements
 ├── src/
 │   ├── core/
-│   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer
+│   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer, lecture des .reka
+│   │   ├── scan/             parcours du disque, dossiers écartés, en-têtes des plugins, raccourcis
 │   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres, correction du casque
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV, vidéo d'ouverture
 │   │   ├── studio/           projet, moteur et export du studio
@@ -288,13 +333,16 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato
 │   │   └── linux/            backend PipeWire / JACK
-│   ├── control/              ConsoleController, StudioController, DjController, réglages, profils de casque, description des mises à jour
-│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, fichiers audio, téléchargement, mises à jour
+│   ├── control/              ConsoleController, StudioController, DjController, réglages, bibliothèque, thèmes, chargement des chaînes, profils de casque, description des mises à jour
+│   ├── host/                 catalogues, analyse et chargement VST, import des chaînes, fenêtres, fichiers audio, téléchargement, mises à jour
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
 ├── third_party/              PL_MPEG, le décodeur vidéo
 ├── packaging/                menu Linux, description des mises à jour
+├── LICENSE                   licence, sur le modèle de REKA
+├── LICENCES-TIERCES.md       licences des composants utilisés
 ├── tests/
+│   ├── data/                 fichiers .reka et .rekafx d'essai
 │   ├── unit/                 cœur, contrôleur, faux Voicemeeter
 │   ├── integration/          vrais PipeWire et JACK, vrai plugin VST3
 │   └── plugins/              plugins de test (bon, planteur, figé)

@@ -52,14 +52,14 @@ protected:
 class Knob final : public ValueControl
 {
 public:
-    Knob (const juce::String& parameterName, Range, juce::Colour cap);
+    Knob (const juce::String& parameterName, Range, Tint cap);
 };
 
 // Potard et sa sérigraphie.
 class LabelledKnob final : public juce::Component
 {
 public:
-    LabelledKnob (const juce::String& label, const juce::String& parameterName, ValueControl::Range, juce::Colour cap);
+    LabelledKnob (const juce::String& label, const juce::String& parameterName, ValueControl::Range, Tint cap);
     void resized() override;
     void paint (juce::Graphics&) override;
     Knob knob;
@@ -71,7 +71,7 @@ private:
 class Fader final : public ValueControl
 {
 public:
-    explicit Fader (const juce::String& parameterName, juce::Colour cap = juce::Colour (0xffd5d8dc));
+    explicit Fader (const juce::String& parameterName, Tint cap = colour::faderCap);
     void paint (juce::Graphics&) override; // course et graduations en dB
 };
 
@@ -79,19 +79,19 @@ public:
 class SendBar final : public ValueControl
 {
 public:
-    SendBar (const juce::String& label, const juce::String& parameterName, Range, juce::Colour);
+    SendBar (const juce::String& label, const juce::String& parameterName, Range, Tint);
     void paint (juce::Graphics&) override;
 
 private:
     juce::String label;
-    juce::Colour tint;
+    Tint tint;
 };
 
 // Bouton à enclenchement avec sa couleur d'allumage.
 class LedButton final : public juce::TextButton
 {
 public:
-    LedButton (const juce::String& text, const juce::String& description, juce::Colour onColour);
+    LedButton (const juce::String& text, const juce::String& description, Tint onColour);
     void setCurrent (bool on) { setToggleState (on, juce::dontSendNotification); }
     std::function<void (bool)> onEdit;
 };
@@ -100,13 +100,13 @@ public:
 class Led final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    Led (const juce::String& label, juce::Colour);
+    Led (const juce::String& label, Tint);
     void setOn (bool);
     void paint (juce::Graphics&) override;
 
 private:
     juce::String label;
-    juce::Colour onColour;
+    Tint onColour;
     bool lit = false;
 };
 

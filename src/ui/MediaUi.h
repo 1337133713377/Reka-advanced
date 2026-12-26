@@ -8,7 +8,7 @@
 namespace c1202::ui
 {
 juce::Colour channelTint (int channel); // la même que dans le mixeur
-juce::Colour deckColour (int deck);
+const colour::Role& deckColour (int deck);
 juce::Colour trackColour (int index);
 
 juce::String formatTime (double seconds, int decimals = 1); // 3:07.4
@@ -36,13 +36,13 @@ class IconButton final : public juce::Button
 public:
     enum class Icon { play, stop, record, toStart, loop, metronome, undo, redo, zoomIn, zoomOut, folder, eject, snap, scissors, chevronUp, chevronDown };
 
-    IconButton (Icon, const juce::String& description, juce::Colour onColour = colour::accent);
+    IconButton (Icon, const juce::String& description, Tint onColour = colour::accent);
     void setIcon (Icon i) { if (i != icon) { icon = i; repaint(); } }
     void setCurrent (bool on) { setToggleState (on, juce::dontSendNotification); }
     void paintButton (juce::Graphics&, bool over, bool down) override;
 
 private:
     Icon icon;
-    juce::Colour tint;
+    Tint tint;
 };
 } // namespace c1202::ui

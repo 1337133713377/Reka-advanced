@@ -8,15 +8,15 @@ UpdatePanel::UpdatePanel (Updater& u) : updater (u)
     versions.setFont (font (14.0f));
     versions.setJustificationType (juce::Justification::topLeft);
     message.setFont (font (13.0f));
-    message.setColour (juce::Label::textColourId, colour::dim);
+    setThemeColour (message, juce::Label::textColourId, colour::dim);
     message.setJustificationType (juce::Justification::topLeft);
     message.setMinimumHorizontalScale (1.0f);
     notes.setMultiLine (true);
     notes.setReadOnly (true);
     notes.setFont (font (13.0f));
-    install.setColour (juce::TextButton::buttonColourId, colour::brandGreen.darker (0.45f));
-    progress.setColour (juce::ProgressBar::foregroundColourId, colour::brandGreen);
-    progress.setColour (juce::ProgressBar::backgroundColourId, colour::groove);
+    setTinted (install, colour::confirm);
+    setThemeColour (progress, juce::ProgressBar::foregroundColourId, colour::brandGreen);
+    setThemeColour (progress, juce::ProgressBar::backgroundColourId, colour::field);
     browser.setTooltip (utf8 ("Télécharger le programme avec le navigateur"));
     for (auto* child : std::initializer_list<juce::Component*> { &title, &versions, &message, &notes, &progress, &skip, &later, &browser, &install })
         addChildComponent (child);
@@ -76,7 +76,7 @@ void UpdatePanel::refresh()
     const bool problem = ! s.error.empty() && ! busy;
     if (problem)
         text = utf8 (s.error) + (s.update ? utf8 ("\nVous pouvez aussi le télécharger avec le navigateur.") : juce::String());
-    message.setColour (juce::Label::textColourId, problem ? colour::ledYellow : colour::dim);
+    setThemeColour (message, juce::Label::textColourId, problem ? colour::warnText : colour::dim);
 
     title.setText (heading, juce::dontSendNotification);
     versions.setText ((s.update ? utf8 ("En ligne : ") + utf8 (s.update->describe()) + "\n" : juce::String()) + utf8 ("Installée : ") + utf8 (build.describe()), juce::dontSendNotification);

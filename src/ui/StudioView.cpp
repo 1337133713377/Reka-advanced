@@ -39,7 +39,7 @@ void StudioView::Clock::refresh()
 void StudioView::Clock::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds();
-    g.setColour (juce::Colour (0xff0f1113));
+    g.setColour (colour::screen);
     g.fillRoundedRectangle (area.toFloat(), 4.0f);
     if (state.isNotEmpty())
     {
@@ -47,11 +47,11 @@ void StudioView::Clock::paint (juce::Graphics& g)
         g.setFont (font (9.5f, true));
         g.drawText (state, area.removeFromBottom (11), juce::Justification::centred);
     }
-    g.setColour (state.isEmpty() ? juce::Colour (0xff8fe3ff) : colour::ledRed.brighter (0.4f));
+    g.setColour (state.isEmpty() ? colour::screenText : colour::ledRed.brighter (0.4f));
     g.setFont (font (22.0f, true));
     g.drawText (time, area.removeFromLeft (area.getWidth() * 6 / 10), juce::Justification::centred);
     g.setFont (font (17.0f, true));
-    g.setColour (colour::silkscreen);
+    g.setColour (colour::screenDim);
     g.drawText (bars, area, juce::Justification::centred);
 }
 
@@ -99,7 +99,8 @@ StudioView::StudioView (ConsoleController& c, StudioController& s, AppSettings& 
     tempo.setEditable (true);
     tempo.setFont (font (15.0f, true));
     tempo.setJustificationType (juce::Justification::centred);
-    tempo.setColour (juce::Label::backgroundColourId, juce::Colour (0xff0f1113));
+    setThemeColour (tempo, juce::Label::backgroundColourId, colour::screen);
+    setThemeColour (tempo, juce::Label::textColourId, colour::screenText);
     tempo.setTooltip (utf8 ("Tempo du projet : cliquer pour le saisir. Les fichiers gardent leur vitesse."));
     tempo.onTextChange = [this]
     {
@@ -183,7 +184,7 @@ void StudioView::refresh()
 void StudioView::say (const juce::String& text, bool problem)
 {
     messageUntil = text.isEmpty() ? 0 : juce::Time::getMillisecondCounter() + (problem ? 12000u : 5000u);
-    message.setColour (juce::Label::textColourId, problem ? colour::ledYellow : colour::dim);
+    setThemeColour (message, juce::Label::textColourId, problem ? colour::warnText : colour::dim);
     message.setText (text, juce::dontSendNotification);
     message.setTooltip (text);
 }

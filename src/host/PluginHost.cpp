@@ -1,5 +1,6 @@
 #include "PluginHost.h"
 
+#include "ChainImport.h"
 #include "HostedPlugin.h"
 #include "PluginFormats.h"
 
@@ -7,7 +8,8 @@ namespace c1202
 {
 PluginHost::PluginHost (const juce::File& dataFolder)
     : knownPlugins (dataFolder.getChildFile ("plugins.xml")),
-      folderScanner (knownPlugins, formats),
+      knownChains (dataFolder.getChildFile ("chaines.xml")),
+      folderScanner (knownPlugins, knownChains, formats, dataFolder.getChildFile ("analyse.cache")),
       loadingMarker (dataFolder.getChildFile ("plugin-en-chargement.txt"))
 {
     addHostedFormats (formats);
@@ -22,17 +24,108 @@ void PluginHost::blockPluginThatCrashedWhileLoading()
     loadingMarker.readLines (lines);
     loadingMarker.deleteFile();
     if (lines.size() >= 2)
-        knownPlugins.store ({ lines[0], lines[1], PluginCatalog::stampOf (juce::File (lines[1])),
-                              juce::String::fromUTF8 ("A fait planter l'application pendant son chargement."), {} });
+    {
+        const auto stamp = PluginCatalog::stampOf (juce::File (lines[1]));
+        knownPlugins.store ({ { lines[0], lines[1], stamp, juce::String::fromUTF8 ("A fait planter l'application pendant son chargement."), {}, stamp } });
+        knownPlugins.save(); // tout de suite : au prochain plantage, il doit être connu
+    }
 }
 
 SlotState PluginHost::slotFor (const juce::PluginDescription& d)
 {
     SlotState slot;
     slot.kind   = SlotState::Kind::plugin;
-    slot.plugin = { d.pluginFormatName.toStdString(), d.name.toStdString(), d.manufacturerName.toStdString(),
-                    d.version.toStdString(), juce::String::toHexString (d.uniqueId).toStdString(), {}, {} };
+    slot.plugin = PluginCatalog::referenceTo (d);
     return slot;
+}
+
+std::vector<LibraryItem> PluginHost::library() const
+{
+    std::vector<LibraryItem> items;
+    for (const auto& [path, file] : knownPlugins.entries())
+    {
+        LibraryItem item;
+        item.kind     = file.format == "VST3" ? scan::FileKind::vst3 : scan::FileKind::vst2;
+        item.path     = path.toStdString();
+        item.modified = file.modified;
+        if (item.kind == scan::FileKind::vst2 && ! kVst2Supported)
+        {
+            item.status = LibraryItem::Status::unsupported;
+            item.note   = "Trouvé, mais cette version de REKA Advanced ne charge que les VST3.";
+        }
+        else if (file.problem.isNotEmpty())
+        {
+            item.status = LibraryItem::Status::blocked;
+            item.note   = file.problem.toStdString();
+        }
+        else if (file.plugins.empty())
+        {
+            item.status = LibraryItem::Status::pending;
+            item.note   = "Pas encore vérifié.";
+        }
+        if (item.status != LibraryItem::Status::ready)
+        {
+            item.name = juce::File (path).getFileNameWithoutExtension().toStdString();
+            items.push_back (std::move (item));
+            continue;
+        }
+        for (const auto& plugin : file.plugins)
+        {
+            item.name    = plugin.name.toStdString();
+            item.maker   = plugin.manufacturerName.toStdString();
+            item.version = plugin.version.toStdString();
+            item.id      = plugin.createIdentifierString().toStdString();
+            items.push_back (item);
+        }
+    }
+    const ChainImporter importer (knownPlugins);
+    for (const auto& [path, entry] : knownChains.entries())
+    {
+        LibraryItem item;
+        item.kind     = path.endsWithIgnoreCase (".rekafx") ? scan::FileKind::rekafx : scan::FileKind::reka;
+        item.name     = juce::File (path).getFileNameWithoutExtension().toStdString();
+        item.path     = path.toStdString();
+        item.modified = entry.stamp;
+        if (entry.problem.isNotEmpty())
+        {
+            item.status = LibraryItem::Status::blocked;
+            item.note   = entry.problem.toStdString();
+        }
+        int missing = 0;
+        for (const auto& strip : entry.document.strips)
+            for (const auto& effect : strip.effects)
+            {
+                item.contents.push_back (effect.alias.empty() ? effect.name : effect.alias + " (" + effect.name + ")");
+                missing += importer.presenceOf (effect) != EffectPresence::ready ? 1 : 0;
+            }
+        if (missing > 0)
+            item.note = missing == 1 ? "Un de ses effets manque sur cet ordinateur." : std::to_string (missing) + " de ses effets manquent sur cet ordinateur.";
+        items.push_back (std::move (item));
+    }
+    return items;
+}
+
+void PluginHost::forgetFolder (const juce::String& folder, const juce::StringArray& remaining)
+{
+    auto others = folderScanner.standardFolders();
+    others.addArray (remaining);
+    const auto covers = [] (const juce::String& outer, const juce::File& file) { return file.isAChildOf (juce::File (outer)); };
+    const auto leaves = [&] (const juce::String& path)
+    {
+        const juce::File file (path);
+        return covers (folder, file) && std::none_of (others.begin(), others.end(), [&] (const juce::String& other) { return covers (other, file); });
+    };
+    juce::StringArray gone;
+    for (const auto& [path, entry] : knownPlugins.entries())
+        if (leaves (path))
+            gone.add (path);
+    for (const auto& [path, entry] : knownChains.entries())
+        if (leaves (path))
+            gone.add (path);
+    knownPlugins.forget (gone);
+    knownChains.forget (gone);
+    knownPlugins.save();
+    knownChains.save();
 }
 
 std::shared_ptr<IRackEffect> PluginHost::loadPlugin (SlotState& slot, std::string& error)

@@ -58,8 +58,8 @@ public:
             g.fillRect (area.removeFromLeft (3.0f));
             area.removeFromLeft (3.0f);
         }
-        const auto tint = faulty ? colour::ledRed.withMultipliedBrightness (0.45f) : on ? juce::Colour (0xff3d5a4a) : juce::Colour (0xff3a3e44);
-        g.setColour (isMouseOver (true) ? tint.brighter (0.15f) : tint);
+        const auto tint = faulty ? colour::effectFault : on ? colour::effectOn : colour::effectOff;
+        g.setColour (isMouseOver (true) ? tint.interpolatedWith (colour::silkscreen, 0.12f) : (juce::Colour) tint);
         g.fillRoundedRectangle (area, 3.0f);
         if (wet < 1.0f) // part d'effet, en filet au bas de la ligne
         {
@@ -217,12 +217,12 @@ EffectList::EffectList (ConsoleController& c, PluginHost& h, PluginWindows& w, R
     : console (c), host (h), windows (w), mainRack (main), postRack (post)
 {
     addButton.setTooltip (RackView::describe (main) + utf8 (" : ajouter un effet"));
-    addButton.setColour (juce::TextButton::buttonColourId, colour::section);
-    addButton.setColour (juce::TextButton::textColourOffId, colour::accent.brighter (0.3f));
+    setThemeColour (addButton, juce::TextButton::buttonColourId, colour::section);
+    setThemeColour (addButton, juce::TextButton::textColourOffId, colour::accentText);
     addButton.onClick = [this] { add(); };
     postLabel.setText (utf8 ("après le fader"), juce::dontSendNotification);
     postLabel.setFont (font (9.5f));
-    postLabel.setColour (juce::Label::textColourId, colour::dim);
+    setThemeColour (postLabel, juce::Label::textColourId, colour::dim);
     postLabel.setInterceptsMouseClicks (false, false);
     holder.addChildComponent (postLabel);
     holder.setInterceptsMouseClicks (false, true);

@@ -1,6 +1,6 @@
 # Compiler et installer
 
-JUCE, nlohmann/json et doctest sont téléchargés par CMake si besoin. La première configuration prend
+JUCE 9.0.7, nlohmann/json 3.11.3 et doctest 2.4.12 sont téléchargés par CMake si besoin. La première configuration prend
 quelques minutes.
 
 ## Windows
@@ -87,5 +87,5 @@ mais résiste moins bien à la charge.
 | Le son ou la voix arrive en retard | Réglages > Retour de la voix et délais > RETARD AU MINIMUM ; puis casque Bluetooth, « Écouter ce périphérique » de Windows |
 | « On n'entend pas cette platine » | suivre la raison affichée, le plus souvent allumer A1 sur sa voie |
 | Craquements | Retour de la voix et délais : décocher « swift », puis ÉQUILIBRÉ ou SÛR ; regarder le CPU de chaque slot |
-| Un plugin n'apparaît pas | Réglages > Périphériques et plugins : dossiers analysés, fichiers bloqués |
+| Un plugin n'apparaît pas | Bibliothèque (Ctrl+L) : dossiers analysés, fichiers en rouge avec leur raison |
 | Un plugin 32 bits | non pris en charge |

@@ -65,6 +65,8 @@ std::string AppSettings::toJson() const
     return Json { { "devices", { { "inputs", devices.inputs }, { "outputs", devices.outputs } } },
                   { "outputEq", std::move (eqs) },
                   { "pluginFolders", pluginFolders },
+                  { "scanWholeComputer", scanWholeComputer },
+                  { "theme", theme },
                   { "view", kModes[(size_t) mode] },
                   { "studioProject", studioProject },
                   { "rackShown", rackShown },
@@ -112,6 +114,8 @@ AppSettings AppSettings::fromJson (std::string_view text)
                 s.mode = (MainMode) i;
     if (const auto it = root.find ("studioProject"); it != root.end() && it->is_string())
         s.studioProject = it->get<std::string>();
+    readBool ("scanWholeComputer", s.scanWholeComputer);
+    s.theme = get (root, "theme", s.theme);
     readBool ("rackShown", s.rackShown);
     readBool ("rackDetached", s.rackDetached);
     readBool ("intro", s.intro);

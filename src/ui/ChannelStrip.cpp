@@ -63,11 +63,11 @@ ChannelStrip::ChannelStrip (ConsoleController& c, int ch)
     addAndMakeVisible (meter);
 
     title.setTooltip (utf8 ("Nom et entrée de la voie"));
-    title.setColour (juce::TextButton::buttonColourId, colour::section);
+    setThemeColour (title, juce::TextButton::buttonColourId, colour::section);
     title.onClick = [this] { showChannelMenu(); };
     addAndMakeVisible (title);
     inserts.setTooltip (prefix (ch) + utf8 ("effets en insert"));
-    inserts.setColour (juce::TextButton::buttonOnColourId, colour::knobFx);
+    setThemeColour (inserts, juce::TextButton::buttonOnColourId, colour::knobFx);
     inserts.onClick = [this] { showInsertMenu(); };
     addAndMakeVisible (inserts);
 }

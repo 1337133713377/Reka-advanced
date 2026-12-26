@@ -21,9 +21,9 @@ juce::File firstMusicFolder()
 TrackBrowser::TrackBrowser (DjController& d, const juce::File& r) : dj (d), recordings (r)
 {
     list.setRowHeight (24);
-    list.setColour (juce::ListBox::backgroundColourId, colour::groove);
+    setThemeColour (list, juce::ListBox::backgroundColourId, colour::field);
     path.setFont (font (12.5f));
-    path.setColour (juce::Label::textColourId, colour::dim);
+    setThemeColour (path, juce::Label::textColourId, colour::dim);
     path.setMinimumHorizontalScale (0.8f);
     search.setTextToShowWhenEmpty ("Rechercher, sous-dossiers compris", colour::dim);
     search.setFont (font (13.0f));
@@ -179,7 +179,7 @@ void TrackBrowser::paintListBoxItem (int row, juce::Graphics& g, int width, int 
         return;
     const auto& e = entries[(size_t) row];
     auto area = juce::Rectangle<int> (width, height);
-    g.fillAll (selected ? colour::accent.withAlpha (0.28f) : row % 2 == 0 ? colour::groove : colour::section);
+    g.fillAll (selected ? colour::accent.withAlpha (0.28f) : row % 2 == 0 ? colour::field : colour::section);
 
     const auto file = e.file.getFullPathName().toStdString();
     int on = -1;
@@ -202,7 +202,7 @@ void TrackBrowser::paintListBoxItem (int row, juce::Graphics& g, int width, int 
         const bool loaded = on == d, busy = dj.deck (d).playing;
         g.setColour (deckColour (d).withAlpha (loaded ? 1.0f : busy ? 0.12f : 0.35f));
         g.fillRoundedRectangle (box, 3.0f);
-        g.setColour (loaded ? juce::Colour (0xff101214) : colour::silkscreen.withAlpha (busy ? 0.4f : 1.0f));
+        g.setColour (loaded ? colour::ink : colour::silkscreen.withAlpha (busy ? 0.4f : 1.0f));
         g.setFont (font (12.0f, true));
         g.drawText (d == 0 ? "A" : "B", box, juce::Justification::centred);
     }
@@ -211,7 +211,7 @@ void TrackBrowser::paintListBoxItem (int row, juce::Graphics& g, int width, int 
     g.drawText (e.file.getFileExtension().substring (1).toUpperCase(), area.removeFromRight (kTypeWidth), juce::Justification::centredRight);
     const auto known = dj.known (file);
     g.drawText (known && known->bpm > 0.0 ? formatBpm (known->bpm) : juce::String(), area.removeFromRight (kBpmWidth), juce::Justification::centredRight);
-    g.setColour (on >= 0 ? deckColour (on) : colour::silkscreen);
+    g.setColour (colour::silkscreen);
     g.setFont (font (13.5f, on >= 0));
     g.drawText (e.file.getFileNameWithoutExtension(), area.withTrimmedLeft (12), juce::Justification::centredLeft, true);
 }

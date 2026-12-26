@@ -14,17 +14,17 @@ ValueControl::Range delayRange()
     return r;
 }
 
-void setUp (juce::Label& label, float height, bool bold, juce::Colour c)
+void setUp (juce::Label& label, float height, bool bold, Tint c)
 {
     label.setFont (font (height, bold));
-    label.setColour (juce::Label::textColourId, c);
+    setThemeColour (label, juce::Label::textColourId, c);
     label.setBorderSize ({});
     label.setMinimumHorizontalScale (0.85f);
 }
 } // namespace
 
 juce::String formatMs (double ms) { return (ms >= 100.0 ? juce::String (juce::roundToInt (ms)) : juce::String (ms, 1)) + " ms"; }
-juce::Colour delayColour (double ms) { return ms > 60.0 ? colour::ledRed : ms > 25.0 ? colour::ledYellow : colour::ledGreen; }
+const colour::Role& delayColour (double ms) { return ms > 60.0 ? colour::errorText : ms > 25.0 ? colour::warnText : colour::okText; }
 
 LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverChanged) : console (c), onDriverChanged (std::move (driverChanged))
 {
@@ -37,7 +37,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &swift, &exclusive })
         addAndMakeVisible (child);
     minimise.setTooltip (utf8 ("D'un coup : aucun délai, tampons au plus court, micros et sorties par WDM plutôt que MME"));
-    minimise.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2f7d43));
+    setTinted (minimise, colour::confirm);
     minimise.onClick = [this]
     {
         console.minimiseDelay();
@@ -45,7 +45,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
         refresh();
     };
     removeDelays.setTooltip (utf8 ("Remet à zéro le délai de toutes les sorties, y compris celui que cache leur égaliseur"));
-    removeDelays.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff8c2b25));
+    setTinted (removeDelays, colour::danger);
     removeDelays.onClick = [this] { change ([] (EngineTiming& t) { t.removeDelays(); }); };
 
     const auto addDevice = [this] (Device& row, bool isInput, size_t index, const juce::String& name)
@@ -85,7 +85,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     {
         presets[i].setButtonText (utf8 (names[i]) + "  " + juce::String (kPresets[i]));
         presets[i].setTooltip (utf8 ("Règle d'un coup WDM et KS sur ") + juce::String (kPresets[i]) + utf8 (" échantillons, et MME sur le double, 512 au moins"));
-        presets[i].setColour (juce::TextButton::buttonOnColourId, colour::accent);
+        setThemeColour (presets[i], juce::TextButton::buttonOnColourId, colour::accent);
         presets[i].onClick = [this, i] { change ([i] (EngineTiming& t) { t.setBuffers (kPresets[i]); }); };
         addAndMakeVisible (presets[i]);
     }
@@ -131,7 +131,7 @@ void LatencyPanel::fillDevice (Device& row, const DevicePath& path)
     }
     row.driver.setSelectedId (path.driver ? (int) *path.driver + 1 : 0, juce::dontSendNotification);
     row.driver.setEnabled (ids.size() > (path.driver ? 1u : 0u));
-    row.driver.setColour (juce::ComboBox::textColourId, path.driver == AudioDriver::mme ? colour::ledYellow : colour::silkscreen);
+    setThemeColour (row.driver, juce::ComboBox::textColourId, path.driver == AudioDriver::mme ? colour::warnText : colour::silkscreen);
 }
 
 void LatencyPanel::fillBuffers (size_t driver, int current, double sampleRate)
@@ -185,7 +185,7 @@ void LatencyPanel::refresh()
         const auto ms    = console.voiceDelay ((int) b).totalMs();
         row.delay->setVisible (row.shown);
         row.total.setVisible (inUse);
-        row.total.setColour (juce::Label::textColourId, delayColour (ms));
+        setThemeColour (row.total, juce::Label::textColourId, delayColour (ms));
         say (row.total, formatMs (ms));
         if (timing)
             row.delay->setCurrent (timing->delayMs[b]);
@@ -208,7 +208,7 @@ void LatencyPanel::refresh()
     }
     const int heard = slowest != kUnassigned ? slowest : console.state().master.mainBus;
     const auto now  = console.voiceDelay (heard);
-    total.setColour (juce::Label::textColourId, delayColour (now.totalMs()));
+    setThemeColour (total, juce::Label::textColourId, delayColour (now.totalMs()));
     say (total, utf8 ("Retour de votre voix : au moins ") + formatMs (now.totalMs()));
     say (breakdown, juce::String (kBusNames[(size_t) heard]) + utf8 (" :  délai ") + formatMs (now.addedMs) + "  +  micro " + formatMs (now.micMs) + "  +  sortie " + formatMs (now.outputMs) + "  +  effets " + formatMs (now.effectsMs));
     if (! adjustable)
@@ -231,7 +231,7 @@ void LatencyPanel::refresh()
         fillBuffers (d, t.buffers[d], status.sampleRate > 0.0 ? status.sampleRate : 48000.0);
         const auto here   = [d] (const DevicePath& p) { return ! p.name.empty() && p.driver == (AudioDriver) d; };
         const bool inUse  = std::any_of (used.inputs.begin(), used.inputs.end(), here) || std::any_of (used.outputs.begin(), used.outputs.end(), here);
-        driverLabels[d].setColour (juce::Label::textColourId, inUse ? colour::accent : colour::dim);
+        setThemeColour (driverLabels[d], juce::Label::textColourId, inUse ? colour::accentText : colour::dim);
     }
     for (size_t i = 0; i < presets.size(); ++i)
     {
