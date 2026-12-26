@@ -27,7 +27,7 @@ Gain& of (AEffect* e) { return *static_cast<Gain*> (e->object); }
 
 VstIntPtr VSTCALLBACK dispatch (AEffect* e, VstInt32 opcode, VstInt32, [[maybe_unused]] VstIntPtr value, void* ptr, float)
 {
-    const auto say = [ptr] (const char* text) { std::strcpy (static_cast<char*> (ptr), text); return VstIntPtr { 1 }; };
+    const auto say = [ptr] (const char* text) { std::memcpy (ptr, text, std::strlen (text) + 1); return VstIntPtr { 1 }; };
     switch (opcode)
     {
         case effClose:            delete &of (e); return 1;
