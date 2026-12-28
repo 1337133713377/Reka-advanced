@@ -74,12 +74,12 @@ le bloc n'en dure, quand le bloc suivant arrive bien trop tard, ou quand des éc
 À 48 kHz, un bloc de 512 dure 10,7 ms, un bloc de 128, 2,7 ms. Plus il est court, moins un plugin a
 de temps pour calculer.
 
-**Protection contre les craquements** : chaque rack qui contient un plugin ajoute un bloc de retard (256 échantillons au moins, soit 5,3 ms), et
+**Protection contre les craquements** : chaque rack qui contient un plugin ajoute un bloc de retard (512 échantillons au moins, soit 10,7 ms), et
 davantage s'il est souvent en retard. Une voix qui passe par un VST de sa voie, puis un autre du master, compte donc deux marges. C'est le prix
 d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Elle s'éteint dans « Retour de la voix et délais ». Elle ne peut rien contre un craquement né
 dans la carte son, son pilote ou un autre logiciel.
 
-**Au-dessus du maximum**, la console baisse le son un court instant au lieu de le laisser saturer. Un enregistrement du studio garde le niveau d'avant.
+**Au-dessus du maximum**, la console baisse le son un court instant au lieu de le laisser saturer. Pour le faire en douceur, elle retient toujours le son 1,5 ms. Un enregistrement du studio garde le niveau d'avant.
 
 **Le retour de la voix affiché est un minimum** : délai ajouté à la sortie, tampon du micro, tampon de la
 sortie et latence des effets. En WDM partagé, Windows livre le micro au mieux toutes les 10 ms ; le mode

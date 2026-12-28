@@ -243,11 +243,11 @@ TEST_CASE_FIXTURE (BananaSetup, "retard affiché : délai de la sortie principal
     REQUIRE (waitUntil ([&] { return backend.timing().has_value(); }));
     pump();
     CHECK (console.outputDelay().addedMs == 500.0);
-    CHECK (console.outputDelay().totalMs() == doctest::Approx (500.0 + 1000.0 * 256 / 48000));
+    CHECK (console.outputDelay().totalMs() == doctest::Approx (500.0 + 1000.0 * (256 + dsp::PeakGuard::lookahead (48000.0)) / 48000));
     console.edit ([] (ConsoleState& s) { s.master.mainBus = A2; });
     CHECK (console.outputDelay().addedMs == 30.0);
     console.addSlot (kMaster, plugin ("Présent")); // 10 échantillons
-    CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.outputDelay().effectsMs == doctest::Approx (10000.0 / 48000); }));
+    CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.outputDelay().effectsMs == doctest::Approx (1000.0 * (10 + dsp::PeakGuard::lookahead (48000.0)) / 48000); }));
 }
 
 TEST_CASE_FIXTURE (BananaSetup, "retour de la voix : chaque maillon compte, puis tout est mis au plus court")
@@ -264,6 +264,7 @@ TEST_CASE_FIXTURE (BananaSetup, "retour de la voix : chaque maillon compte, puis
     REQUIRE (waitUntil ([&] { return backend.timing().has_value(); }));
     pump();
     const double ms = 1000.0 / 48000;
+    const int guard = dsp::PeakGuard::lookahead (48000.0);
 
     auto d = console.voiceDelay (A1);
     CHECK (d.micMs == doctest::Approx (1024 * ms)); // le micro le plus lent, par MME
@@ -272,10 +273,10 @@ TEST_CASE_FIXTURE (BananaSetup, "retour de la voix : chaque maillon compte, puis
     d = console.voiceDelay (A2);
     CHECK (d.outputMs == doctest::Approx (1024 * ms));
     CHECK (d.addedMs == 100.0);
-    CHECK (d.totalMs() == doctest::Approx (100.0 + 2048 * ms));
+    CHECK (d.totalMs() == doctest::Approx (100.0 + (2048 + guard) * ms));
 
     console.addSlot ({ RackId::Kind::channelPre, 0 }, plugin ("Présent")); // 10 échantillons
-    CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.voiceDelay (A1).effectsMs == doctest::Approx (10 * ms); }));
+    CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.voiceDelay (A1).effectsMs == doctest::Approx ((10 + guard) * ms); }));
 
     vm.choosesDevice ("Strip[0]", ""); // ne reste que le micro WDM : Windows le livre au mieux toutes les 10 ms
     CHECK (waitUntil ([&] { return console.voiceDelay (A1).micMs == doctest::Approx (512 * ms); }));
@@ -316,14 +317,12 @@ TEST_CASE_FIXTURE (BananaSetup, "le son craque : un cran de plus à chaque fois,
 
     CHECK (console.steadySound());
     CHECK_FALSE (backend.timing()->swiftInput);
-    CHECK (size (AudioDriver::wdm) == 256);
-    CHECK (size (AudioDriver::ks) == 256);
-    CHECK (size (AudioDriver::mme) == 512);
+    CHECK (size (AudioDriver::wdm) == 512); // d'emblée : chaque essai coupe le son un instant
+    CHECK (size (AudioDriver::ks) == 512);
+    CHECK (size (AudioDriver::mme) == 1024);
     auto t = *backend.timing();
     t.buffers[(size_t) AudioDriver::ks] = t.buffers[(size_t) AudioDriver::mme] = 2048;
     backend.setTiming (t);
-    CHECK (console.steadySound());
-    CHECK (size (AudioDriver::wdm) == 512);
     CHECK (console.steadySound());
     CHECK (size (AudioDriver::wdm) == 1024);
     CHECK (size (AudioDriver::ks) == 2048);
@@ -384,20 +383,24 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : les tampons s'allongent tout seuls
         return listen (1.0);
     };
     const auto size = [&] { return backend.timing()->buffers[(size_t) AudioDriver::wdm]; };
-    CHECK (console.isSoundProtected());
-    CHECK (stutter() == Help::none); // il vient de démarrer
-    CHECK (listen (30.0) == Help::none);
-    for (const int expected : { 256, 512, 1024 })
+    const auto settled = [&] (int expected) // le réglage est arrivé, et l'API ne rend plus l'ancien
     {
-        CHECK (stutter() == Help::lengthened);
-        CHECK (size() == expected);
-        CHECK (waitUntil ([&] // le réglage est arrivé, et l'API ne rend plus l'ancien
+        return waitUntil ([&]
         {
             const std::scoped_lock lock (vm.mutex);
             const auto& p = vm.parameters["Option.buffer.wdm"];
             return p.value == (float) expected && p.staleReads == 0;
-        }));
-        CHECK (waitUntil ([&] { return size() == expected; }));
+        }) && waitUntil ([&] { return size() == expected; });
+    };
+    REQUIRE (settled (128));
+    CHECK (console.isSoundProtected());
+    CHECK (stutter() == Help::none); // il vient de démarrer
+    CHECK (listen (30.0) == Help::none);
+    for (const int expected : { 512, 1024 })
+    {
+        CHECK (stutter() == Help::lengthened);
+        CHECK (size() == expected);
+        REQUIRE (settled (expected));
         CHECK (listen (30.0) == Help::none);
     }
     CHECK (stutter() == Help::exhausted);
@@ -414,6 +417,51 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : les tampons s'allongent tout seuls
     CHECK (size() == 128);
 }
 
+TEST_CASE_FIXTURE (BananaSetup, "protection : un réglage que Voicemeeter refuse n'est pas redemandé sans fin")
+{
+    REQUIRE (connect());
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value() && vm.callbackActive.load(); }));
+    using Help = ConsoleController::SoundHelp;
+    double now = 1000.0;
+    const auto stutter = [&]
+    {
+        for (const double wait : { 1.0, 30.0 }) // le son tourne depuis assez longtemps
+        {
+            vm.runAudio();
+            REQUIRE (waitUntil ([&] { return backend.status().state == RouterState::running; }));
+            console.pump();
+            console.watchSound (now += wait);
+        }
+        const auto before = backend.status().xruns;
+        for (int i = 0; i < 12 && backend.status().xruns < before + 4; ++i)
+        {
+            vm.runAudio();
+            std::this_thread::sleep_for (std::chrono::milliseconds (40));
+        }
+        vm.runAudio();
+        REQUIRE (waitUntil ([&] { return backend.status().state == RouterState::running; }));
+        console.pump();
+        return console.watchSound (now += 1.0);
+    };
+    const auto original = *backend.timing();
+    CHECK (stutter() == Help::lengthened);
+    const auto arrived = [&] (const EngineTiming& t) // écrit chez Voicemeeter, et relu
+    {
+        return waitUntil ([&]
+        {
+            const std::scoped_lock lock (vm.mutex);
+            const auto& p = vm.parameters["Option.buffer.wdm"];
+            return p.value == (float) t.buffers[(size_t) AudioDriver::wdm] && p.staleReads == 0;
+        }) && waitUntil ([&] { return *backend.timing() == t; });
+    };
+    REQUIRE (arrived (*backend.timing()));
+    backend.setTiming (original); // ce que rendrait un Voicemeeter qui n'en veut pas
+    REQUIRE (arrived (original));
+    CHECK (stutter() == Help::exhausted);
+    CHECK (stutter() == Help::none);
+    CHECK (*backend.timing() == original);
+}
+
 TEST_CASE_FIXTURE (BananaSetup, "protection : un pilote ASIO qui refuse un tampon plus long retrouve le sien")
 {
     vm.outputDevices = { { test::FakeVoicemeeter::asio, "Carte ASIO" } };
@@ -427,12 +475,12 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : un pilote ASIO qui refuse un tampo
     console.pump();
     const int before = backend.timing()->buffers[asio];
     CHECK (console.steadySound());
-    CHECK (backend.timing()->buffers[asio] == 256);
+    CHECK (backend.timing()->buffers[asio] == 512);
     console.watchSound (100.0);
     REQUIRE (waitUntil ([&] { return backend.status().state == RouterState::connectedNoAudio; })); // plus aucun bloc
     console.pump();
     console.watchSound (105.0);
-    CHECK (backend.timing()->buffers[asio] == 256); // on lui laisse le temps
+    CHECK (backend.timing()->buffers[asio] == 512); // on lui laisse le temps
     console.watchSound (111.0);
     CHECK (backend.timing()->buffers[asio] == before);
     REQUIRE (run());

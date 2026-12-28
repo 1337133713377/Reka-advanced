@@ -31,7 +31,7 @@ TEST_CASE ("à zéro, la console est transparente et n'ajoute aucune latence")
         CHECK (test::nonZeroPositions (out) == std::vector<size_t> { 0 });
         CHECK (out[0] == doctest::Approx (1.0f).epsilon (0.001));
     }
-    CHECK (h.engine.latency().total() == 0);
+    CHECK (h.engine.latency().total() == EngineHarness::kGuard);
 }
 
 TEST_CASE ("avant préparation, l'audio passe sans traitement")
@@ -147,7 +147,7 @@ TEST_CASE ("retour USB : son insert traite le signal et reste aligné avec les v
     h.engine.usbReturnRack().setEntries ({ test::entry (std::make_shared<FakeEffect> (0.5f, 100)) });
     h.engine.setState (neutral());
     h.settle();
-    CHECK (h.engine.latency().total() == 100);
+    CHECK (h.engine.latency().total() == 100 + EngineHarness::kGuard);
     for (const int strip : { 0, 7 })
     {
         CAPTURE (strip);
@@ -473,7 +473,65 @@ TEST_CASE ("aucun geste ne fait claquer le son en cours")
         CHECK (test::worstClick (played, 440.0) < 0.01); // les claquements d'avant : de 0,1 à 0,9
         played.clear();
     }
-    CHECK (h.engine.latency().total() == 0);
+    CHECK (h.engine.latency().total() == EngineHarness::kGuard);
+}
+
+TEST_CASE ("fader baissé d'un coup, avec un plugin après lui : aucune pointe de son")
+{
+    EngineHarness h;
+    h.busGain.fill (0.01f); // le garde-fou masquerait la pointe
+    h.engine.setState (neutral());
+    h.engine.channelRack (0, ConsoleEngine::InsertPoint::postFader).setEntries ({ test::entry (std::make_shared<FakeEffect> (1.0f, 480)) });
+    h.setInput (0, 0.5f, 0.5f);
+    h.settle();
+    h.engine.service();
+    h.settle();
+    REQUIRE (h.last (A1) == doctest::Approx (0.5f).epsilon (0.001));
+
+    StripBlock sb;
+    std::vector<float> l, r;
+    float loudest = 0.0f;
+    for (int b = 0; b < 10; ++b) // le son tel qu'il ressort vers le fader du moteur, qui n'a pas encore bougé
+    {
+        std::array<std::array<std::vector<float>, 2>, kNumStrips> data;
+        for (size_t s = 0; s < data.size(); ++s)
+            for (size_t side = 0; side < 2; ++side)
+            {
+                data[s][side].assign ((size_t) EngineHarness::kBlock, s == 0 ? 0.5f : 0.0f);
+                sb.channels[s][side] = data[s][side].data();
+            }
+        sb.numSamples = EngineHarness::kBlock;
+        sb.sampleRate = test::kRate;
+        sb.audible.fill (true);
+        sb.faderGain.fill (0.0f);
+        h.engine.processStrips (sb);
+        for (const float x : data[0][0])
+            loudest = std::max (loudest, std::abs (x));
+    }
+    CHECK (loudest < 0.55f); // sans la correction : 500
+}
+
+TEST_CASE ("une valeur impossible reçue d'une entrée ou d'un bus ne fait pas taire la suite")
+{
+    EngineHarness h;
+    auto s = neutral();
+    s.channels[0].eqLowDb = 6.0f; // des filtres, qui garderaient la valeur en mémoire
+    h.engine.setState (s);
+    h.setInput (0, 0.25f, 0.25f);
+    h.settle();
+    const float before = h.last (A1);
+    REQUIRE (before > 0.2f);
+    for (const float bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+    {
+        h.in[0][0][3] = h.in[1][1][5] = bad;
+        h.runBlock();
+        for (const auto& side : h.out[A1])
+            CHECK (std::all_of (side.begin(), side.end(), [] (float x) { return std::isfinite (x); }));
+        h.setInput (0, 0.25f, 0.25f);
+        h.setInput (1, 0.0f, 0.0f);
+        h.settle();
+        CHECK (h.last (A1) == doctest::Approx (before).epsilon (0.001));
+    }
 }
 
 TEST_CASE ("réglages et service pendant que l'audio tourne")

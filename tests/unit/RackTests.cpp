@@ -278,6 +278,37 @@ TEST_CASE ("retards répétés : la marge s'allonge de ce qui manquait, puis plu
     CHECK (p.rack.marginSamples() == kBlock);
 }
 
+TEST_CASE ("effet qui se reconfigure : le signal d'origine le remplace, aligné et sans claquer")
+{
+    auto effect = std::make_shared<FakeEffect> (0.4f, 100);
+    Player p ({ test::entry (effect) });
+    for (int i = 0; i < 6; ++i)
+    {
+        p.play (50);
+        effect->busy = ! effect->busy;
+    }
+    p.play (50);
+    CHECK (p.click (kBlock * 10) < 0.04); // sans raccord : 0,3
+}
+
+TEST_CASE ("retards sans fin, même avec la plus longue marge : l'effet s'arrête, le son reste entier")
+{
+    auto effect = std::make_shared<test::SlowEffect> (1.0f);
+    const auto slot = test::entry (effect);
+    Player p ({ slot });
+    p.play (400);
+    for (int i = 0; i < 40 && slot.slot->fault() == SlotFault::none; ++i)
+    {
+        effect->held = true;
+        p.play (Rack::kLongestMargin / kBlock + 4, false);
+        effect->held = false;
+        p.rack.waitUntilIdle();
+        p.play (60);
+    }
+    CHECK (slot.slot->fault() == SlotFault::cpuOverload);
+    CHECK (p.rack.marginSamples() == Rack::kLongestMargin);
+}
+
 TEST_CASE ("bus d'effets : pendant un retard, le retour se tait au lieu de doubler le son direct")
 {
     auto effect = std::make_shared<test::SlowEffect> (1.0f);

@@ -146,10 +146,11 @@ struct EngineTiming
         buffers[(size_t) AudioDriver::mme] = std::clamp (2 * samples, 512, kMaxBuffer);
         buffers[(size_t) AudioDriver::wdm] = buffers[(size_t) AudioDriver::ks] = samples;
     }
-    // Un cran de plus contre les craquements : sans le mode swift, et des tampons WDM et KS plus longs. Rien n'est
-    // raccourci. Rend faux si tout est déjà au plus sûr. `asioBlock` : bloc actuel si A1 passe par ASIO, sinon zéro ;
-    // sa taille est demandée au pilote, qui peut la refuser.
-    bool steady (int asioBlock = 0) noexcept
+    // Contre les craquements : sans le mode swift, et des tampons d'au moins 512, puis 1024. Chaque essai coupe le son un
+    // instant : on n'en fait que deux. Rien n'est raccourci. Rend faux si tout est déjà au plus sûr. `asioBlock` : bloc
+    // actuel si A1 passe par ASIO, sinon zéro ; sa taille est demandée au pilote, qui peut la refuser. `mmeInUse` : une
+    // carte passe par MME, dont les tampons s'allongent alors même si les autres ne le peuvent plus.
+    bool steady (int asioBlock = 0, bool mmeInUse = false) noexcept
     {
         bool changed = std::exchange (swiftInput, false);
         const auto fast = { AudioDriver::wdm, AudioDriver::ks };
@@ -157,18 +158,21 @@ struct EngineTiming
         for (const auto d : fast)
             if (const int size = buffers[(size_t) d]; size != kUnknownBuffer)
                 shortest = std::min (shortest, size);
-        const int wanted = shortest < 256 ? 256 : shortest < 512 ? 512 : kSafestBuffer;
+        const int wanted = shortest < 512 ? 512 : kSafestBuffer;
         for (const auto d : fast)
             if (auto& size = buffers[(size_t) d]; size != kUnknownBuffer && size < wanted)
             {
                 size    = wanted;
                 changed = true;
             }
-        if (auto& mme = buffers[(size_t) AudioDriver::mme]; changed && mme != kUnknownBuffer)
-            mme = std::max (mme, std::min (2 * wanted, kMaxBuffer));
+        if (auto& mme = buffers[(size_t) AudioDriver::mme]; (changed || mmeInUse) && mme != kUnknownBuffer && mme < std::min (2 * wanted, kMaxBuffer))
+        {
+            mme     = std::min (2 * wanted, kMaxBuffer);
+            changed = true;
+        }
         if (auto& asio = buffers[(size_t) AudioDriver::asio]; asioBlock > 0 && asio != kUnknownBuffer)
         {
-            const int longer = asioBlock < 256 ? 256 : asioBlock < 512 ? 512 : kSafestBuffer;
+            const int longer = asioBlock < 512 ? 512 : kSafestBuffer;
             if (asioBlock < longer && asio < longer)
             {
                 asio    = longer;

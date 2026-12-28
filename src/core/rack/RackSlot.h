@@ -48,6 +48,7 @@ public:
 
 private:
     void measure (double seconds, int numSamples) noexcept;
+    void settle (float* const* stereo, int numSamples, bool original) noexcept;
 
     std::shared_ptr<IRackEffect> hosted;
     std::atomic<bool> bypassed { false };
@@ -62,5 +63,8 @@ private:
     dsp::Smoothed wet;
     dsp::DelayLine dryDelay[2];
     std::vector<float> dry[2];
+    dsp::Join join[2];                 // passage d'une source à l'autre
+    float last[2] {}, lastDry[2] {};
+    bool replaced = false;             // le bloc précédent était le signal d'origine, à la place de l'effet
 };
 } // namespace c1202

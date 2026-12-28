@@ -264,7 +264,7 @@ ConsoleController::VoiceDelay ConsoleController::voiceDelay (int bus) const
     if (rate > 0.0)
     {
         const auto l = audio.latency();
-        d.effectsMs  = 1000.0 * (l.strips + l.fx + (bus == current.master.mainBus ? l.masterInsert : 0)) / rate;
+        d.effectsMs  = 1000.0 * (l.strips + l.fx + l.guard + (bus == current.master.mainBus ? l.masterInsert : 0)) / rate;
     }
     return d;
 }
@@ -290,8 +290,11 @@ void ConsoleController::minimiseDelay()
 std::optional<EngineTiming> ConsoleController::wantedSteady() const
 {
     auto t = router.timing();
-    const bool asio = ! asioRefused && router.devicesInUse().outputs[A1].driver == AudioDriver::asio;
-    return t && t->steady (asio ? lastStatus.blockSize : 0) ? t : std::nullopt;
+    const auto used = router.devicesInUse();
+    const bool asio = ! asioRefused && used.outputs[A1].driver == AudioDriver::asio;
+    const auto byMme = [] (const DevicePath& d) { return d.driver == AudioDriver::mme; };
+    const bool mme = std::any_of (used.inputs.begin(), used.inputs.end(), byMme) || std::any_of (used.outputs.begin(), used.outputs.end(), byMme);
+    return t && t->steady (asio ? lastStatus.blockSize : 0, mme) ? t : std::nullopt;
 }
 
 bool ConsoleController::steadySound()
@@ -329,8 +332,12 @@ ConsoleController::SoundHelp ConsoleController::watchSound (double now)
         return SoundHelp::none;
     if (! automatic)
         return canSteadySound() ? SoundHelp::offered : SoundHelp::none;
-    if (steadySound())
+    // Redemander ce que Voicemeeter vient de refuser couperait le son sans fin.
+    if (const auto wanted = wantedSteady(); wanted && asked != wanted && steadySound())
+    {
+        asked = wanted;
         return SoundHelp::lengthened;
+    }
     return router.timing() && ! std::exchange (exhaustedSaid, true) ? SoundHelp::exhausted : SoundHelp::none;
 }
 

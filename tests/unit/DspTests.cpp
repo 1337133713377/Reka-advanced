@@ -179,12 +179,40 @@ TEST_CASE ("saturation : rien ne dépasse le plafond, sans déformer ni toucher 
     CHECK (test::worstClick (settled, 200.0) < 0.002);
     CHECK (peak (settled) > 0.95f);
 
-    play (0.5f, 1.0);
+    play (0.5f, 1.6);
     CHECK (guard.currentGain() == 1.0f); // et tout revient
     play (2.0f, 1.0, 4.0f);
     CHECK (peak (play (2.0f, 0.1, 4.0f)) == doctest::Approx (2.0f).epsilon (0.001)); // le fader du bus baissera assez
     play (1.0f, 0.1, 0.5f);
     CHECK (peak (play (1.0f, 0.1, 0.5f)) <= 0.5001f);
+}
+
+TEST_CASE ("saturation : une pointe soudaine est vue venir, le gain descend sans marche")
+{
+    dsp::PeakGuard guard;
+    guard.prepare (test::kRate);
+    const int ahead = dsp::PeakGuard::lookahead (test::kRate);
+    std::vector<float> l (4800), r;
+    for (size_t i = 0; i < l.size(); ++i)
+        l[i] = (i > 2000 && i < 2400 ? 3.0f : 0.3f) * (float) std::sin (2.0 * std::numbers::pi * 440.0 * (double) i / test::kRate);
+    l[4000] = std::numeric_limits<float>::infinity();
+    r = l;
+    const auto before = l;
+    for (size_t at = 0; at < l.size(); at += 160)
+        guard.process (l.data() + at, r.data() + at, 160, 1.0f);
+    float worst = 0.0f, previous = 1.0f;
+    for (size_t i = (size_t) ahead; i < l.size(); ++i)
+    {
+        CHECK (std::abs (l[i]) <= 1.0001f);
+        if (const float x = before[i - (size_t) ahead]; std::isfinite (x) && std::abs (x) > 0.05f)
+        {
+            const float gain = l[i] / x;
+            worst    = std::max (worst, std::abs (gain - previous));
+            previous = gain;
+        }
+    }
+    CHECK (worst < 0.12f); // coupé à l'instant de la pointe : 0,6 d'un coup
+    CHECK (l[(size_t) ahead + 100] == before[100]); // sous le plafond, rien n'est touché
 }
 
 TEST_CASE ("les conversions UTF-16 couvrent accents et caractères rares")

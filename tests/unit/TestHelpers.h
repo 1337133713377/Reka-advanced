@@ -41,8 +41,20 @@ struct FakeEffect final : IRackEffect
             d.prepare (4096);
         ++prepared;
     }
+    bool skippedLast() const noexcept override { return busy; }
     void process (float* const* stereo, int n) noexcept override
     {
+        if (busy) // il ne rend rien, mais entend toujours passer le son
+        {
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                std::vector<float> heard (stereo[ch], stereo[ch] + n);
+                for (auto& x : heard)
+                    x *= gain;
+                delay[ch].process (heard.data(), n, latency);
+            }
+            return;
+        }
         ++calls;
         for (int ch = 0; ch < 2; ++ch)
         {
@@ -63,7 +75,7 @@ struct FakeEffect final : IRackEffect
 
     float gain;
     std::atomic<int> latency;
-    std::atomic<bool> produceNaN { false };
+    std::atomic<bool> produceNaN { false }, busy { false };
     double burnSeconds = 0.0;
     float peakSeen = 0.0f;
     int calls = 0, prepared = 0;
@@ -118,6 +130,7 @@ inline Rack::Entry entry (std::shared_ptr<IRackEffect> e, bool parallel = false)
 struct EngineHarness
 {
     static constexpr int kBlock = 256;
+    static inline const int kGuard = dsp::PeakGuard::lookahead (kRate);
 
     ConsoleEngine engine;
     std::array<StripParams, kNumStrips> strips;
@@ -189,7 +202,8 @@ struct EngineHarness
     void settle (int blocks = 60) { for (int i = 0; i < blocks; ++i) runBlock(); }
     float last (int bus, int side = 0) const { return out[(size_t) bus][(size_t) side].back(); }
 
-    // Injecte une impulsion sur les strips donnés et renvoie la sortie du bus sur plusieurs blocs.
+    // Injecte une impulsion sur les strips donnés et renvoie la sortie du bus sur plusieurs blocs, sans le retard constant
+    // du garde-fou contre la saturation.
     std::vector<float> impulse (std::initializer_list<int> targets, int bus, int blocks = 12)
     {
         clearInputs();
@@ -202,6 +216,7 @@ struct EngineHarness
             result.insert (result.end(), out[(size_t) bus][0].begin(), out[(size_t) bus][0].end());
             clearInputs();
         }
+        result.erase (result.begin(), result.begin() + kGuard);
         return result;
     }
 };

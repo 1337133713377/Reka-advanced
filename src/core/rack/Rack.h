@@ -24,8 +24,8 @@ namespace c1202
 class Rack
 {
 public:
-    static constexpr int kLongestMargin = 2048;  // la marge ne s'allonge pas d'elle-même au-delà (43 ms à 48 kHz)
-    static constexpr int kLongestPeriod = 8192;  // plus gros bloc d'un serveur audio que la marge sait couvrir
+    static constexpr int kLongestMargin = 4096;  // la marge ne s'allonge pas d'elle-même au-delà (85 ms à 48 kHz)
+    static constexpr int kLongestPeriod = 8192;  // plus grosse livraison d'un coup que la marge sait couvrir
 
     Rack() = default;
     ~Rack() { worker.reset(); } // avant les chaînes qu'il utilise
@@ -38,7 +38,7 @@ public:
 
     // --- Thread de messages ---
     void setEntries (std::vector<Entry> entries); // remplace la chaîne sans interrompre l'audio
-    void prepare (double sampleRate, int maxBlockSize); // traitement suspendu
+    void prepare (double sampleRate, int maxBlockSize, int leastMargin = 0); // traitement suspendu
     void setBypass (bool b) noexcept { bypassed.store (b); }
     // Faux : les plugins sont calculés dans le moteur audio, sans marge ni protection.
     void setProtected (bool);
@@ -116,6 +116,7 @@ private:
     void processStages (Plan&, float* const* stereo, int numSamples) noexcept;
     void processExchange (Plan&, float* const* stereo, int numSamples) noexcept;
     void learnFrom (Exchange&) noexcept;
+    void noteHopeless() noexcept;
     void processJob (Plan&, int numSamples) noexcept;
     static void runJob (void* rack, const RackWorker::Job&) noexcept;
 
@@ -135,6 +136,9 @@ private:
     dsp::Smoothed active, change; // change : 1 en temps normal, 0 à l'instant où la chaîne est remplacée
     bool begun = false, swapNow = false;
     std::int64_t played = 0, lastLate = 0; // thread audio : horloge en échantillons, et fin du dernier retard
+    std::int64_t vainSince = 0;            // idem : retards que la marge, au plus long, ne couvre toujours pas
+    int vain = 0;
+    std::atomic<bool> tooHeavy { false };
     float decay = 0.0f;
     float workerLoad = 0.0f, overloaded = 0.0f; // thread du rack
 };

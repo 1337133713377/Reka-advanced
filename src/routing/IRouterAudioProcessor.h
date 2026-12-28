@@ -15,7 +15,7 @@ struct StripBlock
     std::array<float, kNumStrips> faderGain {};                // gain linéaire que le moteur appliquera ensuite
     std::array<bool, kNumStrips> audible {};                   // faux si muet ou exclu par un solo
     int numSamples = 0;
-    int period = 0; // bloc du serveur audio, s'il est plus long et livré en plusieurs morceaux d'affilée
+    int period = 0; // ce qui arrive d'un coup, si c'est plus long qu'un bloc : plusieurs peuvent se suivre sans attendre
     double sampleRate = 0.0;
 };
 

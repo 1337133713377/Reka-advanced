@@ -11,13 +11,13 @@ chaque envoi.
 | `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés ; scène écrite en `.reka` et relue ; projets `.rpp` : pistes, master, VST gardés, autres formats laissés de côté | ✓ | ✓ |
 | `unit.scan` | dossiers écartés, liens brisés et en boucle, dossiers interdits, raccourcis Windows, en-têtes des plugins, annulation, mémoire des fichiers déjà vus | ✓ | ✓ |
 | `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés | ✓ | ✓ |
-| `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic, retard changé sans claquer, saturation évitée | ✓ | ✓ |
+| `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic, retard changé sans claquer, saturation évitée sans marche de volume | ✓ | ✓ |
 | `unit.eq` | profils AutoEq, Equalizer APO et REW, refus expliqués, son conforme à la courbe, fondu sans clic, sortie seule corrigée ; recherche, liste gardée, hors ligne, avec un **faux réseau** | ✓ | ✓ |
 | `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio, effet ajouté, déplacé ou retiré sans claquer ; plugin bloqué ou trop lent : ni attente, ni claquement, marge qui s'allonge | ✓ | ✓ |
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence, onze gestes sans claquement | ✓ | ✓ |
-| `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, cartes relues seulement si besoin, décrochages comptés, un seul bloc perdu compris, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse, chaîne chargée puis annulée, tampons rallongés cran par cran, à la main ou tout seuls, tampon refusé par un pilote ASIO, sauvegarde qui n'interroge que les plugins modifiés | ✓ | ✓ |
+| `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, cartes relues seulement si besoin, décrochages comptés, un seul bloc perdu compris, blocs livrés par paquets, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse, chaîne chargée puis annulée, tampons rallongés cran par cran, à la main ou tout seuls, réglage refusé qui n'est pas redemandé, tampon refusé par un pilote ASIO, sauvegarde qui n'interroge que les plugins modifiés | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu ; vidéo d'ouverture : images, son, durée, fichier abîmé | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
@@ -75,14 +75,14 @@ faux Voicemeeter.
 | W15 | RAPIDE, puis SÛR | brève coupure, bloc de la barre d'état à 128 puis 512 ; mêmes valeurs dans System Settings |
 | W16 | Banana : SOLO sur la voie USB pendant qu'un micro est ouvert | seul le retour USB s'entend |
 | W17 | Carte et micro en MME, s'écouter au casque sur A1, puis RETARD AU MINIMUM | cartes en WDM dans Voicemeeter, tampons à 128, « swift » actif ; la voix revient nettement plus tôt, les millisecondes baissent |
-| W18 | Même chose avec une carte ASIO sur A1 | la carte reste en ASIO. Si le son décroche, son tampon passe à 256 ; si elle le refuse, le son revient en dix secondes |
+| W18 | Même chose avec une carte ASIO sur A1 | la carte reste en ASIO. Si le son décroche, son tampon passe à 512 ; si elle le refuse, le son revient en dix secondes |
 | W27 | Dix plugins lourds sur plusieurs voies, ouvrir et fermer leurs fenêtres, dix minutes | aucun craquement ; « retards d'effets rattrapés » peut monter |
 | W28 | Pousser tous les gains de deux voies vers A1 | fort, mais sans grésillement |
 | W19 | EQ sur A2, chercher son casque, l'appliquer, comparer | différence audible sur A2 seulement ; ni clic ni retard ; profil retrouvé au lancement suivant |
 | W20 | Lancer la console | vidéo et son ensemble, fluides ; un clic la passe ; puis la console, déjà connectée |
 | W21 | Lancer un ancien `RekaAdvanced.exe`, attendre dix secondes, **Mise à jour**, **Mettre à jour** | téléchargement, redémarrage sur la nouvelle version, réglages gardés, plus de `RekaAdvanced.old.exe` |
 | W22 | Musique dans le VAIO, fenêtre réduite, puis un jeu en plein écran, dix minutes | aucun craquement ; décrochages inchangés en bas à droite |
-| W23 | Tampons à 128, puis charger le processeur | décrochages comptés ; sans rien toucher, tampons à 256, « swift » décoché, et un message le dit |
+| W23 | Tampons à 128, puis charger le processeur | décrochages comptés ; sans rien toucher, tampons à 512, « swift » décoché, et un message le dit |
 | W24 | Musique en cours : ajouter, déplacer, retirer des VST | aucun claquement |
 | W25 | Spotify, puis YouTube dans le navigateur : regarder le lecteur, puis ses trois boutons | pochette, titre et artiste justes ; l'application obéit |
 | W26 | Ctrl+S, fermer, rouvrir le `.reka` par Ctrl+O, puis en le déposant | même console ; une confirmation est demandée au dépôt |

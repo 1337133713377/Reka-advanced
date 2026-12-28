@@ -13,7 +13,7 @@ public:
     static constexpr double kWithinSeconds = 30.0;   // …en si peu de temps
     static constexpr int kManyMore = 8;              // … ou moins serrés, mais qui ne s'arrêtent pas
     static constexpr double kLongSeconds = 300.0;
-    static constexpr double kWarmUpSeconds = 20.0;   // le moteur démarre, les plugins se chargent : c'est normal
+    static constexpr double kWarmUpSeconds = 10.0;   // le moteur démarre, les plugins se chargent : c'est normal
     static constexpr double kQuietSeconds  = 600.0;  // après une proposition, on n'insiste pas
 
     // À appeler régulièrement, avec le compteur du moteur et l'heure. Rend vrai quand il faut agir ; `quiet` : temps

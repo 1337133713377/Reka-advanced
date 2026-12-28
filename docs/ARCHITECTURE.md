@@ -47,11 +47,13 @@ gain et mute du bus → carte son (A1..A5) ou micro virtuel (B1..B3)
 gain du fader avant le plugin et on divise après : le plugin voit le bon niveau, la sortie est
 exacte, et un fader au plancher donne du silence sans division par zéro.
 
-La console et ses effets internes sont calculés dans le bloc en cours. Un rack qui contient un plugin ajoute **un bloc**, sa
-marge contre les craquements, à la latence propre de ses plugins. Le tout est compensé (voir [Racks et latence](#racks-et-latence)).
+La console et ses effets internes sont calculés dans le bloc en cours. Un rack qui contient un plugin ajoute sa marge contre les
+craquements à la latence propre de ses plugins. Le tout est compensé (voir [Racks et latence](#racks-et-latence)).
 
 Tout au bout, `PeakGuard` empêche un bus de dépasser le maximum, en tenant compte de son fader : au-delà, la carte son couperait le haut des
-ondes, et ça craquerait. Il n'ajoute aucun retard et ne touche à rien sous le maximum.
+ondes, et ça craquerait. Il retient le son 1,5 ms pour voir venir les pointes et baisser en douceur ; sous le maximum, il ne touche à rien.
+À l'entrée des voies et des bus, une valeur impossible (NaN, infini) reçue d'un pilote est remplacée par du silence : elle resterait à jamais
+dans la mémoire des filtres.
 
 ## Studio et platines : les invités de la console
 
@@ -216,16 +218,19 @@ suit la chaîne qui joue vraiment (`Rack::liveLatency`), pas celle qui arrive.
 **Un plugin en retard ne retient pas le son** (`RackWorker`). Un plugin peut s'arrêter quelques millisecondes à tout moment : calcul lourd,
 disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur audio.
 
-- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ, un bloc, 256 échantillons au
+- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ un bloc, et 10,7 ms au
   moins.
+- Certaines cartes livrent plusieurs blocs d'un coup, puis plus rien. `PaceWatch::burst` le mesure, et la marge couvre tout le paquet.
 - S'il n'est pas prêt, le signal d'origine prend le relais, au niveau moyen des effets ; l'écart entre les deux se résorbe en 2 ms, sans claquer.
   Sur un bus d'effets, le retour se tait.
-- Un second retard dans la minute allonge la marge de ce qui a manqué, jusqu'à 2 048 échantillons. Elle repart de zéro quand la taille de bloc change.
+- Un second retard dans les dix minutes allonge la marge de ce qui a manqué, jusqu'à 4 096 échantillons. Elle repart de zéro quand la taille de
+  bloc change. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
+- Un plugin qui se reconfigure est attendu ; s'il ne rend rien, le signal d'origine, aligné, prend sa place sans claquer.
 - Si les effets d'un rack prennent ensemble plus que la durée du bloc pendant une seconde, le plus lourd est coupé.
 - Autre gain : les racks se partagent les cœurs du processeur au lieu de se suivre sur un seul.
 
 **Les tampons s'allongent tout seuls** (`ConsoleController::watchSound`). Quand le son décroche plusieurs fois, la console fait ce que fait **LE SON
-CRAQUE ?**, un cran à la fois. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Les deux protections
+CRAQUE ?** : 512 échantillons, puis 1 024. Un réglage que Voicemeeter refuse n'est pas redemandé, car chaque essai coupe le son. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Les deux protections
 s'éteignent ensemble, dans « Retour de la voix et délais ».
 
 ## Hébergement VST

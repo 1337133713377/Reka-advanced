@@ -21,6 +21,9 @@ public:
 
     // Thread audio, ou celui du rack. Le résultat remplace l'entrée ; le mixage dry/wet est fait par le slot.
     virtual void process (float* const* stereo, int numSamples) noexcept = 0;
+    // Vrai si le dernier process() n'a rien fait, parce que l'effet se reconfigure. Le slot met alors le signal d'origine,
+    // aligné, sans que le passage claque.
+    virtual bool skippedLast() const noexcept { return false; }
 
     // Tout thread.
     virtual int latencySamples() const noexcept = 0;

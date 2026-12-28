@@ -178,7 +178,7 @@ TEST_CASE ("dans la console : la bonne sortie, après l'enregistrement, sans lat
     CHECK (dry > 0.1f);
     CHECK (wet == doctest::Approx (dry * std::pow (10.0f, -6.3f / 20.0f)).epsilon (0.01));
     CHECK (recorder.heard == doctest::Approx (dry).epsilon (0.001));
-    CHECK (h.engine.latency().total() == 0);
+    CHECK (h.engine.latency().total() == EngineHarness::kGuard);
     h.setInput (0, 0.0f, 0.0f);
     h.settle();
     CHECK (test::nonZeroPositions (h.impulse ({ 0 }, A2), 0.01f).front() == 0);

@@ -190,12 +190,12 @@ Dans sa propre fenêtre, ouverte par une sortie du mixeur, Réglages, le bouton 
 - Vos sorties : carte, délai de 0 à 500 ms avec les gestes communs, pilote, total. Vos micros : carte et pilote.
   Le pilote est en jaune quand c'est MME, le plus lent.
 - Tampons : RAPIDE 128, ÉQUILIBRÉ 256, SÛR 512, ou un choix par pilote, en échantillons et en millisecondes.
-- **LE SON CRAQUE ?** : un cran de plus à chaque clic, sans « swift », WDM et KS à 256, 512 puis 1024. Rien n'est jamais raccourci.
+- **LE SON CRAQUE ?** : un cran de plus à chaque clic, sans « swift », WDM et KS à 512 puis 1024, MME au double. Rien n'est jamais raccourci.
 - **Protection contre les craquements**, allumée au départ : les plugins calculent à part, et les tampons s'allongent tout seuls. Les retards
   d'effets rattrapés sont comptés à côté.
 - En bas, la prochaine chose à essayer, selon ce qui retarde vraiment.
 
-Quatre décrochages en trente secondes, ou huit en cinq minutes, mais pas dans les vingt premières secondes (`DropoutWatch`) : les tampons gagnent un
+Quatre décrochages en trente secondes, ou huit en cinq minutes, mais pas dans les dix premières secondes (`DropoutWatch`) : les tampons gagnent un
 cran, et un message le dit. Au plus long, un seul message renvoie au diagnostic. Protection éteinte, le message propose **Stabiliser** et ne touche à
 rien, une fois toutes les dix minutes au plus.
 

@@ -270,62 +270,111 @@ private:
     bool started = false;
 };
 
-// Garde-fou contre la saturation : au-delà du plafond, une carte son coupe le haut des ondes, et ça craque. Le gain
-// baisse à l'instant où il le faut, puis remonte en douceur. Sans retard, et rien n'est touché sous le plafond.
+// Garde-fou contre la saturation : au-delà du plafond, une carte son coupe le haut des ondes, et ça craque. Le son est
+// retenu 1,5 ms, le temps de voir venir les pointes : le gain descend en douceur avant elles, puis remonte. Baissé d'un
+// coup, il déformerait l'onde presque autant que la saturation. Rien n'est touché sous le plafond.
 class PeakGuard
 {
 public:
-    void prepare (double sampleRate) noexcept
+    static int lookahead (double sampleRate) noexcept { return std::max (1, static_cast<int> (0.0015 * sampleRate)); }
+
+    void prepare (double sampleRate)
     {
-        hold    = std::max (1, static_cast<int> (0.01 * sampleRate)); // couvre une demi-période de 50 Hz
-        release = 1.0f - static_cast<float> (std::exp (-1.0 / (0.08 * sampleRate)));
+        ahead = static_cast<std::size_t> (lookahead (sampleRate));
+        for (auto& d : delayed)
+            d.assign (ahead, 0.0f);
+        needs.assign (ahead + 1, 1.0f);
+        envelope.assign (ahead, 1.0f);
+        hold    = std::max (1, static_cast<int> (0.02 * sampleRate)); // couvre une demi-période de 25 Hz
+        release = 1.0f - static_cast<float> (std::exp (-1.0 / (0.15 * sampleRate)));
         ceiling.prepare (sampleRate);
         ceiling.snap (1.0f);
-        gain = 1.0f;
-        held = 0;
+        level = applied = 1.0f;
+        held = calm = 0;
+        at = needAt = 0;
+        settled = false;
     }
 
     void process (float* left, float* right, int numSamples, float highest) noexcept
     {
+        if (! std::exchange (settled, true))
+            ceiling.snap (highest);
         ceiling.setTarget (highest);
-        if (gain == 1.0f)
-        {
-            float peak = 0.0f;
-            for (int i = 0; i < numSamples; ++i)
-                peak = std::max ({ peak, std::abs (left[i]), std::abs (right[i]) });
-            if (peak <= std::min (highest, ceiling.value()))
-            {
-                ceiling.snap (highest);
-                return;
-            }
-        }
+        float* const sides[2] { left, right };
         for (int i = 0; i < numSamples; ++i)
         {
-            const float top = ceiling.next(), peak = std::max (std::abs (left[i]), std::abs (right[i]));
-            if (const float needed = peak > top ? top / peak : 1.0f; needed < 1.0f && needed <= gain)
-            {
-                gain = needed;
-                held = hold;
-            }
-            else if (held > 0)
-                --held;
+            const float top = ceiling.next();
+            for (int ch = 0; ch < 2; ++ch)
+                if (! std::isfinite (sides[ch][i])) // une seule valeur impossible ferait taire ou hurler la suite
+                    sides[ch][i] = 0.0f;
+            const float peak = std::max (std::abs (left[i]), std::abs (right[i])), need = peak > top ? top / peak : 1.0f;
+
+            // `needs` et `envelope` valent 1 partout après assez de calme : il ne reste qu'à retarder.
+            calm = need < 1.0f || level < 1.0f ? 0 : std::min (calm + 1, 1 << 20);
+            if (calm <= 2 * static_cast<int> (ahead) + 1)
+                follow (need);
             else
-            {
-                gain += (1.0f - gain) * release;
-                gain = gain > 0.9995f ? 1.0f : gain;
-                gain = std::min (gain, needed);
-            }
-            left[i] *= gain;
-            right[i] *= gain;
+                applied = 1.0f;
+
+            for (int ch = 0; ch < 2; ++ch)
+                sides[ch][i] = std::exchange (delayed[ch][at], sides[ch][i]) * applied;
+            at = at + 1 == ahead ? 0 : at + 1;
         }
     }
 
-    float currentGain() const noexcept { return gain; }
+    float currentGain() const noexcept { return applied; }
 
 private:
+    void follow (float need) noexcept
+    {
+        needs[needAt] = need;
+        needAt = needAt + 1 == needs.size() ? 0 : needAt + 1;
+        const float lowest = *std::min_element (needs.begin(), needs.end());
+        if (lowest <= level)
+        {
+            if (lowest < 1.0f)
+                held = hold;
+            level = lowest;
+        }
+        else if (held > 0)
+            --held;
+        else
+        {
+            level += (1.0f - level) * release;
+            level = std::min (level > 0.9995f ? 1.0f : level, lowest);
+        }
+        // La moyenne adoucit la descente, et arrive au bon gain à l'instant où la pointe sort.
+        envelope[at] = level;
+        float sum = 0.0f;
+        for (const float e : envelope)
+            sum += e;
+        applied = std::min (1.0f, sum / static_cast<float> (ahead));
+    }
+
+    std::array<std::vector<float>, 2> delayed;
+    std::vector<float> needs, envelope;
     Smoothed ceiling;
-    float gain = 1.0f, release = 0.0f;
-    int hold = 1, held = 0;
+    std::size_t ahead = 1, at = 0, needAt = 0;
+    float level = 1.0f, applied = 1.0f, release = 0.0f;
+    int hold = 1, held = 0, calm = 0;
+    bool settled = false;
+};
+
+// Raccord entre deux sources : l'écart au moment du passage se résorbe en 2 ms au lieu de claquer.
+class Join
+{
+public:
+    void prepare (double sampleRate) noexcept { decay = static_cast<float> (std::exp (-1.0 / (0.002 * sampleRate))); step = 0.0f; }
+    void start (float played, float instead) noexcept { step = (played - instead) * decay; }
+    float next() noexcept
+    {
+        const float now = step;
+        step = std::abs (step) < 1.0e-6f ? 0.0f : step * decay;
+        return now;
+    }
+
+private:
+    float step = 0.0f, decay = 0.0f;
 };
 
 // Crête maximale depuis la dernière lecture par l'UI.
