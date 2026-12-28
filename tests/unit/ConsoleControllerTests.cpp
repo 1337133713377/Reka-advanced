@@ -383,6 +383,16 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : les tampons s'allongent tout seuls
         return listen (1.0);
     };
     const auto size = [&] { return backend.timing()->buffers[(size_t) AudioDriver::wdm]; };
+    const auto settled = [&] (int expected) // le réglage est arrivé, et l'API ne rend plus l'ancien
+    {
+        return waitUntil ([&]
+        {
+            const std::scoped_lock lock (vm.mutex);
+            const auto& p = vm.parameters["Option.buffer.wdm"];
+            return p.value == (float) expected && p.staleReads == 0;
+        }) && waitUntil ([&] { return size() == expected; });
+    };
+    REQUIRE (settled (128));
     CHECK (console.isSoundProtected());
     CHECK (stutter() == Help::none); // il vient de démarrer
     CHECK (listen (30.0) == Help::none);
@@ -390,13 +400,7 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : les tampons s'allongent tout seuls
     {
         CHECK (stutter() == Help::lengthened);
         CHECK (size() == expected);
-        CHECK (waitUntil ([&] // le réglage est arrivé, et l'API ne rend plus l'ancien
-        {
-            const std::scoped_lock lock (vm.mutex);
-            const auto& p = vm.parameters["Option.buffer.wdm"];
-            return p.value == (float) expected && p.staleReads == 0;
-        }));
-        CHECK (waitUntil ([&] { return size() == expected; }));
+        REQUIRE (settled (expected));
         CHECK (listen (30.0) == Help::none);
     }
     CHECK (stutter() == Help::exhausted);
@@ -421,8 +425,13 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : un réglage que Voicemeeter refuse
     double now = 1000.0;
     const auto stutter = [&]
     {
-        console.pump();
-        console.watchSound (now += 30.0);
+        for (const double wait : { 1.0, 30.0 }) // le son tourne depuis assez longtemps
+        {
+            vm.runAudio();
+            REQUIRE (waitUntil ([&] { return backend.status().state == RouterState::running; }));
+            console.pump();
+            console.watchSound (now += wait);
+        }
         const auto before = backend.status().xruns;
         for (int i = 0; i < 12 && backend.status().xruns < before + 4; ++i)
         {
@@ -434,10 +443,20 @@ TEST_CASE_FIXTURE (BananaSetup, "protection : un réglage que Voicemeeter refuse
         console.pump();
         return console.watchSound (now += 1.0);
     };
-    CHECK (stutter() == Help::none); // il vient de démarrer
     const auto original = *backend.timing();
     CHECK (stutter() == Help::lengthened);
+    const auto arrived = [&] (const EngineTiming& t) // écrit chez Voicemeeter, et relu
+    {
+        return waitUntil ([&]
+        {
+            const std::scoped_lock lock (vm.mutex);
+            const auto& p = vm.parameters["Option.buffer.wdm"];
+            return p.value == (float) t.buffers[(size_t) AudioDriver::wdm] && p.staleReads == 0;
+        }) && waitUntil ([&] { return *backend.timing() == t; });
+    };
+    REQUIRE (arrived (*backend.timing()));
     backend.setTiming (original); // ce que rendrait un Voicemeeter qui n'en veut pas
+    REQUIRE (arrived (original));
     CHECK (stutter() == Help::exhausted);
     CHECK (stutter() == Help::none);
     CHECK (*backend.timing() == original);
