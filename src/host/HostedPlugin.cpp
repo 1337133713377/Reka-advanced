@@ -1,5 +1,7 @@
 #include "HostedPlugin.h"
 
+#include "core/rack/RackWorker.h"
+
 #include <cstring>
 
 namespace c1202
@@ -67,9 +69,15 @@ void HostedPlugin::prepare (double sampleRate, int maxBlockSize)
 
 void HostedPlugin::process (float* const* stereo, int numSamples) noexcept
 {
-    // Le thread audio n'attend jamais : si le plugin est en train d'être reconfiguré, ce bloc passe tel quel.
-    const juce::ScopedTryLock lock (plugin->getCallbackLock());
-    if (! lock.isLocked() || plugin->isSuspended() || numSamples > buffer.getNumSamples())
+    // Le moteur audio n'attend jamais un plugin en train d'être reconfiguré. Le thread d'un rack, lui, a de l'avance.
+    skipped = true;
+    const auto& callback = plugin->getCallbackLock();
+    if (RackWorker::isCurrentThread())
+        callback.enter();
+    else if (! callback.tryEnter())
+        return;
+    const std::unique_ptr<const juce::CriticalSection, void (*) (const juce::CriticalSection*)> leave (&callback, [] (const juce::CriticalSection* c) { c->exit(); });
+    if (plugin->isSuspended() || numSamples > buffer.getNumSamples())
         return;
 
     const int inputs = plugin->getMainBusNumInputChannels(), outputs = plugin->getMainBusNumOutputChannels();
@@ -94,6 +102,7 @@ void HostedPlugin::process (float* const* stereo, int numSamples) noexcept
         return; // une exception C++ ne doit pas remonter jusqu'au pilote audio
     }
     samplePosition += numSamples;
+    skipped = false;
 
     if (outputs > 0)
         for (int ch = 0; ch < 2; ++ch)

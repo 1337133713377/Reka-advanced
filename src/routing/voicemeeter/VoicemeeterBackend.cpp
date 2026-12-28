@@ -926,6 +926,7 @@ void VoicemeeterBackend::processInputs (vmr::AudioBuffer& buffer, const Voicemee
 
     StripBlock block;
     block.numSamples = n;
+    block.period     = pace.burst (n);
     block.sampleRate = buffer.sampleRate;
     for (size_t s = 0; s < block.channels.size(); ++s)
     {

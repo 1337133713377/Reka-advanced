@@ -21,7 +21,7 @@ void Rack::setEntries (std::vector<Entry> entries)
     publishPlan();
 }
 
-void Rack::prepare (double sampleRate, int maxBlockSize)
+void Rack::prepare (double sampleRate, int maxBlockSize, int leastMargin)
 {
     waitUntilIdle();
     rate     = sampleRate;
@@ -33,8 +33,9 @@ void Rack::prepare (double sampleRate, int maxBlockSize)
     decay   = (float) std::exp (-1.0 / (0.002 * sampleRate));
     begun   = false;
     swapNow = true; // l'audio est suspendu : rien à fondre, et les tampons de l'ancienne chaîne ne conviennent plus
-    played = lastLate = 0;
-    margin.store (maxBlock); // d'autres blocs, d'autres besoins : ce qui était appris ne vaut plus
+    played = lastLate = vainSince = 0;
+    vain = 0;
+    margin.store (std::clamp (leastMargin, maxBlock, std::max (maxBlock, kLongestPeriod))); // d'autres blocs, d'autres besoins : ce qui était appris ne vaut plus
     for (auto& e : chain)
         e.slot->prepare (sampleRate, maxBlockSize);
     publishPlan();
@@ -367,8 +368,26 @@ void Rack::learnFrom (Exchange& x) noexcept
         return; // un plugin qui démarre est souvent lent une fois, et une seule
     const auto before = std::exchange (lastLate, played);
     const int now = margin.load (std::memory_order_relaxed);
-    if (before > 0 && played - before < 60 * second && now < kLongestMargin)
+    if (before > 0 && played - before < 600 * second && now < kLongestMargin)
         margin.store (std::min (now + missed, kLongestMargin), std::memory_order_relaxed);
+    else if (now >= kLongestMargin)
+        noteHopeless();
+}
+
+// La marge est au plus long, et les retards continuent : le son passerait sans cesse des effets à l'original. Mieux vaut
+// couper l'effet le plus lourd, ce que la console affiche.
+void Rack::noteHopeless() noexcept
+{
+    if (vain == 0 || (double) (played - vainSince) > 10.0 * rate)
+    {
+        vainSince = played;
+        vain      = 0;
+    }
+    if (++vain >= 8)
+    {
+        vain = 0;
+        tooHeavy.store (true, std::memory_order_relaxed);
+    }
 }
 
 // --- Thread du rack -------------------------------------------------------------------------
@@ -395,7 +414,7 @@ void Rack::processJob (Plan& p, int n) noexcept
     const auto used = (float) (std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count() * x.rate / n);
     workerLoad += (used - workerLoad) * std::min (1.0f, (float) n / (0.2f * (float) x.rate));
     overloaded = workerLoad > 1.0f ? overloaded + n : 0;
-    if (overloaded > x.rate)
+    if (tooHeavy.exchange (false, std::memory_order_relaxed) || overloaded > x.rate)
     {
         overloaded = 0;
         RackSlot* heaviest = nullptr;

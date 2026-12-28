@@ -282,6 +282,35 @@ TEST_CASE ("décrochages : un seul bloc perdu se voit, un bloc en retard puis ra
     CHECK (watch.blockStarts (due, 128, 48000.0, 3ms)); // calcul plus long que le bloc
 }
 
+TEST_CASE ("carte qui livre plusieurs blocs d'un coup : pas un décrochage, mais les plugins ont autant d'avance")
+{
+    using namespace std::chrono;
+    for (const auto& [size, together] : { std::pair { 128, 4 }, { 512, 4 }, { 1024, 3 }, { 256, 1 } })
+    {
+        CAPTURE (size);
+        PaceWatch watch;
+        const auto length = duration_cast<PaceWatch::Clock::duration> (duration<double> (size / 48000.0));
+        const auto start  = PaceWatch::Clock::time_point {} + 1h;
+        int position = 0, lost = 0;
+        const auto run = [&] (double secs)
+        {
+            int found = 0;
+            for (const int end = position + (int) (secs * 48000.0 / size); position < end; ++position)
+                found += watch.blockStarts (start + length * (position / together * together + lost) + microseconds (position % 7 * 60), size, 48000.0, 50us) ? 1 : 0;
+            return found;
+        };
+        CHECK (watch.burst (size) == size);
+        CHECK (run (5.0) == 0);
+        CHECK (watch.burst (size) == size * together);
+        lost = together + 12000 / size; // un vrai trou d'un quart de seconde
+        CHECK (run (3.0) == 1);
+        CHECK (run (3.0) == 0);
+        CHECK (watch.burst (size) == size * together);
+        watch.restart();
+        CHECK (watch.burst (size) == size);
+    }
+}
+
 TEST_CASE ("insert déjà pris par une autre application")
 {
     Setup s;

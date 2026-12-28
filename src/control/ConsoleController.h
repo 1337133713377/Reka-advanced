@@ -209,5 +209,6 @@ private:
     DropoutWatch dropouts;
     std::optional<AsioTrial> asioTrial; // taille demandée à un pilote ASIO, et pas encore confirmée
     bool asioRefused = false, exhaustedSaid = false;
+    std::optional<EngineTiming> asked; // derniers réglages demandés : s'ils sont encore à demander, Voicemeeter les refuse
 };
 } // namespace c1202

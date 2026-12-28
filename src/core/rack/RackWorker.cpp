@@ -7,6 +7,10 @@
 
 namespace c1202
 {
+namespace { thread_local bool onWorker = false; }
+
+bool RackWorker::isCurrentThread() noexcept { return onWorker; }
+
 RackWorker::RackWorker (void* rack, Run run) : owner (rack), work (run), thread ([this] { loop(); }) {}
 
 RackWorker::~RackWorker()
@@ -35,6 +39,7 @@ bool RackWorker::submit (const Job& job) noexcept
 
 void RackWorker::loop() noexcept
 {
+    onWorker = true;
     for (;;)
     {
         wake.acquire();

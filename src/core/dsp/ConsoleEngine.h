@@ -51,7 +51,11 @@ public:
     int blockSize() const noexcept { return lastBlock.load (std::memory_order_relaxed); }
 
     // preFader : part de `strips` due aux inserts placés avant le fader.
-    struct Latency { int strips = 0, fx = 0, masterInsert = 0, preFader = 0; int total() const { return strips + fx + masterInsert; } };
+    struct Latency
+    {
+        int strips = 0, fx = 0, masterInsert = 0, preFader = 0, guard = 0; // guard : anticipation du garde-fou
+        int total() const { return strips + fx + masterInsert + guard; }
+    };
     Latency latency() const noexcept;
 
     float readChannelPeak (int channel) noexcept { return channelMeters[(size_t) channel].read(); }
@@ -89,6 +93,7 @@ private:
         dsp::Smoothed input, auxPre, auxPost, panL, panR, fader, audible, usbMix, lowCutMix, pfl;
         std::array<dsp::Smoothed, kNumFxBuses> fx;
         std::array<dsp::DelayLine, 2> alignPre, alignPost;
+        dsp::DelayLine alignFader; // gain donné à l'entrée du rack post-fader, à retirer à sa sortie
     };
     using StereoBuffer = std::array<std::vector<float>, 2>;
 
@@ -129,7 +134,7 @@ private:
     std::array<std::array<dsp::Smoothed, kNumBuses>, kNumFxBuses> fxRouteGain;
     dsp::Smoothed auxGain, pflFade;
     StereoBuffer pflMix, usbRaw;
-    std::vector<float> auxPreMix, auxPostMix, faderRamp;
+    std::vector<float> auxPreMix, auxPostMix, faderRamp, faderBehind;
     dsp::DelayLine auxPreAlign;
 
     std::array<dsp::PeakMeter, spec::kNumChannels> channelMeters;
@@ -148,6 +153,6 @@ private:
     double blockSeconds = 0.0;
     int period = 0; // du bloc en cours
     std::atomic<float> load { 0.0f };
-    std::atomic<int> lastBlock { 0 };
+    std::atomic<int> lastBlock { 0 }, guardDelay { 0 };
 };
 } // namespace c1202

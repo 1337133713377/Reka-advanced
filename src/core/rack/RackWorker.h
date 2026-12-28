@@ -27,6 +27,7 @@ public:
     // --- Thread de messages ---
     RackWorker (void* rack, Run run);
     ~RackWorker(); // termine ce qui est commencé
+    static bool isCurrentThread() noexcept; // sur l'un de ces threads, on peut attendre un peu : le son a de l'avance
     void waitUntilIdle() const; // le moteur audio est suspendu : plus rien n'arrive
 
     // --- Thread audio ---

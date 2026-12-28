@@ -15,6 +15,7 @@ void RackSlot::prepare (double sampleRate, int maxBlockSize)
     rate     = sampleRate;
     maxBlock = maxBlockSize;
     overloadedSamples = 0;
+    replaced = false;
     load.store (0.0f);
     hosted->prepare (sampleRate, maxBlockSize);
     wet.prepare (sampleRate);
@@ -23,6 +24,8 @@ void RackSlot::prepare (double sampleRate, int maxBlockSize)
     {
         dryDelay[ch].prepare (kMaxCompensatedLatency);
         dry[ch].assign ((size_t) maxBlockSize, 0.0f);
+        join[ch].prepare (sampleRate);
+        last[ch] = lastDry[ch] = 0.0f;
     }
 }
 
@@ -64,6 +67,7 @@ void RackSlot::process (float* const* stereo, int numSamples) noexcept
         for (int ch = 0; ch < 2; ++ch)
             std::copy_n (dry[ch].data(), numSamples, stereo[ch]);
         load.store (0.0f, std::memory_order_relaxed);
+        settle (stereo, numSamples, false); // le fondu du dry/wet a déjà fait le passage
         return;
     }
 
@@ -77,11 +81,14 @@ void RackSlot::process (float* const* stereo, int numSamples) noexcept
         for (int i = 0; i < numSamples; ++i)
             finite = finite && std::isfinite (stereo[ch][i]);
     if (! finite)
-    {
         faultFlag.store (SlotFault::invalidOutput);
+    if (! finite || hosted->skippedLast())
+    {
         for (int ch = 0; ch < 2; ++ch)
             std::copy_n (dry[ch].data(), numSamples, stereo[ch]);
-        wet.snap (0.0f);
+        if (! finite)
+            wet.snap (0.0f);
+        settle (stereo, numSamples, true);
         return;
     }
 
@@ -90,6 +97,22 @@ void RackSlot::process (float* const* stereo, int numSamples) noexcept
         const float w = wet.next();
         stereo[0][i] = dry[0][(size_t) i] + (stereo[0][i] - dry[0][(size_t) i]) * w;
         stereo[1][i] = dry[1][(size_t) i] + (stereo[1][i] - dry[1][(size_t) i]) * w;
+    }
+    settle (stereo, numSamples, false);
+}
+
+// `original` : ce bloc est le signal d'origine et non le rendu de l'effet. Au passage de l'un à l'autre, l'écart se résorbe.
+void RackSlot::settle (float* const* stereo, int numSamples, bool original) noexcept
+{
+    const bool passage = std::exchange (replaced, original) != original;
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        if (passage) // vers l'effet, on ne sait pas ce qu'il aurait rendu juste avant : son premier échantillon en tient lieu
+            join[ch].start (last[ch], original ? lastDry[ch] : stereo[ch][0]);
+        for (int i = 0; i < numSamples; ++i)
+            stereo[ch][i] += join[ch].next();
+        last[ch]    = stereo[ch][numSamples - 1];
+        lastDry[ch] = dry[ch][(size_t) numSamples - 1];
     }
 }
 

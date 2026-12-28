@@ -22,6 +22,7 @@ public:
     int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
     std::string saveState() override;
     bool restoreState (const std::string& base64);
+    bool skippedLast() const noexcept override { return skipped; }
     bool stateMayHaveChanged() const noexcept override { return changed.load(); }
     void editorClosed() noexcept { changed.store (true); } // tous les plugins ne signalent pas ce qu'on y a réglé
 
@@ -39,6 +40,7 @@ private:
     std::atomic<int> latency { 0 };
     std::atomic<bool> changed { true }; // depuis le dernier saveState()
     juce::int64 samplePosition = 0;
+    bool skipped = false; // le dernier process() n'a rien pu faire
     double rate = 48000.0;
 };
 } // namespace c1202

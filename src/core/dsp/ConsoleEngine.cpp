@@ -28,6 +28,14 @@ bool hasActiveSlot (const RackState& rack)
 }
 
 void clear (std::vector<float>& v, int n) noexcept { std::fill_n (v.data(), n, 0.0f); }
+
+// Une valeur impossible reçue d'un pilote ou d'un jeu resterait à jamais dans la mémoire des filtres.
+void removeInvalid (float* x, int n) noexcept
+{
+    for (int i = 0; i < n; ++i)
+        if (! std::isfinite (x[i]))
+            x[i] = 0.0f;
+}
 } // namespace
 
 ConsoleEngine::ConsoleEngine()
@@ -157,6 +165,7 @@ ConsoleEngine::Latency ConsoleEngine::latency() const noexcept
     l.strips       = pre + post;
     l.preFader     = pre;
     l.masterInsert = master.latencySamples();
+    l.guard        = guardDelay.load (std::memory_order_relaxed);
     return l;
 }
 
@@ -167,6 +176,8 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     active        = params.read();
     stripsDone    = false;
 
+    // Avance donnée aux plugins : 10,7 ms au moins. Windows peut réveiller un thread avec plusieurs millisecondes de retard.
+    const int margin = std::max (maxBlock, (int) std::lround (rate * 512.0 / 48000.0));
     const auto allocate = [maxBlock] (std::vector<float>& v) { v.assign ((size_t) maxBlock, 0.0f); };
     for (size_t c = 0; c < channels.size(); ++c)
     {
@@ -183,9 +194,10 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
             ch.alignPre[side].prepare (kMaxCompensatedLatency);
             ch.alignPost[side].prepare (kMaxCompensatedLatency);
         }
+        ch.alignFader.prepare (kMaxCompensatedLatency);
         updateEq (ch, active.channels[c], maxBlock, true);
-        preRacks[c].prepare (rate, maxBlock);
-        postRacks[c].prepare (rate, maxBlock);
+        preRacks[c].prepare (rate, maxBlock, margin);
+        postRacks[c].prepare (rate, maxBlock, margin);
     }
 
     for (auto& strip : stripAlign)
@@ -196,7 +208,7 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
             d.prepare (kMaxCompensatedLatency);
     for (size_t f = 0; f < fxRacks.size(); ++f)
     {
-        fxRacks[f].prepare (rate, maxBlock);
+        fxRacks[f].prepare (rate, maxBlock, margin);
         for (auto* s : { &fxSendGain[f], &fxMixGain[f], &fxAuxGain[f] })
             s->prepare (rate);
         for (auto& route : fxRouteGain[f])
@@ -207,12 +219,13 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
             allocate (fxMix[f][side]);
         }
     }
-    usbRack.prepare (rate, maxBlock);
-    master.prepare (rate, maxBlock);
+    usbRack.prepare (rate, maxBlock, margin);
+    master.prepare (rate, maxBlock, margin);
     for (auto& eq : correction)
         eq.prepare (rate);
     for (auto& guard : guards)
         guard.prepare (rate);
+    guardDelay.store (dsp::PeakGuard::lookahead (rate), std::memory_order_relaxed);
     auxGain.prepare (rate);
     pflFade.prepare (rate);
     usbReturnGain.prepare (rate);
@@ -225,6 +238,7 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     allocate (auxPreMix);
     allocate (auxPostMix);
     allocate (faderRamp);
+    allocate (faderBehind);
     allocate (guestScratch);
     auxPreAlign.prepare (kMaxCompensatedLatency);
     for (auto* guest : guests)
@@ -284,6 +298,9 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     period = block.period;
     active = params.read();
 
+    for (auto& strip : block.channels)
+        for (auto* side : strip)
+            removeInvalid (side, n);
     clear (auxPreMix, n);
     clear (auxPostMix, n);
     for (size_t side = 0; side < 2; ++side)
@@ -482,6 +499,10 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
     ch.fader.setTarget (block.faderGain[strip]);
     for (int i = 0; i < n; ++i)
         faderRamp[(size_t) i] = ch.fader.next();
+    // Le son ressort plus tard qu'il n'est entré : on retire le gain qu'il avait reçu, pas celui de maintenant. Sinon,
+    // baisser le fader d'un coup diviserait par presque rien un son encore fort.
+    std::copy_n (faderRamp.data(), n, faderBehind.data());
+    ch.alignFader.process (faderBehind.data(), n, postRacks[index].liveLatency());
 
     int postLatency = 0;
     if (! postRacks[index].isIdle())
@@ -496,7 +517,7 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
             postLatency = postRacks[index].liveLatency();
         for (int i = 0; i < n; ++i)
         {
-            const float g = 1.0f / std::max (kMinCompensatedGain, faderRamp[(size_t) i]);
+            const float g = 1.0f / std::max (kMinCompensatedGain, faderBehind[(size_t) i]);
             left[i] *= g;
             right[i] *= g;
         }
@@ -543,6 +564,10 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     const ScopedNoDenormals noDenormals;
     const auto start = Clock::now();
     const int n = block.numSamples;
+
+    for (auto& bus : block.channels)
+        for (auto* side : bus)
+            removeInvalid (side, n);
 
     int maxFx = 0;
     for (auto& rack : fxRacks)
