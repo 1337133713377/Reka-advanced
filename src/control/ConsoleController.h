@@ -149,8 +149,8 @@ public:
     bool steadySound();
     bool canSteadySound() const { return wantedSteady().has_value(); }
 
-    // Protection contre les craquements : les plugins calculent à part, avec une marge, et les tampons s'allongent
-    // tout seuls quand le son décroche. Vrai au départ.
+    // Vrai : les plugins calculent à part, avec une marge, et les tampons s'allongent tout seuls quand le son décroche.
+    // Faux : le cœur audio de REKA (voir ConsoleEngine::setPluginsProtected). L'application choisit au démarrage.
     void setSoundProtected (bool wanted) { audio.setPluginsProtected (wanted); }
     bool isSoundProtected() const noexcept { return audio.pluginsProtected(); }
     enum class SoundHelp

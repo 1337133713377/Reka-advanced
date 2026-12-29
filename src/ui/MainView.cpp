@@ -190,7 +190,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     };
     for (size_t b = 0; b < settings.outputEq.size(); ++b)
         console.setOutputEq ((int) b, settings.outputEq[b].eq);
-    console.setSoundProtected (settings.soundProtection);
+    console.setSoundProtected (! settings.rekaCore);
 
     backdrop.onChoice = [this] { if (onSettingsChanged) onSettingsChanged(); };
     backdrop.onChange = [this]
@@ -633,7 +633,7 @@ void MainView::showSettingsMenu()
     menu.addItem ("Recharger les plugins", [this] { reloadPlugins(); });
     menu.addSeparator();
     const bool pdc = console.state().latencyCompensation;
-    menu.addItem ("Compensation de latence (PDC)", true, pdc, [this, pdc] { console.edit ([&] (ConsoleState& s) { s.latencyCompensation = ! pdc; }); });
+    menu.addItem ("Compensation de latence (PDC)", console.isSoundProtected(), pdc && console.isSoundProtected(), [this, pdc] { console.edit ([&] (ConsoleState& s) { s.latencyCompensation = ! pdc; }); });
     menu.addSeparator();
     menu.addItem ("Diagnostic du moteur audio...", [this] { statusBar.onClick(); });
     menu.addSeparator();
@@ -858,7 +858,7 @@ void MainView::openTiming()
         timingWindow->setContentOwned (new LatencyPanel (console, [this]
                                        {
                                            settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
-                                           settings.soundProtection = console.isSoundProtected();
+                                           settings.rekaCore = ! console.isSoundProtected();
                                            if (onSettingsChanged)
                                                onSettingsChanged();
                                        }), true);

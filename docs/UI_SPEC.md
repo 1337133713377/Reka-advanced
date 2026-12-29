@@ -192,12 +192,12 @@ Dans sa propre fenêtre, ouverte par une sortie du mixeur, Réglages, le bouton 
 - Tampons : RAPIDE 128, ÉQUILIBRÉ 256, SÛR 512, ou un choix par pilote, en échantillons et en millisecondes.
 - **LE SON CRAQUE ?** : un cran de plus à chaque clic, sans « swift », WDM et KS à 512 puis 1024, MME au double. Rien n'est jamais raccourci.
 - **COPIER LE RAPPORT** : le journal du son dans le presse-papiers ; le bouton dit **COPIÉ** deux secondes.
-- **Protection contre les craquements**, allumée au départ : les plugins calculent à part, et les tampons s'allongent tout seuls. Les retards
-  d'effets rattrapés sont comptés à côté.
+- **Cœur audio de REKA (VST en direct)**, coché au départ. Décoché : les plugins calculent à part, et les tampons s'allongent tout seuls. Les
+  retards d'effets rattrapés sont alors comptés à côté.
 - En bas, la prochaine chose à essayer, selon ce qui retarde vraiment.
 
 Quatre décrochages en trente secondes, ou huit en cinq minutes, mais pas dans les dix premières secondes (`DropoutWatch`) : les tampons gagnent un
-cran, et un message le dit. Au plus long, un seul message renvoie au diagnostic. Protection éteinte, le message propose **Stabiliser** et ne touche à
+cran, et un message le dit. Au plus long, un seul message renvoie au diagnostic. Avec le cœur de REKA, le message propose **Stabiliser** et ne touche à
 rien, une fois toutes les dix minutes au plus.
 
 Sous Linux, le panneau explique que seul compte le tampon du serveur audio.

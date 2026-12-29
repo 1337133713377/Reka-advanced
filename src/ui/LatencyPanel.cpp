@@ -34,7 +34,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     setUp (hint, 13.0f, false, colour::silkscreen);
     hint.setJustificationType (juce::Justification::topLeft);
     hint.setMinimumHorizontalScale (1.0f); // à la ligne plutôt que resserré
-    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive, &protection, &report })
+    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive, &rekaCore, &report })
         addAndMakeVisible (child);
     minimise.setTooltip (utf8 ("D'un coup : aucun délai, tampons au plus court, micros et sorties par WDM plutôt que MME"));
     setTinted (minimise, colour::confirm);
@@ -64,11 +64,11 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
         juce::Timer::callAfterDelay (2000, [safe = SafePointer (this)] { if (safe != nullptr) safe->report.setButtonText ("COPIER LE RAPPORT"); });
     };
 
-    protection.setTooltip (utf8 ("Les plugins calculent à part, avec 21 ms d'avance au moins : l'un d'eux peut être en retard sans que ça craque. Et si le son décroche, "
-                                 "les tampons s'allongent tout seuls. Éteinte, le retour de la voix gagne quelques millisecondes."));
-    protection.onClick = [this]
+    rekaCore.setTooltip (utf8 ("Coché : vos VST sont calculés directement dans le son, comme dans REKA. Aucun retard ajouté, aucun traitement autour. "
+                               "Décoché : ils calculent à part avec 21 ms d'avance au moins, les pointes sont retenues, et les tampons s'allongent tout seuls."));
+    rekaCore.onClick = [this]
     {
-        console.setSoundProtected (protection.getToggleState());
+        console.setSoundProtected (! rekaCore.getToggleState());
         onDriverChanged();
         refresh();
     };
@@ -195,22 +195,22 @@ void LatencyPanel::refresh()
     for (size_t i = 0; i < inputs.size(); ++i)
         show (inputs[i], adjustable && ! used.inputs[i].name.empty());
     const auto rescued = console.engine().lateCount();
-    protection.setToggleState (console.isSoundProtected(), juce::dontSendNotification);
-    auto protectionText = utf8 ("Protection contre les craquements");
-    if (rescued > 0)
+    rekaCore.setToggleState (! console.isSoundProtected(), juce::dontSendNotification);
+    auto coreText = utf8 ("Cœur audio de REKA (VST en direct)");
+    if (rescued > 0 && console.isSoundProtected())
     {
-        protectionText << utf8 ("  ·  retards rattrapés : ") << juce::String (rescued);
+        coreText << utf8 ("  ·  retards rattrapés : ") << juce::String (rescued);
         ConsoleController::SlotView worst;
         for (const auto id : allRacks())
             for (auto& slot : console.slots (id))
                 if (slot.longestMs > worst.longestMs)
                     worst = slot;
         if (worst.longestMs > 0.0f)
-            protectionText << utf8 ("  ·  le plus lent : ") << utf8 (worst.name) << ", " << juce::String (worst.longestMs, 0) << " ms";
+            coreText << utf8 ("  ·  le plus lent : ") << utf8 (worst.name) << ", " << juce::String (worst.longestMs, 0) << " ms";
     }
-    protection.setButtonText (protectionText);
+    rekaCore.setButtonText (coreText);
     for (auto* child : getChildren())
-        if (child != &total && child != &breakdown && child != &hint && child != &protection && child != &report)
+        if (child != &total && child != &breakdown && child != &hint && child != &rekaCore && child != &report)
             child->setVisible (adjustable);
     for (size_t i = 0; i < inputs.size(); ++i)
         fillDevice (inputs[i], used.inputs[i]);
@@ -325,7 +325,7 @@ void LatencyPanel::resized()
     {
         area.removeFromTop (12);
         report.setBounds (area.removeFromTop (26).removeFromRight (180));
-        protection.setBounds (area.removeFromTop (26));
+        rekaCore.setBounds (area.removeFromTop (26));
         return hint.setBounds (area.withTrimmedTop (8));
     }
 
@@ -384,7 +384,7 @@ void LatencyPanel::resized()
             buffers[d + side].setBounds (half.reduced (0, 2));
         }
     }
-    protection.setBounds (area.removeFromTop (26));
+    rekaCore.setBounds (area.removeFromTop (26));
     swift.setBounds (area.removeFromTop (26));
     exclusive.setBounds (area.removeFromTop (26));
     area.removeFromTop (8);

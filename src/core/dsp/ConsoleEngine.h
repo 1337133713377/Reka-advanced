@@ -36,15 +36,17 @@ public:
     // Correction du casque ou des enceintes branchés sur A1..A5. Dernier maillon : un enregistrement n'en garde rien.
     using OutputEqs = std::array<EqSettings, kNumHardwareBuses>;
     void setOutputEqs (const OutputEqs& eqs) { outputEqs.write (eqs); }
-    // Les plugins calculent à part, avec une marge (voir Rack). Vrai au départ.
+    // Vrai au départ : les plugins calculent à part, avec une marge (voir Rack), et PeakGuard retient les pointes.
+    // Faux, le cœur audio de REKA : chaque plugin est calculé dans le bloc reçu, sans marge, sans rien sur les bus, sans
+    // retarder les autres voies et sans toucher à la priorité du thread de Voicemeeter.
     void setPluginsProtected (bool);
-    bool pluginsProtected() const noexcept { return protectPlugins; }
+    bool pluginsProtected() const noexcept { return protectPlugins.load (std::memory_order_relaxed); }
     std::uint32_t lateCount() const noexcept; // retards de plugins rattrapés
     // Avance dont les plugins de cette machine ont eu besoin, en secondes. La rendre au démarrage suivant évite de la
     // réapprendre à coups de retards.
     double learnedMargin() const noexcept { return learned; }
     // Avance demandée en ce moment, en échantillons. Nulle si la protection est éteinte.
-    int effectLead() const noexcept { return protectPlugins ? lead.wanted() : 0; }
+    int effectLead() const noexcept { return pluginsProtected() ? lead.wanted() : 0; }
     void setLearnedMargin (double seconds) noexcept { learned = std::clamp (seconds, 0.0, kMostLearned); } // avant le démarrage
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
     Rack& fxRack (int bus) { return fxRacks[(size_t) bus]; }
@@ -116,6 +118,7 @@ private:
     void updateEq (Channel&, const ChannelParams&, int numSamples, bool force) noexcept;
     void welcomeGuests (const StripBlock&) noexcept;
     bool isCalm (const StripBlock&) noexcept;
+    void guardBuses (const BusBlock&) noexcept;
     std::chrono::steady_clock::time_point patienceFrom (std::chrono::steady_clock::time_point start, int numSamples) const noexcept;
     template <typename Self, typename Visitor> static void forEachRack (Self& self, Visitor&& visit)
     {
@@ -135,7 +138,9 @@ private:
     std::atomic<double> audioSeconds { 0.0 }; // depuis la préparation
     std::atomic<float> callbackPeak { 0.0f }, guardGain { 1.0f };
     static constexpr double kMostLearned = 2048.0 / 48000.0; // un gros accident ne doit pas alourdir toutes les sessions à venir
-    bool protectPlugins = true;
+    std::atomic<bool> protectPlugins { true };
+    dsp::Smoothed guardMix; // thread audio : 1, le garde-fou agit ; 0, les bus sortent tels quels
+    int guardHeard = 0;     // échantillons qu'il a reçus depuis qu'il est rallumé
     double learned = 0.0;
 
     std::array<Rack, spec::kNumChannels> preRacks, postRacks;

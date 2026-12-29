@@ -94,7 +94,7 @@ std::string AppSettings::toJson() const
                   { "rackDetached", rackDetached },
                   { "intro", intro },
                   { "musicPlayer", musicPlayer },
-                  { "soundProtection", soundProtection },
+                  { "rekaCore", rekaCore },
                   { "effectMargin", effectMargin },
                   { "skippedBuild", skippedBuild } }
         .dump (2, ' ', false, Json::error_handler_t::replace);
@@ -151,7 +151,7 @@ AppSettings AppSettings::fromJson (std::string_view text)
     readBool ("rackDetached", s.rackDetached);
     readBool ("intro", s.intro);
     readBool ("musicPlayer", s.musicPlayer);
-    readBool ("soundProtection", s.soundProtection);
+    readBool ("rekaCore", s.rekaCore);
     s.effectMargin = get (root, "effectMargin", 0.0);
     s.skippedBuild = get (root, "skippedBuild", 0);
     return s;
