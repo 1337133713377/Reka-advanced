@@ -2,9 +2,11 @@
 #pragma once
 
 #include "IRackEffect.h"
+#include "core/dsp/ClickWatch.h"
 #include "core/dsp/DspPrimitives.h"
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -38,6 +40,9 @@ public:
     // --- Tout thread ---
     float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); } // part de la durée du bloc
     float longestSeconds() const noexcept { return longest.load (std::memory_order_relaxed); } // plus long calcul d'un bloc
+    // Pour le journal du son : craquements nés dans l'effet, ou déjà là à l'entrée ; plus fortes pointes, 1 étant le maximum.
+    struct Heard { std::uint32_t born = 0, arriving = 0, skipped = 0; float peakIn = 0.0f, peakOut = 0.0f; };
+    Heard heard() const noexcept { return { born.load (std::memory_order_relaxed), arriving.load (std::memory_order_relaxed), skips.load (std::memory_order_relaxed), peakIn.load (std::memory_order_relaxed), peakOut.load (std::memory_order_relaxed) }; }
     SlotFault fault() const noexcept { return faultFlag.load(); }
     bool isBypassed() const noexcept { return bypassed.load(); }
     int latencySamples() const noexcept;
@@ -49,6 +54,7 @@ public:
 
 private:
     void measure (double seconds, int numSamples) noexcept;
+    void listen (const float* const* stereo, int numSamples) noexcept;
     void settle (float* const* stereo, int numSamples, bool original) noexcept;
 
     std::shared_ptr<IRackEffect> hosted;
@@ -63,6 +69,9 @@ private:
     int maxBlock = 0;
     int overloadedSamples = 0;
     dsp::Smoothed wet;
+    dsp::ClickWatch clicks;
+    std::atomic<std::uint32_t> born { 0 }, arriving { 0 }, skips { 0 };
+    std::atomic<float> peakIn { 0.0f }, peakOut { 0.0f };
     dsp::DelayLine dryDelay[2];
     std::vector<float> dry[2];
     dsp::Join join[2];                 // passage d'une source à l'autre

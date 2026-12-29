@@ -379,6 +379,50 @@ TEST_CASE ("un résultat presque prêt est attendu un instant ; un plugin bloqu�
     effect->held = false;
 }
 
+TEST_CASE ("craquements : attribués à l'effet qui les crée, pas à celui qui les reçoit ni aux consonnes")
+{
+    struct Breaking final : IRackEffect // casse l'onde toutes les 100 ms, sur demande
+    {
+        std::string name() const override { return "Casse"; }
+        void prepare (double, int) override {}
+        int latencySamples() const noexcept override { return 100; }
+        void process (float* const* stereo, int n) noexcept override
+        {
+            for (int i = 0; i < n; ++i, at = (at + 1) % 4800)
+                for (size_t ch = 0; ch < 2; ++ch)
+                    stereo[ch][i] = std::exchange (delay[ch][(size_t) (at % 100)], stereo[ch][i]) + (breaks && at < 3 ? 0.2f : 0.0f);
+        }
+        std::array<std::array<float, 100>, 2> delay {};
+        bool breaks = false;
+        int at = 0;
+    };
+    auto clean = std::make_shared<Breaking>(), broken = std::make_shared<Breaking>(), last = std::make_shared<Breaking>();
+    broken->breaks = true;
+    std::vector<Rack::Entry> chain { test::entry (clean), test::entry (broken), test::entry (last) };
+    Rack rack;
+    rack.setEntries (chain);
+    rack.prepare (test::kRate, kBlock);
+    std::vector<float> l (kBlock), r (kBlock);
+    float* stereo[2] { l.data(), r.data() };
+    std::uint32_t noise = 1;
+    for (int b = 0, t = 0; b < 4 * 48000 / kBlock; ++b)
+    {
+        for (size_t i = 0; i < l.size(); ++i, ++t) // une voix : des voyelles, et des consonnes qui éclatent
+        {
+            noise = noise * 1664525u + 1013904223u;
+            const float s = (float) noise / 4294967296.0f - 0.5f;
+            const bool consonant = t % 9600 < 1500;
+            l[i] = r[i] = 0.4f * (float) std::sin (2.0 * std::numbers::pi * 150.0 * t / test::kRate) + (consonant ? 0.4f : 0.002f) * s;
+        }
+        rack.process (stereo, kBlock);
+    }
+    CHECK (chain[0].slot->heard().born == 0);
+    CHECK (chain[0].slot->heard().arriving >= 10); // les consonnes
+    CHECK (chain[1].slot->heard().born >= 14);     // une trentaine, mais la moitié tombe sur une consonne
+    CHECK (chain[2].slot->heard().born == 0);
+    CHECK (chain[1].slot->heard().peakOut == doctest::Approx (0.6f).epsilon (0.05));
+}
+
 TEST_CASE ("avance des effets : elle ne bouge ni pour un retard isolé, ni pendant que le son joue")
 {
     constexpr int second = (int) test::kRate;
@@ -390,8 +434,10 @@ TEST_CASE ("avance des effets : elle ne bouge ni pour un retard isolé, ni penda
     lead.missed (500);
     CHECK (lead.wanted() == 1024);
     play (60 * second);
+    CHECK (lead.lacked() == 0);
     lead.missed (500); // une habitude : on le retient
     const int wanted = lead.wanted();
+    CHECK (lead.lacked() == wanted);
     CHECK (wanted >= 1524);
     CHECK (play (second) == 1024); // mais le son joue
     CHECK (play (kBlock, true) == wanted);
@@ -407,6 +453,7 @@ TEST_CASE ("avance des effets : elle ne bouge ni pour un retard isolé, ni penda
 
     lead.prepare (test::kRate, 1024);
     CHECK (lead.update (kBlock, 2048, false) == 2048); // au démarrage, la carte montre ce qu'elle livre d'un coup
+    CHECK (lead.lacked() == 0);                        // rien à retenir pour la prochaine fois : ses tampons peuvent changer
     lead.update (10 * second, 2048, false);
     CHECK (lead.update (kBlock, 3072, false) == 2048);
     CHECK (lead.update (kBlock, 100000, true) == EffectLead::kLongestPeriod);

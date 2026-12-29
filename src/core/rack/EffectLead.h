@@ -23,6 +23,7 @@ public:
         rate = sampleRate;
         now  = samples;
         target.store (samples, std::memory_order_relaxed);
+        lacking.store (0, std::memory_order_relaxed);
         clock = lastLate = burstStart = 0;
         lates   = 0;
         pressed = false;
@@ -56,11 +57,15 @@ public:
         ++lates;
         if (before == 0 || clock - before > seconds (600.0))
             return; // isolé : rattrapé sans rien changer
-        want (std::min (now + samples + (int) seconds (kSpare), kLongest));
+        const int needed = std::min (now + samples + (int) seconds (kSpare), kLongest);
+        want (needed);
+        lacking.store (std::max (needed, lacked()), std::memory_order_relaxed);
         pressed = lates >= kPressing;
     }
 
     int current() const noexcept { return now; }
+    // Ce que des retards ont fait demander. Zéro s'il n'y en a pas eu : ce que livre la carte dépend de ses tampons du moment.
+    int lacked() const noexcept { return lacking.load (std::memory_order_relaxed); }
     int wanted() const noexcept { return target.load (std::memory_order_relaxed); } // tout thread
 
 private:
@@ -77,7 +82,7 @@ private:
 
     double rate = 48000.0;
     int now = 0, lates = 0;
-    std::atomic<int> target { 0 };
+    std::atomic<int> target { 0 }, lacking { 0 };
     std::int64_t clock = 0, lastLate = 0, burstStart = 0;
     bool pressed = false;
 };

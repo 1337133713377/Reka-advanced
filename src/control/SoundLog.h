@@ -31,11 +31,15 @@ private:
 
     double now() const { return std::chrono::duration<double> (Clock::now() - opened).count(); }
     void watchRack (ConsoleController&, std::size_t index);
+    void watchClicks (const std::string& name, std::uint64_t slot, const std::string& place, std::uint32_t born, std::uint32_t skipped);
 
     const Clock::time_point opened = Clock::now();
     std::deque<Event> events;
     std::map<std::size_t, RackSeen> racks; // par position dans allRacks()
+    struct SlotSeen { std::uint32_t born = 0, skipped = 0; double saidAt = -100.0; };
+    std::map<std::uint64_t, SlotSeen> slots; // par numéro de slot
     std::uint32_t xruns = 0;
+    float lowestGuard = 1.0f;
     int lead = 0, state = -1, block = 0;
     double rate = 0.0, lastLook = 0.0;
 };

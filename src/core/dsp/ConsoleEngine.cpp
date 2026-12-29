@@ -118,8 +118,19 @@ void ConsoleEngine::setState (const ConsoleState& s)
 void ConsoleEngine::service()
 {
     forEachRack (*this, [] (Rack& r) { r.service(); });
-    if (protectPlugins && preparedRate > 0.0 && lead.wanted() > preparedMargin)
-        setLearnedMargin (std::max (learned, lead.wanted() / preparedRate));
+    if (protectPlugins && preparedRate > 0.0)
+    {
+        if (lead.lacked() > preparedMargin)
+            setLearnedMargin (std::max (learned, lead.lacked() / preparedRate));
+        else if (learned > 0.0 && lead.lacked() == 0 && audioSeconds.load (std::memory_order_relaxed) > kLongEnough)
+        {
+            // Dix minutes sans un retard : ce qui n'a jamais servi ne pèsera plus sur la voix au prochain démarrage.
+            int spare = -1;
+            forEachRack (*this, [&spare] (const Rack& r) { if (const int s = r.leastSpare(); s >= 0 && (spare < 0 || s < spare)) spare = s; });
+            if (spare >= 0)
+                setLearnedMargin (std::min (learned, (lead.wanted() - spare) / preparedRate + 0.010));
+        }
+    }
 
     const double rate = wantedRate.exchange (0.0);
     const int block   = wantedBlock.load();
@@ -187,6 +198,8 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     preparedMargin = margin;
     lead.prepare (rate, margin);
     leadNow   = margin;
+    audioSeconds.store (0.0);
+    callbackPeak.store (0.0f);
     silentFor = 0;
     const auto allocate = [maxBlock] (std::vector<float>& v) { v.assign ((size_t) maxBlock, 0.0f); };
     for (size_t c = 0; c < channels.size(); ++c)
@@ -704,8 +717,16 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     // Plus rien ne dépasse le maximum, compte tenu du fader que le moteur appliquera au bus.
     for (size_t b = 0; b < guards.size(); ++b)
         guards[b].process (block.channels[b][0], block.channels[b][1], n, 1.0f / std::clamp (block.gain[b], 0.25f, 100.0f));
+    float lowest = guardGain.load (std::memory_order_relaxed);
+    for (const auto& guard : guards)
+        lowest = std::min (lowest, guard.currentGain());
+    guardGain.store (lowest, std::memory_order_relaxed);
 
     const auto used = (float) ((blockSeconds + secondsSince (start)) * block.sampleRate / n);
+    const double played = audioSeconds.load (std::memory_order_relaxed) + n / block.sampleRate;
+    audioSeconds.store (played, std::memory_order_relaxed);
+    if (played > 1.0 && used > callbackPeak.load (std::memory_order_relaxed)) // le démarrage est toujours lent
+        callbackPeak.store (used, std::memory_order_relaxed);
     const float previous = load.load (std::memory_order_relaxed);
     const float k = std::min (1.0f, (float) n / (0.2f * (float) block.sampleRate));
     load.store (previous + (used - previous) * k, std::memory_order_relaxed);

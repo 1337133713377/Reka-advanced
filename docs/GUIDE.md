@@ -697,7 +697,7 @@ décroche plusieurs fois. Vérifiez que **Protection contre les craquements** es
 s'affichent le nombre de retards rattrapés et le VST le plus lent : c'est lui qu'il faut retirer ou alléger en premier.
 
 **Pour savoir d'où ça vient**, dans la même fenêtre, cliquez sur **COPIER LE RAPPORT** juste après un craquement, puis collez-le à qui vous aide. Il donne
-l'heure de chaque accident et le VST en cause. Rien n'est envoyé tout seul.
+l'heure de chaque accident et le VST en cause. Pour chaque VST, il compte aussi les craquements **nés ici** et ceux **déjà à l'entrée**. Rien n'est envoyé tout seul.
 
 Si ça continue, regardez les **décrochages**, en bas à droite :
 

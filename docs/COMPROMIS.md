@@ -80,6 +80,9 @@ suivante part avec assez d'avance. Le moteur peut aussi attendre un plugin, un q
 d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Elle s'éteint dans « Retour de la voix et délais ». Elle ne peut rien contre un craquement né
 dans la carte son, son pilote ou un autre logiciel.
 
+**Craquements dans le rapport** : une cassure d'onde nette est repérée, pas une distorsion ni un souffle. Un gate qui s'ouvre d'un coup en est une aussi. Un
+craquement qui naît après la console, dans Voicemeeter ou la carte son, n'y figure pas.
+
 **Réglages d'un VST** : la sauvegarde automatique les prend quand sa fenêtre se ferme, pas avant. Si l'ordinateur s'éteint d'un coup avec la fenêtre
 ouverte, ce qu'on venait d'y régler est perdu. Enregistrer la scène ou quitter normalement garde tout.
 

@@ -20,6 +20,7 @@ void RackSlot::prepare (double sampleRate, int maxBlockSize)
     longest.store (0.0f);
     warmUp = (int) sampleRate;
     hosted->prepare (sampleRate, maxBlockSize);
+    clicks.prepare (sampleRate);
     wet.prepare (sampleRate);
     wet.snap (bypassed.load() ? 0.0f : wetTarget.load());
     for (int ch = 0; ch < 2; ++ch)
@@ -86,6 +87,7 @@ void RackSlot::process (float* const* stereo, int numSamples) noexcept
         faultFlag.store (SlotFault::invalidOutput);
     if (! finite || hosted->skippedLast())
     {
+        skips.fetch_add (1, std::memory_order_relaxed);
         for (int ch = 0; ch < 2; ++ch)
             std::copy_n (dry[ch].data(), numSamples, stereo[ch]);
         if (! finite)
@@ -93,6 +95,8 @@ void RackSlot::process (float* const* stereo, int numSamples) noexcept
         settle (stereo, numSamples, true);
         return;
     }
+
+    listen (stereo, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -116,6 +120,28 @@ void RackSlot::settle (float* const* stereo, int numSamples, bool original) noex
         last[ch]    = stereo[ch][numSamples - 1];
         lastDry[ch] = dry[ch][(size_t) numSamples - 1];
     }
+}
+
+void RackSlot::listen (const float* const* stereo, int numSamples) noexcept
+{
+    const float* const before[2] { dry[0].data(), dry[1].data() };
+    const auto found = clicks.process (before, stereo, numSamples);
+    if (warmUp > 0)
+        return; // un plugin qui démarre part du silence
+    if (found.born > 0)
+        born.fetch_add ((std::uint32_t) found.born, std::memory_order_relaxed);
+    if (found.arriving > 0)
+        arriving.fetch_add ((std::uint32_t) found.arriving, std::memory_order_relaxed);
+    const auto raise = [numSamples] (std::atomic<float>& peak, const float* const* sides)
+    {
+        float top = peak.load (std::memory_order_relaxed);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < numSamples; ++i)
+                top = std::max (top, std::abs (sides[ch][i]));
+        peak.store (top, std::memory_order_relaxed);
+    };
+    raise (peakIn, before);
+    raise (peakOut, stereo);
 }
 
 void RackSlot::measure (double seconds, int numSamples) noexcept

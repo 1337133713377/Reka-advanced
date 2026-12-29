@@ -70,6 +70,9 @@ public:
     float readFxPeak (int bus) noexcept { return fxMeters[(size_t) bus].read(); }
     // Part de la durée d'un bloc consommée par la console, ou par son rack le plus chargé (moyenne glissante).
     float cpuLoad() const noexcept;
+    // Pour le journal du son : plus long tour de la console, en part du bloc ; plus forte baisse du garde-fou depuis l'appel précédent.
+    float worstLoad() const noexcept { return callbackPeak.load (std::memory_order_relaxed); }
+    float takeGuardGain() noexcept { return guardGain.exchange (1.0f); }
 
     // --- Thread audio ------------------------------------------------------------------------
     void processStrips (const StripBlock&) noexcept override;
@@ -128,6 +131,9 @@ private:
     std::array<ParametricEq, kNumHardwareBuses> correction;
     std::array<dsp::PeakGuard, kNumBuses> guards;
     Params active {}; // thread audio
+    static constexpr double kLongEnough  = 600.0;
+    std::atomic<double> audioSeconds { 0.0 }; // depuis la préparation
+    std::atomic<float> callbackPeak { 0.0f }, guardGain { 1.0f };
     static constexpr double kMostLearned = 2048.0 / 48000.0; // un gros accident ne doit pas alourdir toutes les sessions à venir
     bool protectPlugins = true;
     double learned = 0.0;

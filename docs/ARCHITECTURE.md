@@ -231,7 +231,8 @@ disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur aud
   le niveau de l'effet : y passer un instant s'entendrait comme un clic. Il ne prend la place, en fondu, qu'après 45 ms.
   Sur un bus d'effets, le retour se tait.
 - Un second retard dans les dix minutes fait demander plus d'avance : ce qui a manqué et 10 ms, jusqu'à 4 096 échantillons. Ce qui est demandé, 2 048
-  échantillons au plus, est retenu dans `settings.json` (`effectMargin`) et sert dès le départ de la session suivante. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
+  échantillons au plus, est retenu dans `settings.json` (`effectMargin`) et sert dès le départ de la session suivante. Après dix minutes sans
+  retard, ce qui n'a jamais servi en est retiré. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
 - Un plugin qui se reconfigure est attendu ; s'il ne rend rien, le signal d'origine, aligné, prend sa place sans claquer.
 - Si les effets d'un rack prennent ensemble plus que la durée du bloc pendant une seconde, le plus lourd est coupé.
 - Autre gain : les racks se partagent les cœurs du processeur au lieu de se suivre sur un seul.
@@ -240,7 +241,8 @@ disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur aud
 dont on vient de fermer la fenêtre.
 
 **Le journal du son** (`SoundLog`) date chaque accident : plugin en retard et lequel, décrochage, avance ou blocs qui changent, effet coupé, état d'un
-plugin long à lire. **COPIER LE RAPPORT** le met dans le presse-papiers ; rien n'est envoyé.
+plugin long à lire. `ClickWatch` y ajoute les craquements nés dans un effet : une cassure de l'onde à sa sortie, absente de son entrée au même instant.
+**COPIER LE RAPPORT** le met dans le presse-papiers ; rien n'est envoyé.
 
 **Les tampons s'allongent tout seuls** (`ConsoleController::watchSound`). Quand le son décroche plusieurs fois, la console fait ce que fait **LE SON
 CRAQUE ?** : 512 échantillons, puis 1 024. Un réglage que Voicemeeter refuse n'est pas redemandé, car chaque essai coupe le son. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Les deux protections

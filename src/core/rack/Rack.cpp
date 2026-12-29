@@ -35,6 +35,7 @@ void Rack::prepare (double sampleRate, int maxBlockSize, int leastMargin)
     begun   = false;
     swapNow = true; // l'audio est suspendu : rien à fondre, et les tampons de l'ancienne chaîne ne conviennent plus
     played = vainSince = 0;
+    spare.store (-1);
     vain = justMissed = 0;
     margin.store (std::clamp (leastMargin, maxBlock, std::max (maxBlock, EffectLead::kLongestPeriod)));
     for (auto& e : chain)
@@ -305,6 +306,9 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
     }
 
     const bool usable = ! x.stalled && from >= x.validFrom; // faux juste après une interruption : ce n'est pas un retard
+    if (usable && (double) x.pushed > EffectLead::kLongestPeriod + rate)
+        if (const int left = (int) std::max<std::int64_t> (0, done - from - n), least = spare.load (std::memory_order_relaxed); least < 0 || left < least)
+            spare.store (left, std::memory_order_relaxed);
     if (usable && x.missed == 0 && done < from + n)
         done = awaitResult (x, from + n);
     const bool ready  = usable && done >= from + n;
@@ -370,7 +374,10 @@ void Rack::coverGap (Plan& p, float* const* stereo, int n, bool ready, std::int6
         for (size_t ch = 0; ch < 2; ++ch)
             x.step[ch] = (x.last[ch] - x.lastFill[ch]) * decay;
     if (jump)
+    {
+        joins.fetch_add (1, std::memory_order_relaxed);
         x.trust.snap (0.0f);
+    }
     if (ready)
         x.trust.setTarget (1.0f);
 

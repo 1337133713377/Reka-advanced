@@ -3,6 +3,7 @@
 #include "ConsoleController.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <utility>
 
@@ -16,6 +17,8 @@ std::string number (double value, int decimals = 1)
     std::snprintf (text, sizeof (text), "%.*f", decimals, value);
     return text;
 }
+
+std::string decibels (float peak) { return peak > 1.0e-4f ? number (20.0 * std::log10 (peak)) + " dB" : std::string ("silence"); }
 
 std::string clockText (double seconds)
 {
@@ -84,6 +87,8 @@ void SoundLog::watch (ConsoleController& c)
         lead = wanted;
     }
 
+    lowestGuard = std::min (lowestGuard, engine.takeGuardGain());
+
     const bool look = now() - lastLook >= 1.0;
     if (look)
         lastLook = now();
@@ -102,11 +107,11 @@ void SoundLog::watchRack (ConsoleController& c, std::size_t index)
     const auto& rack = c.liveRack (id);
     auto& seen       = racks[index];
     const auto rateNow = std::max (1.0, c.engine().sampleRate());
-    const auto slots   = c.slots (id);
+    const auto views   = c.slots (id);
     if (const auto lates = rack.lateCount(); lates != seen.lates)
     {
         std::string names;
-        for (const auto& s : slots)
+        for (const auto& s : views)
             names += (names.empty() ? "" : ", ") + s.name + " (au pire " + number (s.longestMs, 0) + " ms)";
         add ("RETARD de VST, " + placeOf (id) + " : " + names + "."
              + (rack.lastMissed() > 0 ? " Il a manqué " + number (1000.0 * rack.lastMissed() / rateNow) + " ms." : ""));
@@ -114,13 +119,28 @@ void SoundLog::watchRack (ConsoleController& c, std::size_t index)
     }
     if (const int latency = rack.latencySamples() - rack.marginSamples(); std::exchange (seen.latency, latency) != latency)
         add ("Latence des effets, " + placeOf (id) + " : " + std::to_string (latency) + " échantillons.");
+    for (const auto& s : views)
+        watchClicks (s.name, s.id, placeOf (id), s.heard.born, s.heard.skipped);
     std::string trouble;
-    for (const auto& s : slots)
+    for (const auto& s : views)
         if (s.effect != nullptr && ! s.problem.empty())
             trouble += s.name + " : " + s.problem + " ";
     if (trouble != seen.trouble && ! trouble.empty())
         add ("COUPÉ, " + placeOf (id) + ". " + trouble);
     seen.trouble = std::move (trouble);
+}
+
+// Une ligne toutes les dix secondes au plus par effet : un effet qui craque sans arrêt ne doit pas effacer le reste.
+void SoundLog::watchClicks (const std::string& name, std::uint64_t slot, const std::string& place, std::uint32_t born, std::uint32_t skipped)
+{
+    auto& seen = slots[slot];
+    if ((born == seen.born && skipped == seen.skipped) || now() - seen.saidAt < 10.0)
+        return;
+    if (born != seen.born)
+        add ("CRAQUEMENT né dans " + name + ", " + place + " (" + std::to_string (born - seen.born) + ").");
+    if (skipped != seen.skipped)
+        add ("BLOC NON RENDU par " + name + ", " + place + " (" + std::to_string (skipped - seen.skipped) + ").");
+    seen = { born, skipped, now() };
 }
 
 std::string SoundLog::report (ConsoleController& c) const
@@ -139,7 +159,8 @@ std::string SoundLog::report (ConsoleController& c) const
         text += std::string (", swift ") + (t->swiftInput ? "oui" : "non") + ", exclusif " + (t->exclusiveInput ? "oui" : "non") + "\n";
     }
     text += std::string ("Protection : ") + (c.isSoundProtected() ? "allumée" : "éteinte") + ", avance " + number (1000.0 * engine.effectLead() / hz) + " ms\n";
-    text += "Charge : " + number (100.0 * engine.cpuLoad(), 0) + " %. Décrochages : " + std::to_string (status.xruns) + ". Retards de VST : " + std::to_string (engine.lateCount()) + "\n\nEffets\n";
+    text += "Charge : " + number (100.0 * engine.cpuLoad(), 0) + " %. Décrochages : " + std::to_string (status.xruns) + ". Retards de VST : " + std::to_string (engine.lateCount()) + "\n";
+    text += "Tour le plus long : " + number (100.0 * engine.worstLoad(), 0) + " % du bloc. Garde-fou : " + number (20.0 * std::log10 (std::max (1.0e-4f, lowestGuard))) + " dB au plus bas\n\nEffets\n";
     bool any = false;
     for (const auto id : allRacks())
         for (const auto& s : c.slots (id))
@@ -147,7 +168,12 @@ std::string SoundLog::report (ConsoleController& c) const
             {
                 any = true;
                 text += "  " + placeOf (id) + " : " + s.name + ", " + number (100.0 * s.cpuLoad, 0) + " %, au pire " + number (s.longestMs) + " ms, latence " + std::to_string (s.latencySamples) + "\n";
+                text += "      entrée " + decibels (s.heard.peakIn) + ", sortie " + decibels (s.heard.peakOut) + ", craquements : " + std::to_string (s.heard.born) + " nés ici, "
+                      + std::to_string (s.heard.arriving) + " déjà à l'entrée\n";
             }
+    for (const auto id : allRacks())
+        if (const auto& rack = c.liveRack (id); rack.leastSpare() >= 0)
+            text += "  " + placeOf (id) + " : il restait au moins " + number (1000.0 * rack.leastSpare() / hz) + " ms d'avance, " + std::to_string (rack.joinCount()) + " raccords\n";
     if (! any)
         text += "  aucun VST\n";
     text += "\nJournal (session ouverte depuis " + clockText (now()) + ")\n";
