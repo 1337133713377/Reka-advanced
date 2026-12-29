@@ -47,6 +47,10 @@ gain et mute du bus → carte son (A1..A5) ou micro virtuel (B1..B3)
 gain du fader avant le plugin et on divise après : le plugin voit le bon niveau, la sortie est
 exacte, et un fader au plancher donne du silence sans division par zéro.
 
+**Deux cœurs audio**, au choix dans « Retour de la voix et délais » (`ConsoleEngine::setPluginsProtected`). Au départ, **celui de REKA** : chaque plugin
+est calculé dans le bloc que Voicemeeter vient de donner. Rien n'est retenu ni limité à la sortie, la latence d'un plugin ne retarde que sa voie, et la
+priorité du thread de Voicemeeter reste la sienne. La suite décrit l'autre, où les plugins calculent à part.
+
 La console et ses effets internes sont calculés dans le bloc en cours. Un rack qui contient un plugin ajoute sa marge contre les
 craquements à la latence propre de ses plugins. Le tout est compensé (voir [Racks et latence](#racks-et-latence)).
 
@@ -216,8 +220,8 @@ d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effe
 change le retard à compenser, les autres voies glissent vers leur nouveau retard en 11 ms (`DelayLine`). Pendant le fondu, l'alignement
 suit la chaîne qui joue vraiment (`Rack::liveLatency`), pas celle qui arrive.
 
-**Un plugin en retard ne retient pas le son** (`RackWorker`). Un plugin peut s'arrêter quelques millisecondes à tout moment : calcul lourd,
-disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur audio.
+**Un plugin en retard ne retient pas le son** (`RackWorker`), sauf avec le cœur de REKA. Un plugin peut s'arrêter quelques millisecondes à tout moment : calcul lourd,
+disque, verrou tenu par sa fenêtre. Il ne tourne donc pas dans le moteur audio.
 
 - Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ 21 ms, et 10,7 ms de plus que le bloc au
   moins.
@@ -245,8 +249,8 @@ plugin long à lire. `ClickWatch` y ajoute les craquements nés dans un effet : 
 **COPIER LE RAPPORT** le met dans le presse-papiers ; rien n'est envoyé.
 
 **Les tampons s'allongent tout seuls** (`ConsoleController::watchSound`). Quand le son décroche plusieurs fois, la console fait ce que fait **LE SON
-CRAQUE ?** : 512 échantillons, puis 1 024. Un réglage que Voicemeeter refuse n'est pas redemandé, car chaque essai coupe le son. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Les deux protections
-s'éteignent ensemble, dans « Retour de la voix et délais ».
+CRAQUE ?** : 512 échantillons, puis 1 024. Un réglage que Voicemeeter refuse n'est pas redemandé, car chaque essai coupe le son. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Avec le cœur de REKA,
+elle le propose seulement.
 
 ## Hébergement VST
 

@@ -1,5 +1,6 @@
 #include "ConsoleEngine.h"
 
+#include "core/util/Priority.h"
 #include "core/util/ScopedNoDenormals.h"
 
 #include <algorithm>
@@ -118,7 +119,7 @@ void ConsoleEngine::setState (const ConsoleState& s)
 void ConsoleEngine::service()
 {
     forEachRack (*this, [] (Rack& r) { r.service(); });
-    if (protectPlugins && preparedRate > 0.0)
+    if (pluginsProtected() && preparedRate > 0.0)
     {
         if (lead.lacked() > preparedMargin)
             setLearnedMargin (std::max (learned, lead.lacked() / preparedRate));
@@ -146,7 +147,8 @@ void ConsoleEngine::service()
 
 void ConsoleEngine::setPluginsProtected (bool wanted)
 {
-    protectPlugins = wanted;
+    protectPlugins.store (wanted, std::memory_order_relaxed);
+    guardDelay.store (wanted && preparedRate > 0.0 ? dsp::PeakGuard::lookahead (preparedRate) : 0, std::memory_order_relaxed);
     if (! wanted)
         learned = 0.0; // éteindre puis rallumer la protection repart de l'avance la plus courte
     forEachRack (*this, [wanted] (Rack& r) { r.setProtected (wanted); });
@@ -248,7 +250,9 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
         eq.prepare (rate);
     for (auto& guard : guards)
         guard.prepare (rate);
-    guardDelay.store (dsp::PeakGuard::lookahead (rate), std::memory_order_relaxed);
+    guardMix.prepare (rate);
+    guardMix.snap (pluginsProtected() ? 1.0f : 0.0f);
+    guardDelay.store (pluginsProtected() ? dsp::PeakGuard::lookahead (rate) : 0, std::memory_order_relaxed);
     auxGain.prepare (rate);
     pflFade.prepare (rate);
     usbReturnGain.prepare (rate);
@@ -320,6 +324,10 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     const auto patience = patienceFrom (start, n);
     lastBlock.store (n, std::memory_order_relaxed);
     active = params.read();
+    if (pluginsProtected())
+        priority::claimAudioThread();
+    else
+        active.compensate = false; // comme REKA : la latence d'un VST ne retarde que sa voie
 
     for (auto& strip : block.channels)
         for (auto* side : strip)
@@ -714,13 +722,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     for (size_t b = 0; b < correction.size(); ++b)
         correction[b].process (eqs[b], block.channels[b][0], block.channels[b][1], n);
 
-    // Plus rien ne dépasse le maximum, compte tenu du fader que le moteur appliquera au bus.
-    for (size_t b = 0; b < guards.size(); ++b)
-        guards[b].process (block.channels[b][0], block.channels[b][1], n, 1.0f / std::clamp (block.gain[b], 0.25f, 100.0f));
-    float lowest = guardGain.load (std::memory_order_relaxed);
-    for (const auto& guard : guards)
-        lowest = std::min (lowest, guard.currentGain());
-    guardGain.store (lowest, std::memory_order_relaxed);
+    guardBuses (block);
 
     const auto used = (float) ((blockSeconds + secondsSince (start)) * block.sampleRate / n);
     const double played = audioSeconds.load (std::memory_order_relaxed) + n / block.sampleRate;
@@ -731,5 +733,45 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     const float k = std::min (1.0f, (float) n / (0.2f * (float) block.sampleRate));
     load.store (previous + (used - previous) * k, std::memory_order_relaxed);
     leave();
+}
+
+// Plus rien ne dépasse le maximum, compte tenu du fader que le moteur appliquera au bus.
+void ConsoleEngine::guardBuses (const BusBlock& block) noexcept
+{
+    const auto n = (size_t) block.numSamples;
+    const bool wanted = pluginsProtected(), idle = guardMix.value() == 0.0f && ! guardMix.isSmoothing();
+    if (! wanted && idle)
+    {
+        guardHeard = 0;
+        return;
+    }
+    if (wanted && idle && guardHeard == 0)
+        for (auto& guard : guards)
+            guard.reset();
+    // Avant de l'entendre, il faut que le son qu'il retient soit déjà là.
+    guardMix.setTarget (wanted && (! idle || guardHeard >= dsp::PeakGuard::lookahead (preparedRate)) ? 1.0f : 0.0f);
+    guardHeard = std::min (guardHeard + block.numSamples, 1 << 28);
+    const bool passing = guardMix.isSmoothing() || guardMix.value() != 1.0f;
+    for (size_t i = 0; passing && i < n; ++i)
+        faderRamp[i] = guardMix.next();
+
+    float lowest = guardGain.load (std::memory_order_relaxed);
+    for (size_t b = 0; b < guards.size(); ++b)
+    {
+        const auto& io = block.channels[b];
+        if (passing)
+        {
+            std::copy_n (io[0], n, faderBehind.data());
+            std::copy_n (io[1], n, guestScratch.data());
+        }
+        guards[b].process (io[0], io[1], block.numSamples, 1.0f / std::clamp (block.gain[b], 0.25f, 100.0f));
+        for (size_t i = 0; passing && i < n; ++i)
+        {
+            io[0][i] = faderBehind[i] + (io[0][i] - faderBehind[i]) * faderRamp[i];
+            io[1][i] = guestScratch[i] + (io[1][i] - guestScratch[i]) * faderRamp[i];
+        }
+        lowest = std::min (lowest, guards[b].currentGain());
+    }
+    guardGain.store (lowest, std::memory_order_relaxed);
 }
 } // namespace c1202

@@ -442,10 +442,10 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 ### Sous Windows
 1. Cliquez sur les **millisecondes** à côté de A1, A2 ou A3.
 2. Cliquez sur **RETARD AU MINIMUM**. Le son se coupe un instant, c'est normal.
-3. **Ça craque ?** Rien à faire : la console allonge les tampons toute seule, et un message le dit. Pour ne pas attendre, cliquez sur **LE SON CRAQUE ?**
+3. **Ça craque ?** Cliquez sur **LE SON CRAQUE ?** : les tampons s'allongent d'un cran.
 
-La **protection contre les craquements**, dans la même fenêtre, donne aussi de l'avance aux VST : 21 ms au moins par rack qui en contient. L'éteindre
-les rend, au risque de craquements.
+Dans la même fenêtre, **Cœur audio de REKA (VST en direct)** est coché : vos VST n'ajoutent que leur propre retard. Décoché, ils calculent à part, avec
+21 ms d'avance au moins par rack qui en contient.
 
 | Réglage | À savoir |
 |---|---|
@@ -692,9 +692,9 @@ seul : voir [Linux](#mettre-à-jour).
 
 ### Le son craque
 
-La console s'en occupe : un VST en retard ne coupe pas le son, un son trop fort ne sature pas, et les tampons s'allongent tout seuls quand le son
-décroche plusieurs fois. Vérifiez que **Protection contre les craquements** est cochée dans *Réglages > Retour de la voix et délais...* À côté
-s'affichent le nombre de retards rattrapés et le VST le plus lent : c'est lui qu'il faut retirer ou alléger en premier.
+Dans *Réglages > Retour de la voix et délais...*, cliquez sur **LE SON CRAQUE ?** Si ça ne suffit pas, essayez l'autre cœur audio, en décochant **Cœur
+audio de REKA (VST en direct)**. Un VST en retard ne coupe alors plus le son, un son trop fort ne sature plus, et les tampons s'allongent tout seuls. En
+échange, la voix revient un peu plus tard. À côté s'affichent les retards rattrapés et le VST le plus lent : c'est lui qu'il faut alléger en premier.
 
 **Pour savoir d'où ça vient**, dans la même fenêtre, cliquez sur **COPIER LE RAPPORT** juste après un craquement, puis collez-le à qui vous aide. Il donne
 l'heure de chaque accident et le VST en cause. Pour chaque VST, il compte aussi les craquements **nés ici** et ceux **déjà à l'entrée**. Rien n'est envoyé tout seul.

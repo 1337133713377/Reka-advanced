@@ -140,7 +140,7 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     a.studioProject = "/projets/été.c1202studio";
     a.intro = false;
     a.musicPlayer = false;
-    a.soundProtection = false;
+    a.rekaCore = false;
     a.effectMargin = 0.03;
     a.skippedBuild = 12;
     const auto b = AppSettings::fromJson (a.toJson());
@@ -150,12 +150,12 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     CHECK (b.studioProject == a.studioProject);
     CHECK_FALSE (b.intro);
     CHECK_FALSE (b.musicPlayer);
-    CHECK_FALSE (b.soundProtection);
+    CHECK_FALSE (b.rekaCore);
     CHECK (b.effectMargin == doctest::Approx (0.03));
     CHECK (b.skippedBuild == 12);
     CHECK (AppSettings::fromJson ("{}").intro); // réglages d'avant la vidéo
     CHECK (AppSettings::fromJson ("{}").musicPlayer);
-    CHECK (AppSettings::fromJson ("{}").soundProtection);
+    CHECK (AppSettings::fromJson (R"({"soundProtection":true})").rekaCore); // tout le monde y passe à la mise à jour
     CHECK (AppSettings::fromJson ("{{{").mode == MainMode::mixer);
     CHECK (AppSettings::fromJson (R"({"consoleView":true})").mode == MainMode::console); // version précédente
     CHECK (AppSettings::fromJson (R"({"view":"inconnue"})").mode == MainMode::mixer);

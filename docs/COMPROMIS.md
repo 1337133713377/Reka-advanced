@@ -74,10 +74,14 @@ le bloc n'en dure, quand le bloc suivant arrive bien trop tard, ou quand des éc
 À 48 kHz, un bloc de 512 dure 10,7 ms, un bloc de 128, 2,7 ms. Plus il est court, moins un plugin a
 de temps pour calculer.
 
-**Protection contre les craquements** : chaque rack qui contient un plugin ajoute 1 024 échantillons de retard au moins (21 ms), et
+**Le cœur audio de REKA**, en service au départ : les VST d'une voie passent les uns après les autres dans le bloc de Voicemeeter. C'est le plus simple et le
+plus direct, mais un VST qui dépasse la durée du bloc fait décrocher tout le son. Un VST lent à répondre (Pro-L 2 avec un long lookahead : 65 ms) met sa
+voie en retard sur les autres, et un son au-dessus du maximum sature.
+
+**Le cœur de REKA Advanced**, si on décoche celui de REKA : chaque rack qui contient un plugin ajoute 1 024 échantillons de retard au moins (21 ms), et
 davantage si l'un d'eux est souvent en retard, mais sans changer pendant que le son joue : les premiers retards s'entendent donc un peu, et la session
 suivante part avec assez d'avance. Le moteur peut aussi attendre un plugin, un quart du bloc au plus. Une voix qui passe par un VST de sa voie, puis un autre du master, compte donc deux marges. C'est le prix
-d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Elle s'éteint dans « Retour de la voix et délais ». Elle ne peut rien contre un craquement né
+d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Il ne peut rien contre un craquement né
 dans la carte son, son pilote ou un autre logiciel.
 
 **Craquements dans le rapport** : une cassure d'onde nette est repérée, pas une distorsion ni un souffle. Un gate qui s'ouvre d'un coup en est une aussi. Un
@@ -86,7 +90,7 @@ craquement qui naît après la console, dans Voicemeeter ou la carte son, n'y fi
 **Réglages d'un VST** : la sauvegarde automatique les prend quand sa fenêtre se ferme, pas avant. Si l'ordinateur s'éteint d'un coup avec la fenêtre
 ouverte, ce qu'on venait d'y régler est perdu. Enregistrer la scène ou quitter normalement garde tout.
 
-**Au-dessus du maximum**, la console baisse le son un court instant au lieu de le laisser saturer. Pour le faire en douceur, elle retient toujours le son 1,5 ms. Un enregistrement du studio garde le niveau d'avant.
+**Au-dessus du maximum**, le cœur de REKA Advanced baisse le son un court instant au lieu de le laisser saturer. Pour le faire en douceur, il retient toujours le son 1,5 ms. Un enregistrement du studio garde le niveau d'avant.
 
 **Le retour de la voix affiché est un minimum** : délai ajouté à la sortie, tampon du micro, tampon de la
 sortie et latence des effets. En WDM partagé, Windows livre le micro au mieux toutes les 10 ms ; le mode

@@ -1,6 +1,5 @@
 #include "VoicemeeterBackend.h"
 
-#include "core/util/Priority.h"
 #include "core/util/ScopedNoDenormals.h"
 #include "core/util/Utf16.h"
 
@@ -870,7 +869,6 @@ void VoicemeeterBackend::handleAudio (vmr::Long command, void* data) noexcept
     if (command != vmr::bufferIn && command != vmr::bufferOut)
         return;
 
-    priority::claimAudioThread();
     const auto start = Clock::now();
     auto& buffer = *static_cast<vmr::AudioBuffer*> (data);
     const int n = buffer.numSamples;

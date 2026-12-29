@@ -282,12 +282,21 @@ public:
     {
         ahead = static_cast<std::size_t> (lookahead (sampleRate));
         for (auto& d : delayed)
-            d.assign (ahead, 0.0f);
-        needs.assign (ahead + 1, 1.0f);
-        envelope.assign (ahead, 1.0f);
+            d.resize (ahead);
+        needs.resize (ahead + 1);
+        envelope.resize (ahead);
         hold    = std::max (1, static_cast<int> (0.02 * sampleRate)); // couvre une demi-période de 25 Hz
         release = 1.0f - static_cast<float> (std::exp (-1.0 / (0.15 * sampleRate)));
         ceiling.prepare (sampleRate);
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        for (auto& d : delayed)
+            std::fill (d.begin(), d.end(), 0.0f);
+        std::fill (needs.begin(), needs.end(), 1.0f);
+        std::fill (envelope.begin(), envelope.end(), 1.0f);
         ceiling.snap (1.0f);
         level = applied = 1.0f;
         held = calm = 0;

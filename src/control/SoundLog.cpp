@@ -158,7 +158,7 @@ std::string SoundLog::report (ConsoleController& c) const
             text += std::string (" ") + kDrivers[d] + " " + std::to_string (t->buffers[d]);
         text += std::string (", swift ") + (t->swiftInput ? "oui" : "non") + ", exclusif " + (t->exclusiveInput ? "oui" : "non") + "\n";
     }
-    text += std::string ("Protection : ") + (c.isSoundProtected() ? "allumée" : "éteinte") + ", avance " + number (1000.0 * engine.effectLead() / hz) + " ms\n";
+    text += c.isSoundProtected() ? "Cœur audio : REKA Advanced, avance " + number (1000.0 * engine.effectLead() / hz) + " ms\n" : std::string ("Cœur audio : REKA, VST en direct\n");
     text += "Charge : " + number (100.0 * engine.cpuLoad(), 0) + " %. Décrochages : " + std::to_string (status.xruns) + ". Retards de VST : " + std::to_string (engine.lateCount()) + "\n";
     text += "Tour le plus long : " + number (100.0 * engine.worstLoad(), 0) + " % du bloc. Garde-fou : " + number (20.0 * std::log10 (std::max (1.0e-4f, lowestGuard))) + " dB au plus bas\n\nEffets\n";
     bool any = false;

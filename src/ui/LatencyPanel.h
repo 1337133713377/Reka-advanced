@@ -58,7 +58,7 @@ private:
     std::array<juce::Label, kDriverNames.size()> driverLabels;
     juce::ToggleButton swift { utf8 ("Micros WDM au plus court (mode « swift ») : à décocher si le micro craque") };
     juce::ToggleButton exclusive { utf8 ("Micros WDM en mode exclusif : aussi rapide, mais réservés à Voicemeeter") };
-    juce::ToggleButton protection;
+    juce::ToggleButton rekaCore;
     juce::Rectangle<int> outputTitle, inputTitle, bufferTitle;
     bool adjustable = false;
 };

@@ -2,6 +2,9 @@
 
 #include <doctest/doctest.h>
 
+#include <numbers>
+#include <thread>
+
 using namespace c1202;
 using test::EngineHarness;
 using test::FakeEffect;
@@ -604,6 +607,86 @@ TEST_CASE ("plugins : 21 ms d'avance dès le départ, et ce que la machine a dem
     CHECK (next.masterRack().marginSamples() == doctest::Approx (learned * test::kRate));
     next.setLearnedMargin (10.0); // un accident n'alourdit pas toutes les sessions
     CHECK (next.learnedMargin() < 0.05);
+}
+
+TEST_CASE ("cœur de REKA : le VST est calculé dans le bloc reçu, et rien d'autre ne touche au son")
+{
+    struct Vst final : IRackEffect
+    {
+        std::string name() const override { return "Vst"; }
+        void prepare (double, int) override {}
+        bool mayStall() const noexcept override { return true; }
+        int latencySamples() const noexcept override { return 100; }
+        void process (float* const* stereo, int n) noexcept override
+        {
+            thread = std::this_thread::get_id();
+            for (int i = 0; i < n; ++i, at = (at + 1) % 100)
+                for (size_t ch = 0; ch < 2; ++ch)
+                    stereo[ch][i] = std::exchange (delay[ch][at], stereo[ch][i]) * 0.5f;
+        }
+        std::array<std::array<float, 100>, 2> delay {};
+        size_t at = 0;
+        std::thread::id thread;
+    };
+    EngineHarness h;
+    h.engine.setPluginsProtected (false);
+    h.engine.setState (neutral());
+    auto vst = std::make_shared<Vst>();
+    h.engine.channelRack (0, ConsoleEngine::InsertPoint::preFader).setEntries ({ test::entry (vst) });
+    h.settle();
+    h.engine.service();
+    h.settle();
+    CHECK (h.engine.latency().guard == 0);
+    CHECK (h.engine.latency().total() == 100); // la latence du plugin, et c'est tout
+    CHECK (vst->thread == std::this_thread::get_id());
+
+    const auto first = [&] (int strip)
+    {
+        h.clearInputs();
+        h.in[(size_t) strip][0][0] = h.in[(size_t) strip][1][0] = 1.0f;
+        h.runBlock();
+        const auto out = h.out[A1][0];
+        h.clearInputs();
+        h.settle (4);
+        return test::nonZeroPositions (out);
+    };
+    CHECK (first (0) == std::vector<size_t> { 100 });
+    CHECK (first (4) == std::vector<size_t> { 0 }); // les autres voies sortent aussitôt
+
+    // Trop fort : ça passe tel quel, comme dans REKA.
+    h.busGain.fill (1.0f);
+    h.setInput (4, 1.5f, 1.5f);
+    h.settle (4);
+    CHECK (h.last (A1) == doctest::Approx (1.5f));
+    CHECK (h.engine.takeGuardGain() == 1.0f);
+}
+
+TEST_CASE ("passer d'un cœur audio à l'autre pendant que le son joue ne claque pas")
+{
+    EngineHarness h;
+    h.engine.setState (neutral());
+    std::vector<float> played;
+    double t = 0.0;
+    const auto play = [&] (int blocks)
+    {
+        for (int b = 0; b < blocks; ++b)
+        {
+            for (size_t i = 0; i < (size_t) EngineHarness::kBlock; ++i, ++t)
+                h.in[0][0][i] = h.in[0][1][i] = 0.5f * (float) std::sin (2.0 * std::numbers::pi * 440.0 * t / test::kRate);
+            h.runBlock();
+            h.engine.service();
+            played.insert (played.end(), h.out[A1][0].begin(), h.out[A1][0].end());
+        }
+    };
+    play (60);
+    for (const bool wanted : { false, true, false, true })
+    {
+        CAPTURE (wanted);
+        played.clear();
+        h.engine.setPluginsProtected (wanted);
+        play (30);
+        CHECK (test::worstClick (played, 440.0) < 0.01);
+    }
 }
 
 TEST_SUITE_END();
