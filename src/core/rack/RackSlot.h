@@ -37,6 +37,7 @@ public:
 
     // --- Tout thread ---
     float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); } // part de la durée du bloc
+    float longestSeconds() const noexcept { return longest.load (std::memory_order_relaxed); } // plus long calcul d'un bloc
     SlotFault fault() const noexcept { return faultFlag.load(); }
     bool isBypassed() const noexcept { return bypassed.load(); }
     int latencySamples() const noexcept;
@@ -52,7 +53,8 @@ private:
 
     std::shared_ptr<IRackEffect> hosted;
     std::atomic<bool> bypassed { false };
-    std::atomic<float> wetTarget { 1.0f }, cpuLimit { 0.0f }, load { 0.0f };
+    std::atomic<float> wetTarget { 1.0f }, cpuLimit { 0.0f }, load { 0.0f }, longest { 0.0f };
+    int warmUp = 0; // un plugin qui démarre est souvent lent une fois, et une seule : pas de quoi l'accuser
     std::atomic<SlotFault> faultFlag { SlotFault::none };
 
     // Un slot déplacé d'un rack à l'autre est encore, un instant, dans les deux. Pris sans attendre par le son.

@@ -141,6 +141,7 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     a.intro = false;
     a.musicPlayer = false;
     a.soundProtection = false;
+    a.effectMargin = 0.03;
     a.skippedBuild = 12;
     const auto b = AppSettings::fromJson (a.toJson());
     CHECK (b.devices == a.devices);
@@ -150,6 +151,7 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     CHECK_FALSE (b.intro);
     CHECK_FALSE (b.musicPlayer);
     CHECK_FALSE (b.soundProtection);
+    CHECK (b.effectMargin == doctest::Approx (0.03));
     CHECK (b.skippedBuild == 12);
     CHECK (AppSettings::fromJson ("{}").intro); // réglages d'avant la vidéo
     CHECK (AppSettings::fromJson ("{}").musicPlayer);

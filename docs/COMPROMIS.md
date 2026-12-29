@@ -74,7 +74,7 @@ le bloc n'en dure, quand le bloc suivant arrive bien trop tard, ou quand des éc
 À 48 kHz, un bloc de 512 dure 10,7 ms, un bloc de 128, 2,7 ms. Plus il est court, moins un plugin a
 de temps pour calculer.
 
-**Protection contre les craquements** : chaque rack qui contient un plugin ajoute un bloc de retard (512 échantillons au moins, soit 10,7 ms), et
+**Protection contre les craquements** : chaque rack qui contient un plugin ajoute 1 024 échantillons de retard au moins (21 ms), et
 davantage s'il est souvent en retard. Une voix qui passe par un VST de sa voie, puis un autre du master, compte donc deux marges. C'est le prix
 d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Elle s'éteint dans « Retour de la voix et délais ». Elle ne peut rien contre un craquement né
 dans la carte son, son pilote ou un autre logiciel.

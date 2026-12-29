@@ -325,7 +325,7 @@ void EffectList::layOutRows()
 
 void EffectList::paint (juce::Graphics& g)
 {
-    g.setColour (colour::groove);
+    g.setColour (colour::panel (colour::groove));
     g.fillRoundedRectangle (getLocalBounds().toFloat(), 4.0f);
     if (dropLine)
     {

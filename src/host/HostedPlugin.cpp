@@ -30,6 +30,8 @@ bool restoreParameters (juce::AudioPluginInstance& plugin, const juce::MemoryBlo
     }
     return true;
 }
+
+thread_local bool processing = false; // ce thread est en train de faire calculer un plugin
 } // namespace
 
 HostedPlugin::HostedPlugin (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& name) : plugin (std::move (p)), displayName (name.toStdString())
@@ -93,12 +95,15 @@ void HostedPlugin::process (float* const* stereo, int numSamples) noexcept
             block.copyFrom (ch, 0, stereo[ch], numSamples);
 
     midi.clear();
+    processing = true;
     try
     {
         plugin->processBlock (block, midi);
+        processing = false;
     }
     catch (...)
     {
+        processing = false;
         return; // une exception C++ ne doit pas remonter jusqu'au pilote audio
     }
     samplePosition += numSamples;
@@ -139,9 +144,12 @@ void HostedPlugin::audioProcessorChanged (juce::AudioProcessor* p, const ChangeD
 }
 
 // Appelable depuis le thread audio. Les vumètres que certains plugins publient comme des paramètres bougent sans
-// arrêt, mais ne sont pas des réglages.
+// arrêt, mais ne sont pas des réglages. Les prendre pour tels ferait relire l'état du plugin à chaque sauvegarde
+// automatique : pendant ce temps, certains ne calculent plus. Ce qu'un plugin change en calculant n'est jamais un réglage.
 void HostedPlugin::audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float)
 {
+    if (processing)
+        return;
     const auto& parameters = p->getParameters();
     if (! juce::isPositiveAndBelow (index, parameters.size()) || parameters.getUnchecked (index)->isAutomatable())
         changed.store (true);

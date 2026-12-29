@@ -13,7 +13,7 @@ chaque envoi.
 | `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés | ✓ | ✓ |
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic, retard changé sans claquer, saturation évitée sans marche de volume | ✓ | ✓ |
 | `unit.eq` | profils AutoEq, Equalizer APO et REW, refus expliqués, son conforme à la courbe, fondu sans clic, sortie seule corrigée ; recherche, liste gardée, hors ligne, avec un **faux réseau** | ✓ | ✓ |
-| `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio, effet ajouté, déplacé ou retiré sans claquer ; plugin bloqué ou trop lent : ni attente, ni claquement, marge qui s'allonge | ✓ | ✓ |
+| `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio, effet ajouté, déplacé ou retiré sans claquer ; plugin bloqué ou trop lent : ni attente, ni claquement, le son de l'effet se prolonge, marge qui s'allonge et qui est retenue | ✓ | ✓ |
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence, onze gestes sans claquement | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, cartes relues seulement si besoin, décrochages comptés, un seul bloc perdu compris, blocs livrés par paquets, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
@@ -22,6 +22,7 @@ chaque envoi.
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
 | `unit.nowplaying` | lecteur de musique : pause, commandes, pochettes, application fermée ou figée, avec un **faux système** | ✓ | ✓ |
+| `unit.wallpaper` | image de fond : réduction, flou, assombrissement, copie, fichier illisible refusé, réglages abîmés corrigés | ✓ | ✓ |
 | `unit.update` | description des mises à jour, refus de celles qui sont abîmées ou mènent ailleurs | ✓ | ✓ |
 | `packaging.version` | numéro de version plus grand à chaque publication, refus sinon (si Python est installé) | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT ; son de l'ouverture hors de la console | | ✓ |

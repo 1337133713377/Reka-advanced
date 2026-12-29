@@ -344,7 +344,7 @@ void RackView::resized()
 
 void RackView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::section);
+    g.fillAll (colour::panel (colour::section));
     g.setColour (colour::line);
     g.drawVerticalLine (0, 0.0f, (float) getHeight());
 }

@@ -92,7 +92,7 @@ void MainView::ConsoleSurface::resized()
     master->setBounds (area);
 }
 
-void MainView::ConsoleSurface::paint (juce::Graphics& g) { g.fillAll (colour::chassis); }
+void MainView::ConsoleSurface::paint (juce::Graphics& g) { fillBack (g, colour::chassis); }
 
 // --- Barre d'état ---------------------------------------------------------------------------
 MainView::StatusBar::StatusBar (ConsoleController& c) : console (c)
@@ -111,7 +111,7 @@ void MainView::StatusBar::offerUpdate (const juce::String& version)
 
 void MainView::StatusBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::groove);
+    g.fillAll (colour::panel (colour::groove));
     const auto& s = console.status();
     auto area = getLocalBounds().withRight (updateButton.isVisible() ? updateButton.getX() : getWidth()).reduced (10, 0);
 
@@ -144,8 +144,8 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 }
 
 // --- Vue principale -------------------------------------------------------------------------
-MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, NowPlaying& m, const juce::File& djRecordings)
-    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), music (m), theme (themeFromId (s.theme)), mixer (c, h, w, m), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, NowPlaying& m, const juce::File& data, const juce::File& djRecordings)
+    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), music (m), theme (themeFromId (s.theme)), backdrop (s.wallpaper, data), mixer (c, h, w, m), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
       statusBar (c), diagnostic (c),
       studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
       djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::deckB),
@@ -176,6 +176,13 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
         console.setOutputEq ((int) b, settings.outputEq[b].eq);
     console.setSoundProtected (settings.soundProtection);
 
+    backdrop.onChoice = [this] { if (onSettingsChanged) onSettingsChanged(); };
+    backdrop.onChange = [this]
+    {
+        repaint();
+        if (auto* panel = settingsWindow != nullptr ? dynamic_cast<SettingsPanel*> (settingsWindow->getContentComponent()) : nullptr)
+            panel->backdropChanged();
+    };
     sceneButton.onClick     = [this] { showSceneMenu(); };
     settingsButton.onClick  = [this] { showSettingsMenu(); };
     libraryButton.onClick   = [this] { openLibrary(); };
@@ -208,6 +215,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     addChildComponent (diagnostic);
     addChildComponent (toasts);
     setWantsKeyboardFocus (true);
+    setOpaque (true); // l'image ou la couleur de fond couvre tout : inutile de peindre la fenêtre dessous
 
     const bool small = settings.mode == MainMode::console;
     setSize (small ? 1010 : 1640, small ? 780 : 900);
@@ -450,7 +458,11 @@ void MainView::resized()
     mixer.setBounds (0, 0, juce::roundToInt (std::ceil ((float) area.getWidth() / scale)), juce::roundToInt (std::ceil ((float) area.getHeight() / scale)));
 }
 
-void MainView::paint (juce::Graphics& g) { g.fillAll (colour::chassis.darker (0.25f)); }
+void MainView::paint (juce::Graphics& g)
+{
+    if (! backdrop.paint (g, getLocalBounds()))
+        g.fillAll (colour::chassis.darker (0.25f));
+}
 
 bool MainView::keyPressed (const juce::KeyPress& key)
 {
@@ -631,7 +643,7 @@ void MainView::openSettings (std::optional<SettingsPanel::Page> page)
     if (settingsWindow == nullptr)
     {
         const auto& build = updater.build();
-        auto panel = std::make_unique<SettingsPanel> (console, host, settings, "Version " + utf8 (build.build > 0 ? build.describe() : build.version + ", compilée à la main"), [this] (int t) { setTheme (t); });
+        auto panel = std::make_unique<SettingsPanel> (console, host, settings, backdrop, "Version " + utf8 (build.build > 0 ? build.describe() : build.version + ", compilée à la main"), [this] (int t) { setTheme (t); });
         panel->onChange      = [this] { if (onSettingsChanged) onSettingsChanged(); };
         panel->onOpenLibrary = [this] { openLibrary(); };
         panel->onScanStarted = [this] { announceScan = true; };
@@ -649,6 +661,7 @@ void MainView::setTheme (int wanted)
 {
     settings.theme = themes()[(size_t) wanted].id;
     theme.apply (wanted, { this, &rack }); // pendant la vidéo d'ouverture, ou fermé, l'un comme l'autre n'est dans aucune fenêtre
+    backdrop.themeChanged();
     if (onSettingsChanged)
         onSettingsChanged();
 }

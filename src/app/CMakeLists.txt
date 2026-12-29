@@ -17,6 +17,7 @@ target_sources(RekaAdvanced PRIVATE
     Main.cpp
     ../ui/AboutPanel.cpp
     ../ui/AppearancePanel.cpp
+    ../ui/Backdrop.cpp
     ../ui/ChainPanel.cpp
     ../ui/ChannelStrip.cpp
     ../ui/Controls.cpp

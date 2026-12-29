@@ -117,7 +117,12 @@ void ConsoleEngine::setState (const ConsoleState& s)
 
 void ConsoleEngine::service()
 {
-    forEachRack (*this, [] (Rack& r) { r.service(); });
+    forEachRack (*this, [this] (Rack& r)
+    {
+        r.service();
+        if (const int margin = r.marginSamples(); margin > preparedMargin && preparedRate > 0.0)
+            setLearnedMargin (std::max (learned, margin / preparedRate));
+    });
 
     const double rate = wantedRate.exchange (0.0);
     const int block   = wantedBlock.load();
@@ -134,6 +139,8 @@ void ConsoleEngine::service()
 void ConsoleEngine::setPluginsProtected (bool wanted)
 {
     protectPlugins = wanted;
+    if (! wanted)
+        learned = 0.0; // éteindre puis rallumer la protection repart de l'avance la plus courte
     forEachRack (*this, [wanted] (Rack& r) { r.setProtected (wanted); });
 }
 
@@ -176,8 +183,11 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     active        = params.read();
     stripsDone    = false;
 
-    // Avance donnée aux plugins : 10,7 ms au moins. Windows peut réveiller un thread avec plusieurs millisecondes de retard.
-    const int margin = std::max (maxBlock, (int) std::lround (rate * 512.0 / 48000.0));
+    // Avance donnée aux plugins : 21 ms au moins, et toujours 10 ms de plus que le bloc. Avec un seul bloc d'avance, un calcul
+    // un peu long ou un réveil tardif de Windows suffisait à les mettre en retard.
+    const auto samples = [rate] (double seconds) { return (int) std::lround (rate * seconds); };
+    const int margin = std::max ({ samples (1024.0 / 48000.0), maxBlock + samples (512.0 / 48000.0), samples (learned) });
+    preparedMargin = margin;
     const auto allocate = [maxBlock] (std::vector<float>& v) { v.assign ((size_t) maxBlock, 0.0f); };
     for (size_t c = 0; c < channels.size(); ++c)
     {

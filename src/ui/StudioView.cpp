@@ -511,5 +511,5 @@ void StudioView::resized()
     timeline.setBounds (area);
 }
 
-void StudioView::paint (juce::Graphics& g) { g.fillAll (colour::section); }
+void StudioView::paint (juce::Graphics& g) { fillBack (g, colour::section); }
 } // namespace c1202::ui

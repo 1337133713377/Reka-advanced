@@ -92,6 +92,11 @@ inline Role grid         { ThemeRole::grid };
 inline Role shadow { ThemeRole::shadow };
 inline Role scrim  { ThemeRole::scrim };
 
+// Avec une image de fond (voir Backdrop), les panneaux de la fenêtre principale la laissent voir au travers. 1 sans image.
+inline bool hasBackdrop = false;
+inline float panelOpacity = 1.0f;
+inline juce::Colour panel (const Role& role) { return role.withMultipliedAlpha (panelOpacity); }
+
 // Le vert et le rouge du logo RK : les mêmes dans tous les thèmes.
 inline const juce::Colour brandGreen { 0xff3fc46b };
 inline const juce::Colour brandRed   { 0xffee3a3c };
@@ -129,6 +134,13 @@ inline juce::String formatDb (float db, float offBelow = kOffDb)
         return utf8 ("−∞");
     const auto rounded = std::round (db * 10.0f) / 10.0f;
     return (rounded > 0.0f ? "+" : "") + juce::String (rounded + 0.0f, 1);
+}
+
+// Le fond d'une vue, sous ses panneaux : il s'efface devant une image de fond.
+inline void fillBack (juce::Graphics& g, const colour::Role& role)
+{
+    if (! colour::hasBackdrop)
+        g.fillAll (role);
 }
 
 // Logo et nom de l'application. Une seule image, partagée par les vues (juce::SharedResourcePointer).

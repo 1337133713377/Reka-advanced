@@ -55,7 +55,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
         refresh();
     };
 
-    protection.setTooltip (utf8 ("Les plugins calculent à part, avec un bloc d'avance : l'un d'eux peut être en retard sans que ça craque. Et si le son décroche, "
+    protection.setTooltip (utf8 ("Les plugins calculent à part, avec 21 ms d'avance au moins : l'un d'eux peut être en retard sans que ça craque. Et si le son décroche, "
                                  "les tampons s'allongent tout seuls. Éteinte, le retour de la voix gagne quelques millisecondes."));
     protection.onClick = [this]
     {
@@ -187,7 +187,19 @@ void LatencyPanel::refresh()
         show (inputs[i], adjustable && ! used.inputs[i].name.empty());
     const auto rescued = console.engine().lateCount();
     protection.setToggleState (console.isSoundProtected(), juce::dontSendNotification);
-    protection.setButtonText (utf8 ("Protection contre les craquements") + (rescued > 0 ? utf8 ("  ·  retards d'effets rattrapés : ") + juce::String (rescued) : juce::String()));
+    auto protectionText = utf8 ("Protection contre les craquements");
+    if (rescued > 0)
+    {
+        protectionText << utf8 ("  ·  retards rattrapés : ") << juce::String (rescued);
+        ConsoleController::SlotView worst;
+        for (const auto id : allRacks())
+            for (auto& slot : console.slots (id))
+                if (slot.longestMs > worst.longestMs)
+                    worst = slot;
+        if (worst.longestMs > 0.0f)
+            protectionText << utf8 ("  ·  le plus lent : ") << utf8 (worst.name) << ", " << juce::String (worst.longestMs, 0) << " ms";
+    }
+    protection.setButtonText (protectionText);
     for (auto* child : getChildren())
         if (child != &total && child != &breakdown && child != &hint && child != &protection)
             child->setVisible (adjustable);

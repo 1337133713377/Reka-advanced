@@ -77,6 +77,7 @@ add_library(reka_advanced_core STATIC
     src/control/StudioController.cpp
     src/control/ThemeCatalog.cpp
     src/control/UpdateInfo.cpp
+    src/control/Wallpaper.cpp
     src/nowplaying/NowPlaying.cpp
     src/routing/BackendFactory.cpp
     src/routing/RouterMixEngine.cpp

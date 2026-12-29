@@ -218,13 +218,14 @@ suit la chaîne qui joue vraiment (`Rack::liveLatency`), pas celle qui arrive.
 **Un plugin en retard ne retient pas le son** (`RackWorker`). Un plugin peut s'arrêter quelques millisecondes à tout moment : calcul lourd,
 disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur audio.
 
-- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ un bloc, et 10,7 ms au
+- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ 21 ms, et 10,7 ms de plus que le bloc au
   moins.
 - Certaines cartes livrent plusieurs blocs d'un coup, puis plus rien. `PaceWatch::burst` le mesure, et la marge couvre tout le paquet.
-- S'il n'est pas prêt, le signal d'origine prend le relais, au niveau moyen des effets ; l'écart entre les deux se résorbe en 2 ms, sans claquer.
+- S'il n'est pas prêt, `GapFiller` prolonge ce que le rack jouait, en le répétant sur la même phase de l'onde. Le signal d'origine n'a ni le timbre ni
+  le niveau de l'effet : y passer un instant s'entendrait comme un clic. Il ne prend la place, en fondu, qu'après 45 ms.
   Sur un bus d'effets, le retour se tait.
-- Un second retard dans les dix minutes allonge la marge de ce qui a manqué, jusqu'à 4 096 échantillons. Elle repart de zéro quand la taille de
-  bloc change. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
+- Un second retard dans les dix minutes allonge la marge de ce qui a manqué, jusqu'à 4 096 échantillons. Ce qui est appris, 2 048
+  échantillons au plus, est retenu dans `settings.json` (`effectMargin`) pour les autres racks et les sessions suivantes. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
 - Un plugin qui se reconfigure est attendu ; s'il ne rend rien, le signal d'origine, aligné, prend sa place sans claquer.
 - Si les effets d'un rack prennent ensemble plus que la durée du bloc pendant une seconde, le plus lourd est coupé.
 - Autre gain : les racks se partagent les cœurs du processeur au lieu de se suivre sur un seul.
@@ -301,6 +302,10 @@ Une pochette ne dépasse pas 4 Mo. `DemoPlayer` fournit trois morceaux inventés
 cours au moment de dessiner : changer de thème, c'est changer de palette et tout redessiner. Les composants de JUCE, qui gardent leurs
 couleurs, les reçoivent par `setThemeColour` et sont mis à jour par `Theme::apply`, fenêtres cachées comprises. Le choix est dans `settings.json`.
 
+**Image de fond.** `Wallpaper` réduit, floute et teinte l'image, sans rien savoir de l'écran ; `Backdrop` le fait sur un thread de basse priorité,
+une seule fois par réglage ou par taille de fenêtre, puis n'a plus qu'à recopier le résultat. Le moteur audio n'attend jamais ce thread. Les panneaux
+se peignent par `fillBack` et `colour::panel`, qui les rendent un peu transparents quand une image est là.
+
 Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCatalog.cpp`.
 
 ## Fichiers
@@ -309,7 +314,7 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 |---|---|---|
 | scène `*.reka` | tous les réglages, racks et états de plugins ; `*.json` jusqu'à la version 0.0.2, toujours lu | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
-| `settings.json` | périphériques, dossiers à analyser, thème, vue affichée, projet ouvert | non |
+| `settings.json` | périphériques, dossiers à analyser, thème, image de fond, avance apprise des plugins, vue affichée, projet ouvert | non |
 | projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |
 | `studio.json` | projet en cours, enregistré dans les secondes qui suivent une modification | non |
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |
@@ -389,7 +394,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV, vidéo d'ouverture
 │   │   ├── studio/           projet, moteur et export du studio
 │   │   ├── dj/               moteur des platines
-│   │   ├── rack/             IRackEffect, RackSlot, Rack, RackWorker
+│   │   ├── rack/             IRackEffect, RackSlot, Rack, RackWorker, GapFiller
 │   │   └── util/             loi de fader, échanges sans verrou
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato

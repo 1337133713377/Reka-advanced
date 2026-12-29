@@ -250,6 +250,73 @@ TEST_CASE ("un plugin bloqué ne retient pas le son : pas de coupure, pas de cla
     CHECK_FALSE (effect->overlapped);
 }
 
+namespace
+{
+// Un effet dont le son n'a rien à voir avec ce qu'il reçoit, comme un gate ou une voix changée de hauteur.
+struct OtherNote final : IRackEffect
+{
+    std::string name() const override { return "Autre note"; }
+    int latencySamples() const noexcept override { return 0; }
+    void prepare (double, int) override {}
+    bool mayStall() const noexcept override { return true; }
+    void process (float* const* stereo, int n) noexcept override
+    {
+        while (held)
+            std::this_thread::sleep_for (std::chrono::microseconds (200));
+        for (int i = 0; i < n; ++i)
+            stereo[0][i] = stereo[1][i] = 0.3f * (float) std::sin (2.0 * std::numbers::pi * kHz * position++ / test::kRate);
+    }
+    static constexpr double kHz = 187.0;
+    std::atomic<bool> held { false };
+    int position = 0;
+};
+} // namespace
+
+TEST_CASE ("un effet en retard se prolonge lui-même : on n'entend ni clic, ni le signal d'origine")
+{
+    auto effect = std::make_shared<OtherNote>();
+    Player p ({ test::entry (effect) });
+    p.play (200);
+    const size_t from = p.played.size();
+    for (const int length : { 1, 3, 7, 14 }) // jusqu'à 37 ms de trou
+    {
+        effect->held = true;
+        p.play (length + 1, false);
+        effect->held = false;
+        p.rack.waitUntilIdle();
+        p.play (37);
+    }
+    REQUIRE (p.rack.lateCount() >= 3);
+    const std::vector<float> after (p.played.begin() + (std::ptrdiff_t) from, p.played.end());
+    MESSAGE ("pire écart : " << test::worstClick (after, OtherNote::kHz));
+    CHECK (test::worstClick (after, OtherNote::kHz) < 0.004); // l'original à la place : 0,02 à 0,3
+    for (size_t at = 0; at + 480 <= after.size(); at += 480) // ni trou, ni bosse
+        CHECK (*std::max_element (after.begin() + (std::ptrdiff_t) at, after.begin() + (std::ptrdiff_t) at + 480) == doctest::Approx (0.3f).epsilon (0.1));
+}
+
+TEST_CASE ("un trou pendant une montée du son ne crée pas de bosse")
+{
+    constexpr std::int64_t edge = 8000;
+    GapFiller filler;
+    filler.prepare (test::kRate);
+    GapFiller::Ring ring;
+    for (auto& side : ring)
+    {
+        side.assign (16384, 0.0f);
+        for (size_t i = 7200; i < (size_t) edge; ++i) // silence, montée de 5 ms, plein, puis de nouveau une montée
+            side[i] = std::min (1.0f, (float) ((i - 7200) % 560) / 240.0f);
+    }
+    for (std::int64_t at = edge - 700; at <= edge; at += 7)
+    {
+        filler.start (ring, at, 0);
+        for (int i = 0; i < 4000; ++i)
+        {
+            const auto x = filler.next ({ 0.0f, 0.0f });
+            REQUIRE (std::abs (x[0]) <= 1.021f); // sans limite, ça dépasse
+        }
+    }
+}
+
 TEST_CASE ("retards répétés : la marge s'allonge de ce qui manquait, puis plus rien ne dépasse")
 {
     auto effect = std::make_shared<test::SlowEffect> (1.0f);
@@ -309,13 +376,13 @@ TEST_CASE ("retards sans fin, même avec la plus longue marge : l'effet s'arrêt
     CHECK (p.rack.marginSamples() == Rack::kLongestMargin);
 }
 
-TEST_CASE ("bus d'effets : pendant un retard, le retour se tait au lieu de doubler le son direct")
+TEST_CASE ("bus d'effets : pendant un long retard, le retour se tait au lieu de doubler le son direct")
 {
     auto effect = std::make_shared<test::SlowEffect> (1.0f);
     Player p ({ test::entry (effect) }, false);
     p.play (50);
     effect->held = true;
-    p.play (12, false);
+    p.play (40, false); // le prolongement dure moins de 80 ms
     CHECK (p.peak() < 0.001f);
     effect->held = false;
 }

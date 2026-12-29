@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Backdrop.h"
 #include "ChannelStrip.h"
 #include "DiagnosticPanel.h"
 #include "DjView.h"
@@ -31,7 +32,7 @@ namespace c1202::ui
 class MainView final : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
-    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, Updater&, NowPlaying&, const juce::File& djRecordings);
+    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, Updater&, NowPlaying&, const juce::File& data, const juce::File& djRecordings);
     ~MainView() override;
 
     void resized() override;
@@ -112,6 +113,7 @@ private:
     NowPlaying& music;
 
     Theme theme;
+    Backdrop backdrop;
     MixerView mixer;
     ConsoleSurface surface;
     StudioView studioView;

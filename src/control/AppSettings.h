@@ -1,6 +1,7 @@
 // Réglages propres à la machine : ils ne voyagent jamais dans une scène.
 #pragma once
 
+#include "Wallpaper.h"
 #include "core/dsp/ParametricEq.h"
 #include "routing/RouterTypes.h"
 
@@ -23,6 +24,7 @@ struct AppSettings
     std::vector<std::string> pluginFolders; // en plus des dossiers standard de l'OS
     bool scanWholeComputer = false;         // l'analyse demandée parcourt tous les disques, même si des dossiers sont choisis
     std::string theme = "studio";           // voir ThemeCatalog.h
+    Wallpaper wallpaper;                    // image de fond de la fenêtre
     MainMode mode = MainMode::mixer;
     std::string studioProject; // dernier projet ouvert ou enregistré ; vide : jamais enregistré
     bool rackShown = false;    // panneau « Rack détaillé »
@@ -30,6 +32,7 @@ struct AppSettings
     bool intro = true;         // vidéo d'ouverture
     bool musicPlayer = true;   // lecteur du mixeur, sous le logo
     bool soundProtection = true; // contre les craquements (voir ConsoleController::setSoundProtected)
+    double effectMargin = 0.0;   // avance apprise pour les plugins, en secondes (voir ConsoleEngine::learnedMargin)
     int skippedBuild = 0;      // mise à jour ignorée : la suivante sera proposée
 
     std::string toJson() const;

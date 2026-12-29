@@ -4,11 +4,12 @@
 //     [A] [B] [C parallel] [D]   =>   A ─► (B + C) / 2 ─► D
 //
 // Un rack qui contient un plugin travaille sur son propre thread (RackWorker), avec une marge : son résultat n'est
-// attendu qu'un peu plus tard. Un plugin en retard ne retient donc jamais le son. S'il dépasse la marge, le signal
-// d'origine prend le relais, au même niveau et sans claquer, puis la marge s'allonge si cela se répète. La marge
-// compte dans latencySamples() : les autres voies restent alignées.
+// attendu qu'un peu plus tard. Un plugin en retard ne retient donc jamais le son. S'il dépasse la marge, on prolonge ce
+// qu'il jouait (GapFiller), puis la marge s'allonge si cela se répète. La marge compte dans latencySamples() : les autres
+// voies restent alignées.
 #pragma once
 
+#include "GapFiller.h"
 #include "RackSlot.h"
 #include "RackWorker.h"
 #include "core/util/RealtimeSwap.h"
@@ -91,8 +92,9 @@ private:
         bool stalled = false;                   // file pleine : on attend que le thread se soit remis à jour
         int margin = 0, missed = 0;             // missed : échantillons remplacés pendant le retard en cours
         dsp::Smoothed trust;                    // 1 : le rendu des effets ; 0 : le signal de remplacement
-        std::array<float, 2> last {}, lastDry {};
-        std::array<float, 2> step {};           // écart à résorber pour que le relais ne claque pas
+        GapFiller filler;
+        std::array<float, 2> last {}, lastFill {};
+        std::array<float, 2> step {};           // écart à résorber quand un retard en interrompt un autre
         float wetPower = 0.0f, dryPower = 0.0f;
     };
     struct Plan
@@ -115,6 +117,7 @@ private:
     void processPlan (Plan&, float* const* stereo, int numSamples) noexcept;
     void processStages (Plan&, float* const* stereo, int numSamples) noexcept;
     void processExchange (Plan&, float* const* stereo, int numSamples) noexcept;
+    void coverGap (Plan&, float* const* stereo, int numSamples, bool ready, std::int64_t from, std::int64_t done) noexcept;
     void learnFrom (Exchange&) noexcept;
     void noteHopeless() noexcept;
     void processJob (Plan&, int numSamples) noexcept;

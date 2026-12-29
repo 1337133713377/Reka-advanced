@@ -17,6 +17,8 @@ void RackSlot::prepare (double sampleRate, int maxBlockSize)
     overloadedSamples = 0;
     replaced = false;
     load.store (0.0f);
+    longest.store (0.0f);
+    warmUp = (int) sampleRate;
     hosted->prepare (sampleRate, maxBlockSize);
     wet.prepare (sampleRate);
     wet.snap (bypassed.load() ? 0.0f : wetTarget.load());
@@ -118,6 +120,10 @@ void RackSlot::settle (float* const* stereo, int numSamples, bool original) noex
 
 void RackSlot::measure (double seconds, int numSamples) noexcept
 {
+    if (warmUp > 0)
+        warmUp -= numSamples;
+    else if ((float) seconds > longest.load (std::memory_order_relaxed))
+        longest.store ((float) seconds, std::memory_order_relaxed);
     const auto instant  = static_cast<float> (seconds * rate / numSamples);
     const float previous = load.load (std::memory_order_relaxed);
     // Constante de temps d'environ 200 ms, quelle que soit la taille des blocs.

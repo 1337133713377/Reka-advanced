@@ -100,7 +100,7 @@ void MixerColumn::resized()
 
 void MixerColumn::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::strip);
+    g.fillAll (colour::panel (colour::strip));
     g.setColour (colour::line.withAlpha (0.7f));
     for (const int y : separators)
         if (y > 0)
@@ -519,7 +519,7 @@ void BusPanel::resized()
 
 void BusPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::stripAlt);
+    g.fillAll (colour::panel (colour::stripAlt));
     g.setColour (colour::knobMaster);
     g.fillRect (getLocalBounds().removeFromTop (3));
     const auto plate = getLocalBounds().removeFromBottom (kName);

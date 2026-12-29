@@ -184,7 +184,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (look.second ? colour::stripSelected : colour::strip);
+        g.fillAll (colour::panel (look.second ? colour::stripSelected : colour::strip));
         g.setColour (look.first);
         g.fillRect (getLocalBounds().withTrimmedBottom (1).removeFromLeft (7));
         g.setColour (colour::groove);
@@ -264,7 +264,7 @@ void TrackHeaders::resized()
     }
 }
 
-void TrackHeaders::paint (juce::Graphics& g) { g.fillAll (colour::laneBack); }
+void TrackHeaders::paint (juce::Graphics& g) { fillBack (g, colour::laneBack); }
 
 void TrackHeaders::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
 {
@@ -358,7 +358,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (look.second ? colour::stripSelected : colour::strip);
+        g.fillAll (colour::panel (look.second ? colour::stripSelected : colour::strip));
         g.setColour (look.first);
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.fillRect (name.getBounds());
@@ -421,7 +421,7 @@ void TrackMixer::resized()
 
 void TrackMixer::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::groove);
+    fillBack (g, colour::groove);
     if (strips.empty())
     {
         g.setColour (colour::dim);

@@ -58,7 +58,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (colour::strip);
+        g.fillAll (colour::panel (colour::strip));
         g.setColour (tint.get());
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.fillRect (name.getBounds());
@@ -313,7 +313,7 @@ void SideMixer::resized()
 
 void SideMixer::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::groove);
+    fillBack (g, colour::groove);
     g.setColour (console.isPanic() ? colour::ledRed : colour::accent);
     g.fillRect (getLocalBounds().removeFromLeft (2));
 }
