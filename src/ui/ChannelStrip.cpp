@@ -163,8 +163,8 @@ juce::PopupMenu channelInputMenu (ConsoleController& console, int channel)
     if (! spec::isStereoChannel (channel))
     {
         menu.addSeparator();
-        for (const auto& [value, text] : { std::pair { MonoSource::left, "Canal gauche" }, { MonoSource::right, "Canal droit" }, { MonoSource::sum, "Gauche + droite" } })
-            menu.addItem (text, true, ch.monoSource == value, [&console, channel, v = value] { console.edit ([&] (ConsoleState& s) { s.channels[(size_t) channel].monoSource = v; }); });
+        for (const auto& [value, text] : { std::pair { MonoSource::left, "Canal gauche" }, { MonoSource::right, "Canal droit" }, { MonoSource::sum, "Gauche + droite" }, { MonoSource::stereo, "Stéréo, comme dans REKA" } })
+            menu.addItem (utf8 (text), true, ch.monoSource == value, [&console, channel, v = value] { console.edit ([&] (ConsoleState& s) { s.channels[(size_t) channel].monoSource = v; }); });
     }
     return menu;
 }

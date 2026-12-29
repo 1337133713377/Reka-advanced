@@ -49,7 +49,8 @@ exacte, et un fader au plancher donne du silence sans division par zéro.
 
 **Deux cœurs audio**, au choix dans « Retour de la voix et délais » (`ConsoleEngine::setPluginsProtected`). Au départ, **celui de REKA** : chaque plugin
 est calculé dans le bloc que Voicemeeter vient de donner. Rien n'est retenu ni limité à la sortie, la latence d'un plugin ne retarde que sa voie, et la
-priorité du thread de Voicemeeter reste la sienne. La suite décrit l'autre, où les plugins calculent à part.
+priorité du thread de Voicemeeter reste la sienne. Une voie au neutre et en stéréo rend le son de REKA à l'échantillon près (vérifié par `unit.engine`).
+La suite décrit l'autre, où les plugins calculent à part.
 
 **Deux hôtes de plugins** sous Windows. Avec le cœur de REKA, un plugin est tenu par **l'hôte de REKA** (`src/host/reka`, repris de `reka-host`) :
 `NativeEffect` le met dans un slot et lui donne une fenêtre Windows, gardée devant la console. **JUCE** (`HostedPlugin`) prend ceux dont il ne veut pas
@@ -61,6 +62,8 @@ craquements à la latence propre de ses plugins. Le tout est compensé (voir [Ra
 
 Tout au bout, `PeakGuard` empêche un bus de dépasser le maximum, en tenant compte de son fader : au-delà, la carte son couperait le haut des
 ondes, et ça craquerait. Il retient le son 1,5 ms pour voir venir les pointes et baisser en douceur ; sous le maximum, il ne touche à rien.
+Avant lui, et avec les deux cœurs, `ConsoleController::keepOutputsClean` baisse une fois pour toutes le fader d'un bus qui dépasse le maximum. Rien n'est
+calculé sur le son : c'est le fader de la sortie qui bouge.
 À l'entrée des voies et des bus, une valeur impossible (NaN, infini) reçue d'un pilote est remplacée par du silence : elle resterait à jamais
 dans la mémoire des filtres.
 

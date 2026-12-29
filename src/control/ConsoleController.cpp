@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <utility>
 
 namespace c1202
@@ -137,9 +138,61 @@ bool ConsoleController::pump()
     lastStatus = router.status();
     lastLevels = router.readLevels();
     log.watch (*this);
-    if (! lastStatus.isConnected())
-        return false;
+    const bool pulled = lastStatus.isConnected() && syncWithRouter();
+    return keepOutputsClean() || pulled;
+}
 
+bool ConsoleController::keepOutputsClean()
+{
+    constexpr int kEnough     = 3;      // un claquement isolé ne doit pas baisser le son pour toute la soirée
+    constexpr float kMostDb   = 6.0f, kMarginDb = 1.0f, kLowestDb = -24.0f; // par pas ; sous le maximum ; jamais plus bas
+    constexpr auto kForgotten = std::chrono::seconds (10);
+    const auto now = Clock::now();
+    bool changed   = false;
+    for (size_t b = 0; b < overloads.size(); ++b)
+    {
+        const auto heard = audio.takeOverload ((int) b);
+        auto& seen       = overloads[b];
+        auto& bus        = current.buses[b];
+        if (! keepsOutputsClean || heard.clipped == 0 || bus.mute || gainToDb (heard.peak) + bus.gainDb <= 0.0f) // le fader est déjà assez bas
+            continue;
+        if (seen.blocks == 0 || now - seen.since > kForgotten)
+        {
+            seen.blocks = 0;
+            seen.peak   = 0.0f;
+            seen.since  = now;
+        }
+        seen.blocks += (int) std::min (heard.clipped, 1000u);
+        seen.peak = std::max (seen.peak, heard.peak);
+        if (seen.blocks < kEnough)
+            continue;
+        seen.blocks = 0;
+        const float over = gainToDb (seen.peak) + bus.gainDb, wanted = bus.gainDb - std::min (over, kMostDb) - kMarginDb;
+        if (wanted < kLowestDb)
+            continue;
+        bus.gainDb   = wanted;
+        seen.lowered = changed = true;
+        loweredAt    = now;
+        log.add (std::string (kBusNames[b]) + " était trop forte : baissée à " + std::to_string ((int) std::lround (wanted)) + " dB.");
+    }
+    if (changed)
+        apply();
+    return changed;
+}
+
+std::vector<int> ConsoleController::takeLoweredOutputs()
+{
+    std::vector<int> found;
+    if (Clock::now() - loweredAt < std::chrono::seconds (1))
+        return found;
+    for (size_t b = 0; b < overloads.size(); ++b)
+        if (std::exchange (overloads[b].lowered, false))
+            found.push_back ((int) b);
+    return found;
+}
+
+bool ConsoleController::syncWithRouter()
+{
     const auto connection = router.connectionCount();
     if (connection == seenConnections)
         return pullFromRouter (false);

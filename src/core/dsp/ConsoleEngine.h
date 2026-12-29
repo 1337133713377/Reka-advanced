@@ -78,6 +78,8 @@ public:
     struct Output { float peak = 0.0f; std::uint32_t clipped = 0; }; // clipped : blocs où cela arrive
     Output takeOutput (int bus) noexcept { return { outPeaks[(size_t) bus].exchange (0.0f), outClipped[(size_t) bus].exchange (0) }; }
     float takeGuardGain() noexcept { return guardGain.exchange (1.0f); }
+    // Le même bus avant son fader et avant le garde-fou, et les blocs où le fader ne suffisait pas à le tenir sous le maximum.
+    Output takeOverload (int bus) noexcept { return { rawPeaks[(size_t) bus].exchange (0.0f), overloads[(size_t) bus].exchange (0) }; }
 
     // --- Thread audio ------------------------------------------------------------------------
     void processStrips (const StripBlock&) noexcept override;
@@ -105,7 +107,7 @@ private:
     {
         std::array<dsp::Biquad, 2> lowCut, high, mid, low;
         std::array<float, 3> appliedEq {}; // gains (dB) actuellement chargés dans les filtres
-        dsp::Smoothed fromLeft, fromRight; // source d'une voie mono
+        dsp::Smoothed fromLeft, fromRight, bothSides; // source d'une voie mono ; bothSides : à 1, elle garde sa stéréo
         dsp::Smoothed input, auxPre, auxPost, panL, panR, fader, audible, usbMix, lowCutMix, pfl;
         std::array<dsp::Smoothed, kNumFxBuses> fx;
         std::array<dsp::DelayLine, 2> alignPre, alignPost;
@@ -122,6 +124,7 @@ private:
     void welcomeGuests (const StripBlock&) noexcept;
     bool isCalm (const StripBlock&) noexcept;
     void guardBuses (const BusBlock&) noexcept;
+    void watchOverload (const BusBlock&) noexcept;
     void measureBuses (const BusBlock&) noexcept;
     std::chrono::steady_clock::time_point patienceFrom (std::chrono::steady_clock::time_point start, int numSamples) const noexcept;
     template <typename Self, typename Visitor> static void forEachRack (Self& self, Visitor&& visit)
@@ -143,8 +146,8 @@ private:
     std::atomic<float> callbackPeak { 0.0f }, guardGain { 1.0f };
     static constexpr double kMostLearned = 2048.0 / 48000.0; // un gros accident ne doit pas alourdir toutes les sessions à venir
     std::atomic<bool> protectPlugins { true };
-    std::array<std::atomic<float>, kNumBuses> outPeaks {};
-    std::array<std::atomic<std::uint32_t>, kNumBuses> outClipped {};
+    std::array<std::atomic<float>, kNumBuses> outPeaks {}, rawPeaks {};
+    std::array<std::atomic<std::uint32_t>, kNumBuses> outClipped {}, overloads {};
     dsp::Smoothed guardMix; // thread audio : 1, le garde-fou agit ; 0, les bus sortent tels quels
     int guardHeard = 0;     // échantillons qu'il a reçus depuis qu'il est rallumé
     double learned = 0.0;

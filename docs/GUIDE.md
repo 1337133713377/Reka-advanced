@@ -291,6 +291,7 @@ De haut en bas, dans une voie :
 | HIGH, MID, LOW | aigus, médiums, graves, ±10 dB ; pas de MID sur les voies stéréo |
 | A1 à B3 | où va le son |
 | PAN ou BAL | gauche, droite |
+| Bouton de l'entrée (dans la console : clic sur le nom) | l'entrée de Voicemeeter ; pour les voies 1 à 6, un seul côté, les deux mélangés, ou **Stéréo, comme dans REKA** (pour une musique) |
 | MUTE, SOLO | couper la voie ; n'entendre qu'elle |
 | PFL | l'écouter dans le bus casque, même fader baissé |
 | PEAK | s'allume quand ça sature : baissez GAIN |
@@ -693,8 +694,11 @@ seul : voir [Linux](#mettre-à-jour).
 
 ### Le son craque
 
+**« A2 était trop fort et crépitait »** : la console vient de baisser cette sortie pour qu'elle ne dépasse plus le maximum. Montez le volume du casque ou
+des enceintes à la place. Pour entendre plus fort sans ça, baissez plutôt la sortie du VST qui pousse le son.
+
 Dans *Réglages > Retour de la voix et délais...*, cliquez sur **LE SON CRAQUE ?** Si ça ne suffit pas, essayez l'autre cœur audio, en décochant **Cœur
-audio de REKA (VST en direct)**. Un VST en retard ne coupe alors plus le son, un son trop fort ne sature plus, et les tampons s'allongent tout seuls. En
+audio de REKA (VST en direct)**. Un VST en retard ne coupe alors plus le son, et les tampons s'allongent tout seuls. En
 échange, la voix revient un peu plus tard. À côté s'affichent les retards rattrapés et le VST le plus lent : c'est lui qu'il faut alléger en premier.
 
 **Pour savoir d'où ça vient**, dans la même fenêtre, cliquez sur **COPIER LE RAPPORT** juste après un craquement, puis collez-le à qui vous aide. Il donne

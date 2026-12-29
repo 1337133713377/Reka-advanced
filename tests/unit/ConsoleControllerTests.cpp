@@ -861,4 +861,92 @@ TEST_CASE ("rapport du son : ce qui est arrivé, à quel VST, sans rien de perso
     CHECK (log.report (c).find ("ligne 5.") != std::string::npos);
 }
 
+TEST_CASE ("une sortie trop forte est baissée une fois, et y reste")
+{
+    SimulatedBackend backend;
+    Loader loader;
+    ConsoleController c (backend, loader);
+    c.setSoundProtected (false);
+
+    std::array<std::vector<float>, 2 * kNumBuses> sound;
+    std::vector<float> nothing (128);
+    StripBlock strips;
+    strips.numSamples = 128;
+    strips.sampleRate = test::kRate;
+    for (auto& s : strips.channels)
+        s = { nothing.data(), nothing.data() };
+    c.engine().processStrips (strips);
+    c.engine().service();
+    // Un bloc comme en donnerait Voicemeeter : `level` arrive sur A2, avec les faders du moment. Rend ce qui sort d'A2.
+    const auto play = [&] (float level)
+    {
+        BusBlock buses;
+        buses.numSamples = 128;
+        buses.sampleRate = test::kRate;
+        for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+        {
+            buses.gain[b] = dbToGain (c.state().buses[b].gainDb);
+            for (size_t side = 0; side < 2; ++side)
+            {
+                sound[2 * b + side].assign (128, b == A2 ? level : 0.5f);
+                buses.channels[b][side] = sound[2 * b + side].data();
+            }
+        }
+        c.engine().processStrips (strips);
+        c.engine().processBuses (buses);
+        const float out = sound[2 * A2][64] * buses.gain[A2];
+        c.pump();
+        return out;
+    };
+
+    for (int i = 0; i < 20; ++i)
+        play (0.9f);
+    CHECK (c.state().buses[A2].gainDb == 0.0f);
+
+    play (8.0f); // un claquement isolé
+    for (int i = 0; i < 20; ++i)
+        play (0.9f);
+    CHECK (c.state().buses[A2].gainDb == 0.0f);
+
+    const float loud = dbToGain (9.1f); // une musique poussée par un égaliseur
+    for (int i = 0; i < 8; ++i)
+        play (loud);
+    CHECK (play (loud) <= 1.0f);
+    const float lowered = c.state().buses[A2].gainDb;
+    CHECK (lowered < -9.1f);
+    CHECK (lowered > -12.0f);
+    CHECK (backend.params().buses[A2].gainDb == lowered);
+    CHECK (c.state().buses[A1].gainDb == 0.0f);
+
+    // Rien ne bouge plus, fort ou faible : le rapport entre les deux est celui de la musique.
+    for (int i = 0; i < 200; ++i)
+        CHECK (play (i % 2 == 0 ? loud : 0.1f) == doctest::Approx ((i % 2 == 0 ? loud : 0.1f) * dbToGain (lowered)));
+    CHECK (c.state().buses[A2].gainDb == lowered);
+
+    CHECK (c.takeLoweredOutputs().empty()); // encore trop frais : un seul message pour tout le mouvement
+    std::this_thread::sleep_for (std::chrono::milliseconds (1050));
+    CHECK (c.takeLoweredOutputs() == std::vector<int> { A2 });
+    CHECK (c.takeLoweredOutputs().empty());
+    CHECK (c.soundReport().find ("A2 était trop forte") != std::string::npos);
+
+    SUBCASE ("sans ce réglage, rien ne bouge")
+    {
+        c.setKeepsOutputsClean (false);
+        c.edit ([] (ConsoleState& s) { s.buses[A2].gainDb = 0.0f; });
+        for (int i = 0; i < 20; ++i)
+            play (loud);
+        CHECK (c.state().buses[A2].gainDb == 0.0f);
+    }
+    SUBCASE ("remontée à la main, elle ne redescend que si elle crépite")
+    {
+        c.edit ([] (ConsoleState& s) { s.buses[A2].gainDb = -3.0f; });
+        for (int i = 0; i < 20; ++i)
+            play (1.2f);
+        CHECK (c.state().buses[A2].gainDb == -3.0f);
+        for (int i = 0; i < 20; ++i)
+            play (loud);
+        CHECK (c.state().buses[A2].gainDb < -9.1f);
+    }
+}
+
 TEST_SUITE_END();
