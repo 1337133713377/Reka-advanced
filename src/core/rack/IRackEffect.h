@@ -11,6 +11,8 @@ public:
     virtual ~IRackEffect() = default;
 
     virtual std::string name() const = 0;
+    // Qui fait tourner le plugin, pour le journal du son : « REKA » ou « JUCE ». Vide pour un effet interne.
+    virtual const char* host() const noexcept { return ""; }
 
     // Thread de messages, traitement audio suspendu.
     virtual void prepare (double sampleRate, int maxBlockSize) = 0;

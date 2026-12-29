@@ -30,7 +30,7 @@ chaque envoi.
 | `integration.Scanner` | vraie analyse : plugins bon, planteur et figé, seconde passe sans rien rouvrir, annulation, fichiers effacés ou modifiés, catalogue gardé | ✓ | ✓ |
 | `integration.Chains` | `.rpp` réparti sur les voies, VST2 et VST3 ensemble ; `.reka` ouvert puis chargé dans un vrai plugin VST3, réglages retrouvés, plugin absent gardé en place ; scène enregistrée en `.reka` et rouverte, ancienne scène `.json`, dossier interdit | ✓ | ✓ |
 | `integration.NowPlaying` | vrai D-Bus et faux lecteur sous Linux, vrais contrôles média sous Windows : morceau, pochette, commandes | ✓ | ✓ |
-| `integration.PluginHost` | vrais plugins VST3 et VST2, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
+| `integration.PluginHost` | vrais plugins VST3 et VST2, plugin qui plante, plugin figé, état, latence, fenêtre ; sous Windows, les mêmes dans l'hôte de REKA, et leurs réglages passés d'un hôte à l'autre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local, qui se coupe, se tait ou déborde ; mise à jour complète d'un faux programme, fichier abîmé, annulation | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
 

@@ -65,7 +65,8 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     };
 
     rekaCore.setTooltip (utf8 ("Coché : vos VST sont calculés directement dans le son, comme dans REKA. Aucun retard ajouté, aucun traitement autour. "
-                               "Décoché : ils calculent à part avec 21 ms d'avance au moins, les pointes sont retenues, et les tampons s'allongent tout seuls."));
+                               "Décoché : ils calculent à part avec 21 ms d'avance au moins, les pointes sont retenues, et les tampons s'allongent tout seuls. "
+                               "Sous Windows, les VST déjà ouverts ne passent d'un système à l'autre qu'au prochain démarrage."));
     rekaCore.onClick = [this]
     {
         console.setSoundProtected (! rekaCore.getToggleState());

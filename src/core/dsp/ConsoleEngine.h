@@ -74,6 +74,9 @@ public:
     float cpuLoad() const noexcept;
     // Pour le journal du son : plus long tour de la console, en part du bloc ; plus forte baisse du garde-fou depuis l'appel précédent.
     float worstLoad() const noexcept { return callbackPeak.load (std::memory_order_relaxed); }
+    // Ce qui part vers une sortie, fader compris, depuis l'appel précédent. Au-dessus de 1, le haut de l'onde est coupé.
+    struct Output { float peak = 0.0f; std::uint32_t clipped = 0; }; // clipped : blocs où cela arrive
+    Output takeOutput (int bus) noexcept { return { outPeaks[(size_t) bus].exchange (0.0f), outClipped[(size_t) bus].exchange (0) }; }
     float takeGuardGain() noexcept { return guardGain.exchange (1.0f); }
 
     // --- Thread audio ------------------------------------------------------------------------
@@ -119,6 +122,7 @@ private:
     void welcomeGuests (const StripBlock&) noexcept;
     bool isCalm (const StripBlock&) noexcept;
     void guardBuses (const BusBlock&) noexcept;
+    void measureBuses (const BusBlock&) noexcept;
     std::chrono::steady_clock::time_point patienceFrom (std::chrono::steady_clock::time_point start, int numSamples) const noexcept;
     template <typename Self, typename Visitor> static void forEachRack (Self& self, Visitor&& visit)
     {
@@ -139,6 +143,8 @@ private:
     std::atomic<float> callbackPeak { 0.0f }, guardGain { 1.0f };
     static constexpr double kMostLearned = 2048.0 / 48000.0; // un gros accident ne doit pas alourdir toutes les sessions à venir
     std::atomic<bool> protectPlugins { true };
+    std::array<std::atomic<float>, kNumBuses> outPeaks {};
+    std::array<std::atomic<std::uint32_t>, kNumBuses> outClipped {};
     dsp::Smoothed guardMix; // thread audio : 1, le garde-fou agit ; 0, les bus sortent tels quels
     int guardHeard = 0;     // échantillons qu'il a reçus depuis qu'il est rallumé
     double learned = 0.0;

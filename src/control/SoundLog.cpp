@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string_view>
 #include <utility>
 
 namespace c1202
@@ -19,6 +20,7 @@ std::string number (double value, int decimals = 1)
 }
 
 std::string decibels (float peak) { return peak > 1.0e-4f ? number (20.0 * std::log10 (peak)) + " dB" : std::string ("silence"); }
+std::string signedDb (float db) { return db <= kOffDb ? std::string ("coupé") : (db > 0.0f ? "+" : "") + number (db) + " dB"; }
 
 std::string clockText (double seconds)
 {
@@ -92,16 +94,40 @@ void SoundLog::watch (ConsoleController& c)
     const bool look = now() - lastLook >= 1.0;
     if (look)
         lastLook = now();
+    if (look)
+        watchOutputs (c);
     const auto ids = allRacks();
     for (std::size_t i = 0; i < ids.size(); ++i)
     {
         const auto& rack = c.liveRack (ids[i]);
         if (rack.lateCount() != racks[i].lates || (look && ! rack.isEmpty()))
-            watchRack (c, i);
+            watchRack (c, i, look);
     }
 }
 
-void SoundLog::watchRack (ConsoleController& c, std::size_t index)
+void SoundLog::watchOutputs (ConsoleController& c)
+{
+    for (std::size_t b = 0; b < outputs.size(); ++b)
+    {
+        auto& seen       = outputs[b];
+        const auto fresh = c.engine().takeOutput ((int) b);
+        const bool heard = ! c.state().buses[b].mute;
+        seen.peak.push (heard ? fresh.peak : 0.0f);
+        if (! heard)
+            continue;
+        seen.highest = std::max (seen.highest, fresh.peak);
+        seen.clipped += fresh.clipped;
+        if (fresh.clipped > 0)
+            seen.untold = std::max (seen.untold, fresh.peak);
+        if (seen.untold > 0.0f && now() - seen.saidAt >= 10.0)
+        {
+            add (std::string ("SATURATION sur ") + kBusNames[b] + " : " + decibels (std::exchange (seen.untold, 0.0f)) + ", le haut du son est coupé.");
+            seen.saidAt = now();
+        }
+    }
+}
+
+void SoundLog::watchRack (ConsoleController& c, std::size_t index, bool look)
 {
     const auto id    = allRacks()[index];
     const auto& rack = c.liveRack (id);
@@ -120,7 +146,14 @@ void SoundLog::watchRack (ConsoleController& c, std::size_t index)
     if (const int latency = rack.latencySamples() - rack.marginSamples(); std::exchange (seen.latency, latency) != latency)
         add ("Latence des effets, " + placeOf (id) + " : " + std::to_string (latency) + " échantillons.");
     for (const auto& s : views)
+    {
         watchClicks (s.name, s.id, placeOf (id), s.heard.born, s.heard.skipped);
+        if (s.slot == nullptr || ! look)
+            continue;
+        const auto [in, out] = s.slot->takePeaks();
+        slots[s.id].in.push (in);
+        slots[s.id].out.push (out);
+    }
     std::string trouble;
     for (const auto& s : views)
         if (s.effect != nullptr && ! s.problem.empty())
@@ -140,7 +173,9 @@ void SoundLog::watchClicks (const std::string& name, std::uint64_t slot, const s
         add ("CRAQUEMENT né dans " + name + ", " + place + " (" + std::to_string (born - seen.born) + ").");
     if (skipped != seen.skipped)
         add ("BLOC NON RENDU par " + name + ", " + place + " (" + std::to_string (skipped - seen.skipped) + ").");
-    seen = { born, skipped, now() };
+    seen.born    = born;
+    seen.skipped = skipped;
+    seen.saidAt  = now();
 }
 
 std::string SoundLog::report (ConsoleController& c) const
@@ -160,15 +195,36 @@ std::string SoundLog::report (ConsoleController& c) const
     }
     text += c.isSoundProtected() ? "Cœur audio : REKA Advanced, avance " + number (1000.0 * engine.effectLead() / hz) + " ms\n" : std::string ("Cœur audio : REKA, VST en direct\n");
     text += "Charge : " + number (100.0 * engine.cpuLoad(), 0) + " %. Décrochages : " + std::to_string (status.xruns) + ". Retards de VST : " + std::to_string (engine.lateCount()) + "\n";
-    text += "Tour le plus long : " + number (100.0 * engine.worstLoad(), 0) + " % du bloc. Garde-fou : " + number (20.0 * std::log10 (std::max (1.0e-4f, lowestGuard))) + " dB au plus bas\n\nEffets\n";
+    text += "Tour le plus long : " + number (100.0 * engine.worstLoad(), 0) + " % du bloc. Garde-fou : " + number (20.0 * std::log10 (std::max (1.0e-4f, lowestGuard))) + " dB au plus bas\n\nSorties, fader compris (0 dB est le maximum)\n";
+    for (std::size_t b = 0; b < outputs.size(); ++b)
+        if (const auto& o = outputs[b]; o.highest > 1.0e-4f)
+            text += std::string ("  ") + kBusNames[b] + " : " + decibels (o.peak.highest()) + " sur la dernière minute, " + decibels (o.highest) + " au plus fort, " + std::to_string (o.clipped)
+                  + " blocs saturés, fader " + signedDb (c.state().buses[b].gainDb) + (c.state().buses[b].mute ? ", coupée" : "") + "\n";
+    text += "\nVoies\n";
+    for (std::size_t i = 0; i < spec::kNumChannels; ++i)
+    {
+        const auto& v = c.state().channels[i];
+        if (v.strip == kUnassigned || v.mute || c.slots ({ RackId::Kind::channelPre, (int) i }).empty())
+            continue;
+        text += "  " + placeOf ({ RackId::Kind::channelPre, (int) i }) + " : gain " + signedDb (v.gainDb) + ", fader " + signedDb (v.faderDb) + ", vers";
+        for (std::size_t b = 0; b < v.routes.size(); ++b)
+            text += v.routes[b] ? std::string (" ") + kBusNames[b] : "";
+        text += "\n";
+    }
+    text += "\nEffets\n";
     bool any = false;
     for (const auto id : allRacks())
         for (const auto& s : c.slots (id))
             if (s.effect != nullptr && s.effect->mayStall())
             {
                 any = true;
-                text += "  " + placeOf (id) + " : " + s.name + ", " + number (100.0 * s.cpuLoad, 0) + " %, au pire " + number (s.longestMs) + " ms, latence " + std::to_string (s.latencySamples) + "\n";
-                text += "      entrée " + decibels (s.heard.peakIn) + ", sortie " + decibels (s.heard.peakOut) + ", craquements : " + std::to_string (s.heard.born) + " nés ici, "
+                text += "  " + placeOf (id) + " : " + s.name + ", " + number (100.0 * s.cpuLoad, 0) + " %, au pire " + number (s.longestMs) + " ms, latence " + std::to_string (s.latencySamples);
+                if (const std::string_view by = s.effect->host(); ! by.empty())
+                    text += ", hôte " + std::string (by);
+                text += "\n";
+                if (const auto seen = slots.find (s.id); seen != slots.end())
+                    text += "      dernière minute : entrée " + decibels (seen->second.in.highest()) + ", sortie " + decibels (seen->second.out.highest()) + "\n";
+                text += "      depuis le début : entrée " + decibels (s.heard.peakIn) + ", sortie " + decibels (s.heard.peakOut) + ", craquements : " + std::to_string (s.heard.born) + " nés ici, "
                       + std::to_string (s.heard.arriving) + " déjà à l'entrée\n";
             }
     for (const auto id : allRacks())

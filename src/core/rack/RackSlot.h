@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace c1202
@@ -43,6 +44,8 @@ public:
     // Pour le journal du son : craquements nés dans l'effet, ou déjà là à l'entrée ; plus fortes pointes, 1 étant le maximum.
     struct Heard { std::uint32_t born = 0, arriving = 0, skipped = 0; float peakIn = 0.0f, peakOut = 0.0f; };
     Heard heard() const noexcept { return { born.load (std::memory_order_relaxed), arriving.load (std::memory_order_relaxed), skips.load (std::memory_order_relaxed), peakIn.load (std::memory_order_relaxed), peakOut.load (std::memory_order_relaxed) }; }
+    // Plus fortes pointes, à l'entrée et à la sortie, depuis l'appel précédent.
+    std::pair<float, float> takePeaks() noexcept { return { recentIn.exchange (0.0f), recentOut.exchange (0.0f) }; }
     SlotFault fault() const noexcept { return faultFlag.load(); }
     bool isBypassed() const noexcept { return bypassed.load(); }
     int latencySamples() const noexcept;
@@ -71,7 +74,7 @@ private:
     dsp::Smoothed wet;
     dsp::ClickWatch clicks;
     std::atomic<std::uint32_t> born { 0 }, arriving { 0 }, skips { 0 };
-    std::atomic<float> peakIn { 0.0f }, peakOut { 0.0f };
+    std::atomic<float> peakIn { 0.0f }, peakOut { 0.0f }, recentIn { 0.0f }, recentOut { 0.0f };
     dsp::DelayLine dryDelay[2];
     std::vector<float> dry[2];
     dsp::Join join[2];                 // passage d'une source à l'autre

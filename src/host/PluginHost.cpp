@@ -3,7 +3,12 @@
 #include "ChainImport.h"
 #include "HostedPlugin.h"
 #include "PluginFormats.h"
+#include "PluginState.h"
 #include "core/util/Paths.h"
+
+#if JUCE_WINDOWS
+ #include "reka/NativeEffect.h"
+#endif
 
 namespace c1202
 {
@@ -129,6 +134,40 @@ void PluginHost::forgetFolder (const juce::String& folder, const juce::StringArr
     knownChains.save();
 }
 
+// Nul si l'hôte de REKA ne peut pas s'en occuper : JUCE prend alors le relais.
+std::shared_ptr<IRackEffect> PluginHost::loadWithReka ([[maybe_unused]] const juce::PluginDescription& description, [[maybe_unused]] const std::string& state) const
+{
+   #if JUCE_WINDOWS
+    std::vector<std::uint8_t> settings;
+    if (! state.empty())
+    {
+        auto converted = rekaStateOf (state);
+        if (! converted)
+            return nullptr;
+        settings = std::move (*converted);
+    }
+    native::PluginDesc d;
+    d.name = description.name.toStdString();
+    d.path = description.fileOrIdentifier.toStdString();
+    if (description.pluginFormatName == "VST3")
+    {
+        d.format  = "VST3";
+        d.hash    = description.uniqueId;
+        d.oldHash = description.deprecatedUid;
+    }
+    else
+    {
+        d.format = "VST2";
+        d.uid    = std::to_string (description.uniqueId);
+    }
+    const auto encode = [] (const std::vector<std::uint8_t>& s, int uid) { return sceneStateOf ({ reinterpret_cast<const char*> (s.data()), s.size() }, uid); };
+    std::string refusal;
+    return NativeEffect::load (d, settings, encode, refusal);
+   #else
+    return nullptr;
+   #endif
+}
+
 std::shared_ptr<IRackEffect> PluginHost::loadPlugin (SlotState& slot, std::string& error)
 {
     if (! loadingEnabled)
@@ -147,16 +186,20 @@ std::shared_ptr<IRackEffect> PluginHost::loadPlugin (SlotState& slot, std::strin
     // Témoin sur disque : si le plugin fait tomber l'application ici, il sera bloqué au prochain démarrage.
     loadingMarker.getParentDirectory().createDirectory();
     loadingMarker.replaceWithText (description.pluginFormatName + "\n" + description.fileOrIdentifier + "\n");
-    std::shared_ptr<HostedPlugin> effect;
+    std::shared_ptr<IRackEffect> effect;
     juce::String message;
     try
     {
-        if (auto instance = formats.createPluginInstance (description, 48000.0, 512, message))
-        {
-            effect = std::make_shared<HostedPlugin> (std::move (instance), description.name);
-            if (! slot.pluginState.empty())
-                effect->restoreState (slot.pluginState);
-        }
+        if (rekaHost)
+            effect = loadWithReka (description, slot.pluginState);
+        if (effect == nullptr)
+            if (auto instance = formats.createPluginInstance (description, 48000.0, 512, message))
+            {
+                const auto hosted = std::make_shared<HostedPlugin> (std::move (instance), description.name);
+                if (! slot.pluginState.empty())
+                    hosted->restoreState (slot.pluginState);
+                effect = hosted;
+            }
     }
     catch (const std::exception& e)
     {

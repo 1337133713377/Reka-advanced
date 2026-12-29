@@ -20,8 +20,15 @@ public:
     bool isOpen (IRackEffect& effect) const { return windows.contains (&effect); }
 
 private:
-    class Window;
+    struct Opened
+    {
+        virtual ~Opened() = default;
+        virtual void bringForward() = 0;
+        virtual void retitle (const juce::String&) = 0;
+    };
+    class Window;  // plugin tenu par JUCE
+    class Native;  // plugin tenu par l'hôte de REKA
     juce::Component::SafePointer<juce::Component> mainWindow;
-    std::map<IRackEffect*, std::unique_ptr<juce::DocumentWindow>> windows;
+    std::map<IRackEffect*, std::unique_ptr<Opened>> windows;
 };
 } // namespace c1202

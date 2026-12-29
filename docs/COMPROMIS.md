@@ -43,10 +43,10 @@ cette contrainte.
 
 Steinberg ne délivre plus de licence VST2 depuis 2018 et ne distribue plus son SDK. **Le dépôt n'en contient aucun fichier.** Il a sa propre
 description de l'interface, écrite pour REKA Advanced : les nombres et les structures dont un hôte a besoin
-(`src/host/vst2`), comme [REKA](https://github.com/1337133713377/reka) en a déjà une. JUCE s'en sert pour charger les plugins.
+(`src/host/vst2`), comme [REKA](https://github.com/1337133713377/reka) en a déjà une (`src/host/reka/Vst2Abi.h`, avec son hôte). JUCE se sert de la première.
 
 - C'est un choix courant chez les logiciels libres, mais pas une autorisation de Steinberg. Avant une distribution commerciale, faites-le
-  vérifier par un juriste. Pour s'en passer, il suffit de retirer `JUCE_PLUGINHOST_VST` de `src/host/CMakeLists.txt`.
+  vérifier par un juriste. Pour s'en passer, il suffit de retirer `JUCE_PLUGINHOST_VST` de `src/host/CMakeLists.txt` : plus aucun VST2 n'est alors analysé, donc chargé.
 - **64 bits seulement.** Charger un plugin 32 bits demanderait un second programme et un pont entre les deux.
 - **Essayé** avec 214 plugins libres sous Linux : son, réglages enregistrés puis relus, et 16 fenêtres ouvertes. Sous Windows, avec les plugins de test
   de la CI seulement.
@@ -77,6 +77,10 @@ de temps pour calculer.
 **Le cœur audio de REKA**, en service au départ : les VST d'une voie passent les uns après les autres dans le bloc de Voicemeeter. C'est le plus simple et le
 plus direct, mais un VST qui dépasse la durée du bloc fait décrocher tout le son. Un VST lent à répondre (Pro-L 2 avec un long lookahead : 65 ms) met sa
 voie en retard sur les autres, et un son au-dessus du maximum sature.
+
+**Sous Windows, ce cœur vient avec l'hôte de plugins de REKA**, à la place de celui de JUCE. Il est plus simple : il ne redémarre jamais un plugin qui
+tourne, et ne transmet pas à sa fenêtre les valeurs que son calcul renvoie par des paramètres (quelques VU-mètres peuvent rester immobiles).
+Changer de cœur ne change l'hôte que des plugins chargés ensuite : au prochain démarrage pour ceux déjà ouverts.
 
 **Le cœur de REKA Advanced**, si on décoche celui de REKA : chaque rack qui contient un plugin ajoute 1 024 échantillons de retard au moins (21 ms), et
 davantage si l'un d'eux est souvent en retard, mais sans changer pendant que le son joue : les premiers retards s'entendent donc un peu, et la session

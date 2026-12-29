@@ -85,6 +85,7 @@ public:
         int latencySamples = 0;
         RackSlot::Heard heard;         // ce que le journal du son en retient
         IRackEffect* effect = nullptr; // nul si le plugin n'a pas pu être chargé
+        RackSlot* slot = nullptr;      // de même
     };
 
     const RackState& rackState (RackId) const;
