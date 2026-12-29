@@ -367,6 +367,7 @@ TEST_CASE ("un résultat presque prêt est attendu un instant ; un plugin bloqu�
         play (2s);
     CHECK (rack.lateCount() == 0);
 
+    rack.waitUntilIdle();
     effect->held = true;
     play (0ms);
     CHECK (play (50ms) >= 50ms);
