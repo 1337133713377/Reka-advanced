@@ -191,6 +191,7 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     for (size_t b = 0; b < settings.outputEq.size(); ++b)
         console.setOutputEq ((int) b, settings.outputEq[b].eq);
     console.setSoundProtected (! settings.rekaCore);
+    console.setKeepsOutputsClean (settings.cleanOutputs);
 
     backdrop.onChoice = [this] { if (onSettingsChanged) onSettingsChanged(); };
     backdrop.onChange = [this]
@@ -315,6 +316,9 @@ void MainView::showColumns()
 // Le son décroche plusieurs fois de suite : la console y remédie elle-même, et le dit.
 void MainView::watchDropouts()
 {
+    for (const int b : console.takeLoweredOutputs())
+        notify (Toasts::Kind::warning, juce::String (kBusNames[(size_t) b]) + utf8 (" était trop fort et crépitait : baissé à ") + formatDb (console.state().buses[(size_t) b].gainDb)
+                                           + utf8 (" dB. Trop bas maintenant ? Montez le volume du casque ou des enceintes."));
     using Help = ConsoleController::SoundHelp;
     switch (console.watchSound (juce::Time::getMillisecondCounterHiRes() / 1000.0))
     {
@@ -635,6 +639,13 @@ void MainView::showSettingsMenu()
     const bool pdc = console.state().latencyCompensation;
     menu.addItem ("Compensation de latence (PDC)", console.isSoundProtected(), pdc && console.isSoundProtected(), [this, pdc] { console.edit ([&] (ConsoleState& s) { s.latencyCompensation = ! pdc; }); });
     menu.addSeparator();
+    menu.addItem ("Baisser une sortie trop forte", true, settings.cleanOutputs, [this]
+    {
+        settings.cleanOutputs = ! settings.cleanOutputs;
+        console.setKeepsOutputsClean (settings.cleanOutputs);
+        if (onSettingsChanged)
+            onSettingsChanged();
+    });
     menu.addItem ("Diagnostic du moteur audio...", [this] { statusBar.onClick(); });
     menu.addSeparator();
     menu.addItem ("Lecteur de musique, sous le logo", music.isAvailable(), settings.musicPlayer, [this]

@@ -17,6 +17,7 @@ const char* monoSourceName (MonoSource s)
     {
         case MonoSource::right: return "right";
         case MonoSource::sum:   return "sum";
+        case MonoSource::stereo: return "stereo";
         case MonoSource::left:  break;
     }
     return "left";
@@ -275,7 +276,7 @@ LoadResult fromJson (std::string_view text)
             readStrip (j, "strip", c.strip);
             std::string mono;
             read (j, "monoSource", mono);
-            c.monoSource = mono == "right" ? MonoSource::right : mono == "sum" ? MonoSource::sum : MonoSource::left;
+            c.monoSource = mono == "right" ? MonoSource::right : mono == "sum" ? MonoSource::sum : mono == "stereo" ? MonoSource::stereo : MonoSource::left;
             read (j, "usbInput", c.usbInput);
             read (j, "pad", c.pad);
             read (j, "lowCut", c.lowCut);

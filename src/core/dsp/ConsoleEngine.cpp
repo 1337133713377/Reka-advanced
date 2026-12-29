@@ -30,6 +30,15 @@ bool hasActiveSlot (const RackState& rack)
 
 void clear (std::vector<float>& v, int n) noexcept { std::fill_n (v.data(), n, 0.0f); }
 
+float peakOf (const BusBlock& block, size_t bus) noexcept
+{
+    float top = 0.0f;
+    for (const float* side : block.channels[bus])
+        for (int i = 0; i < block.numSamples; ++i)
+            top = std::max (top, std::abs (side[i]));
+    return top;
+}
+
 // Une valeur impossible reçue d'un pilote ou d'un jeu resterait à jamais dans la mémoire des filtres.
 void removeInvalid (float* x, int n) noexcept
 {
@@ -74,7 +83,7 @@ void ConsoleEngine::setState (const ConsoleState& s)
         for (size_t f = 0; f < out.fx.size(); ++f)
             out.fx[f] = dbToGain (in.fxDb[f]);
 
-        if (out.stereo) // balance : n'atténue que le côté opposé
+        if (out.stereo || out.source == MonoSource::stereo) // balance : n'atténue que le côté opposé
         {
             out.panLeft  = std::min (1.0f, 1.0f - in.pan);
             out.panRight = std::min (1.0f, 1.0f + in.pan);
@@ -207,7 +216,7 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     for (size_t c = 0; c < channels.size(); ++c)
     {
         auto& ch = channels[c];
-        for (auto* s : { &ch.fromLeft, &ch.fromRight, &ch.input, &ch.auxPre, &ch.auxPost, &ch.panL, &ch.panR, &ch.fader, &ch.audible, &ch.usbMix, &ch.lowCutMix, &ch.pfl })
+        for (auto* s : { &ch.fromLeft, &ch.fromRight, &ch.bothSides, &ch.input, &ch.auxPre, &ch.auxPost, &ch.panL, &ch.panR, &ch.fader, &ch.audible, &ch.usbMix, &ch.lowCutMix, &ch.pfl })
             s->prepare (rate);
         for (auto& f : ch.fx)
             f.prepare (rate);
@@ -451,7 +460,7 @@ void ConsoleEngine::welcomeGuests (const StripBlock& block) noexcept
                 guestScratch[(size_t) i] = 0.5f * (left[i] + right[i]);
             left = right = guestScratch.data();
         }
-        else if (! p.stereo)
+        else if (! p.stereo && p.source != MonoSource::stereo)
             left = right = p.source == MonoSource::right ? right : left;
         for (auto* guest : guests)
             guest->captureInput ((int) c, left, right, n);
@@ -466,7 +475,7 @@ void ConsoleEngine::welcomeGuests (const StripBlock& block) noexcept
         const bool usb  = (int) d == kUsbDestination;
         const int strip = usb ? active.usbStrip : active.channels[d].strip;
         if (strip != kUnassigned)
-            mix.targets[d] = { block.channels[(size_t) strip], ! usb && ! active.channels[d].stereo };
+            mix.targets[d] = { block.channels[(size_t) strip], ! usb && ! active.channels[d].stereo && active.channels[d].source != MonoSource::stereo };
     }
     for (auto* guest : guests)
         cueWanted = guest->render (mix) || cueWanted;
@@ -484,8 +493,9 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
 
     // --- Étage d'entrée ---
     updateEq (ch, p, n, false);
-    ch.fromLeft.setTarget (p.source == MonoSource::left ? 1.0f : p.source == MonoSource::sum ? 0.5f : 0.0f);
+    ch.fromLeft.setTarget (p.source == MonoSource::left || p.source == MonoSource::stereo ? 1.0f : p.source == MonoSource::sum ? 0.5f : 0.0f);
     ch.fromRight.setTarget (p.source == MonoSource::right ? 1.0f : p.source == MonoSource::sum ? 0.5f : 0.0f);
+    ch.bothSides.setTarget (p.source == MonoSource::stereo ? 1.0f : 0.0f);
     ch.input.setTarget (p.inputGain);
     ch.lowCutMix.setTarget (p.lowCut ? 1.0f : 0.0f);
     ch.usbMix.setTarget (p.usb && usbAvailable ? 1.0f : 0.0f);
@@ -504,8 +514,9 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
         }
         else
         {
-            l = l * ch.fromLeft.next() + r * ch.fromRight.next();
-            r = l;
+            const float mono = l * ch.fromLeft.next() + r * ch.fromRight.next(), both = ch.bothSides.next();
+            r = both == 1.0f ? r : mono + (r - mono) * both;
+            l = mono;
         }
 
         const float gain = ch.input.next(), cut = ch.lowCutMix.next();
@@ -722,6 +733,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     for (size_t b = 0; b < correction.size(); ++b)
         correction[b].process (eqs[b], block.channels[b][0], block.channels[b][1], n);
 
+    watchOverload (block);
     guardBuses (block);
     measureBuses (block);
 
@@ -776,15 +788,23 @@ void ConsoleEngine::guardBuses (const BusBlock& block) noexcept
     guardGain.store (lowest, std::memory_order_relaxed);
 }
 
+void ConsoleEngine::watchOverload (const BusBlock& block) noexcept
+{
+    for (size_t b = 0; b < rawPeaks.size(); ++b)
+    {
+        const float top = peakOf (block, b);
+        if (top > rawPeaks[b].load (std::memory_order_relaxed))
+            rawPeaks[b].store (top, std::memory_order_relaxed);
+        if (top * block.gain[b] > 1.001f)
+            overloads[b].fetch_add (1, std::memory_order_relaxed);
+    }
+}
+
 void ConsoleEngine::measureBuses (const BusBlock& block) noexcept
 {
     for (size_t b = 0; b < outPeaks.size(); ++b)
     {
-        float top = 0.0f;
-        for (const float* side : block.channels[b])
-            for (int i = 0; i < block.numSamples; ++i)
-                top = std::max (top, std::abs (side[i]));
-        top *= block.gain[b];
+        const float top = peakOf (block, b) * block.gain[b];
         if (top > outPeaks[b].load (std::memory_order_relaxed))
             outPeaks[b].store (top, std::memory_order_relaxed);
         if (top > 1.001f)

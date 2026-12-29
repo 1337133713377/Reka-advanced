@@ -20,7 +20,7 @@ ConsoleState busyScene()
     c.eqMidDb = -3.25f;
     c.pan = -0.5f;
     c.faderDb = -7.5f;
-    c.monoSource = MonoSource::sum;
+    c.monoSource = MonoSource::stereo;
     c.fxDb = { -6.0f, kOffDb, 3.0f, kOffDb };
     c.routes = { false, true, false, true, false, false, true, false };
     s.channels[7].usbInput = true;

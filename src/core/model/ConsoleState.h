@@ -64,7 +64,7 @@ struct RackState
 };
 
 // --- Tranches -------------------------------------------------------------------------------
-enum class MonoSource { left, right, sum };
+enum class MonoSource { left, right, sum, stereo }; // stereo : les deux côtés passent tels quels, comme dans REKA
 
 struct ChannelState
 {

@@ -8,6 +8,7 @@
 #include "core/dsp/MultiFx.h"
 #include "routing/IAudioRouterBackend.h"
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -163,12 +164,20 @@ public:
     };
     SoundHelp watchSound (double nowSeconds); // à appeler régulièrement, après pump()
 
+    // Une sortie qui dépasse le maximum crépite : son fader descend juste ce qu'il faut, et y reste. Rien ne remonte tout
+    // seul et rien n'est compressé : le son garde ses nuances. C'est un geste qu'on aurait pu faire à la main.
+    void setKeepsOutputsClean (bool wanted) { keepsOutputsClean = wanted; }
+    bool canKeepOutputsClean() const noexcept { return keepsOutputsClean; }
+    // Les sorties qui viennent d'être baissées, une fois que c'est stable. A..B, vide si rien n'a bougé.
+    std::vector<int> takeLoweredOutputs();
+
     // Correction du casque ou des enceintes, par sortie A1..A5. Propre à la machine, comme les périphériques :
     // changer de scène n'y touche pas.
     const EqSettings& outputEq (int bus) const { return eqs[(size_t) bus]; }
     void setOutputEq (int bus, EqSettings);
 
 private:
+    using Clock = std::chrono::steady_clock;
     struct LiveSlot
     {
         std::uint64_t id = 0;
@@ -188,6 +197,8 @@ private:
     void apply();
     void pushToRouter();
     bool pullFromRouter (bool everything);
+    bool syncWithRouter();
+    bool keepOutputsClean();
 
     IAudioRouterBackend& router;
     IPluginLoader& loader;
@@ -203,6 +214,10 @@ private:
     ConsoleEngine audio; // détruit avant les slots ci-dessus
 
     SoundLog log;
+    struct Overload { int blocks = 0; float peak = 0.0f; Clock::time_point since {}; bool lowered = false; };
+    std::array<Overload, kNumBuses> overloads;
+    Clock::time_point loweredAt {};
+    bool keepsOutputsClean = true;
     RouterParams lastRouter;
     RouterLevels lastLevels;
     RouterStatus lastStatus;

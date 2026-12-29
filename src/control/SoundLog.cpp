@@ -121,7 +121,7 @@ void SoundLog::watchOutputs (ConsoleController& c)
             seen.untold = std::max (seen.untold, fresh.peak);
         if (seen.untold > 0.0f && now() - seen.saidAt >= 10.0)
         {
-            add (std::string ("SATURATION sur ") + kBusNames[b] + " : " + decibels (std::exchange (seen.untold, 0.0f)) + ", le haut du son est coupé.");
+            add (std::string ("SATURATION sur ") + kBusNames[b] + " : " + decibels (std::exchange (seen.untold, 0.0f)) + ", au-dessus du maximum : ça crépite.");
             seen.saidAt = now();
         }
     }
@@ -206,7 +206,7 @@ std::string SoundLog::report (ConsoleController& c) const
         const auto& v = c.state().channels[i];
         if (v.strip == kUnassigned || v.mute || c.slots ({ RackId::Kind::channelPre, (int) i }).empty())
             continue;
-        text += "  " + placeOf ({ RackId::Kind::channelPre, (int) i }) + " : gain " + signedDb (v.gainDb) + ", fader " + signedDb (v.faderDb) + ", vers";
+        text += "  " + placeOf ({ RackId::Kind::channelPre, (int) i }) + " : gain " + signedDb (v.gainDb) + ", fader " + signedDb (v.faderDb) + (v.monoSource == MonoSource::stereo || spec::isStereoChannel ((int) i) ? ", stéréo" : v.monoSource == MonoSource::sum ? ", gauche + droite" : v.monoSource == MonoSource::right ? ", côté droit seul" : ", côté gauche seul") + ", vers";
         for (std::size_t b = 0; b < v.routes.size(); ++b)
             text += v.routes[b] ? std::string (" ") + kBusNames[b] : "";
         text += "\n";

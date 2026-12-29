@@ -48,7 +48,7 @@ juce::PopupMenu destinationMenu (const ConsoleController& console, int current, 
         auto text = destinationName (d);
         if (! usb)
             text << customName (console, d);
-        text << (! open ? utf8 ("   (sans entrée : muette)") : usb || spec::isStereoChannel (d) ? utf8 ("   stéréo") : juce::String ("   mono"));
+        text << (! open ? utf8 ("   (sans entrée : muette)") : usb || spec::isStereoChannel (d) || s.channels[(size_t) d].monoSource == MonoSource::stereo ? utf8 ("   stéréo") : juce::String ("   mono"));
         menu.addItem (text, true, d == current, [choose, d] { choose (d); });
     }
     return menu;

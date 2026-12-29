@@ -76,7 +76,7 @@ de temps pour calculer.
 
 **Le cœur audio de REKA**, en service au départ : les VST d'une voie passent les uns après les autres dans le bloc de Voicemeeter. C'est le plus simple et le
 plus direct, mais un VST qui dépasse la durée du bloc fait décrocher tout le son. Un VST lent à répondre (Pro-L 2 avec un long lookahead : 65 ms) met sa
-voie en retard sur les autres, et un son au-dessus du maximum sature.
+voie en retard sur les autres.
 
 **Sous Windows, ce cœur vient avec l'hôte de plugins de REKA**, à la place de celui de JUCE. Il est plus simple : il ne redémarre jamais un plugin qui
 tourne, et ne transmet pas à sa fenêtre les valeurs que son calcul renvoie par des paramètres (quelques VU-mètres peuvent rester immobiles).
@@ -94,7 +94,15 @@ craquement qui naît après la console, dans Voicemeeter ou la carte son, n'y fi
 **Réglages d'un VST** : la sauvegarde automatique les prend quand sa fenêtre se ferme, pas avant. Si l'ordinateur s'éteint d'un coup avec la fenêtre
 ouverte, ce qu'on venait d'y régler est perdu. Enregistrer la scène ou quitter normalement garde tout.
 
-**Au-dessus du maximum**, le cœur de REKA Advanced baisse le son un court instant au lieu de le laisser saturer. Pour le faire en douceur, il retient toujours le son 1,5 ms. Un enregistrement du studio garde le niveau d'avant.
+**Une sortie trop forte est baissée, pas compressée.** Un égaliseur poussé de 10 dB suffit à dépasser le maximum, et la sortie crépite. La console baisse
+alors le fader de cette sortie juste sous le maximum, et l'y laisse : le son garde ses nuances, mais il est moins fort, à rattraper sur le casque ou les
+enceintes. Le premier dixième de seconde peut encore crépiter. Le fader ne remonte jamais seul et ne descend pas sous −24 dB. *Réglages > Baisser une
+sortie trop forte* l'éteint. Dans le cœur de REKA, rien d'autre ne retient le volume.
+
+**Les voies 1 à 6 sont mono au départ**, avec le côté gauche de leur entrée, comme sur la console d'origine. REKA garde les deux côtés : *Stéréo,
+comme dans REKA*, dans le menu de l'entrée de la voie, fait pareil. Le studio enregistre quand même ces voies en mono.
+
+**Au-dessus du maximum**, le cœur de REKA Advanced baisse aussi le son un court instant au lieu de le laisser saturer. Pour le faire en douceur, il retient toujours le son 1,5 ms. Un enregistrement du studio garde le niveau d'avant.
 
 **Le retour de la voix affiché est un minimum** : délai ajouté à la sortie, tampon du micro, tampon de la
 sortie et latence des effets. En WDM partagé, Windows livre le micro au mieux toutes les 10 ms ; le mode

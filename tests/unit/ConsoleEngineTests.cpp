@@ -454,6 +454,7 @@ TEST_CASE ("aucun geste ne fait claquer le son en cours")
         { "retour d'effet remis", [&] { s.fx[0].routes[A1] = true; } },
         { "prise droite", [&] { s.channels[0].monoSource = MonoSource::right; } },
         { "prise gauche", [&] { s.channels[0].monoSource = MonoSource::left; } },
+        { "prise stéréo", [&] { s.channels[0].monoSource = MonoSource::stereo; } },
         { "plugin lent sur une AUTRE voie", [&] { h.engine.channelRack (1, ConsoleEngine::InsertPoint::preFader).setEntries (slow()); } },
         { "plugin lent sur cette voie, après le fader", [&] { h.engine.channelRack (0, ConsoleEngine::InsertPoint::postFader).setEntries (slow()); } },
         { "plugin lent sur un autre bus d'effets", [&] { h.engine.fxRack (1).setEntries (slow()); } },
@@ -659,6 +660,57 @@ TEST_CASE ("cœur de REKA : le VST est calculé dans le bloc reçu, et rien d'au
     h.settle (4);
     CHECK (h.last (A1) == doctest::Approx (1.5f));
     CHECK (h.engine.takeGuardGain() == 1.0f);
+}
+
+TEST_CASE ("cœur de REKA : une voie au neutre rend le même son que REKA, des deux côtés")
+{
+    struct Vst final : IRackEffect // sa sortie dépend de tout ce qu'il a entendu : le moindre écart se verrait
+    {
+        std::string name() const override { return "Vst"; }
+        void prepare (double, int) override {}
+        bool mayStall() const noexcept override { return true; }
+        int latencySamples() const noexcept override { return 0; }
+        void process (float* const* stereo, int n) noexcept override
+        {
+            for (int i = 0; i < n; ++i)
+                for (size_t ch = 0; ch < 2; ++ch)
+                    stereo[ch][i] = memory[ch] = 0.3f * memory[ch] + 0.8f * stereo[ch][i];
+        }
+        std::array<float, 2> memory {};
+    };
+    for (const int voice : { 1, 6 }) // une voie mono réglée sur « Stéréo », et une voie stéréo
+    {
+        CAPTURE (voice);
+        EngineHarness h;
+        h.engine.setPluginsProtected (false);
+        auto s = neutral();
+        s.channels[(size_t) voice].monoSource = MonoSource::stereo;
+        h.engine.setState (s);
+        h.engine.channelRack (voice, ConsoleEngine::InsertPoint::preFader).setEntries ({ test::entry (std::make_shared<Vst>()) });
+        h.settle();
+        h.engine.service();
+        h.settle();
+
+        auto& in = h.in[(size_t) s.channels[(size_t) voice].strip];
+        Vst reka; // la boucle de REKA : le bloc reçu, donné tel quel au VST
+        double worst = 0.0, t = 0.0;
+        for (int b = 0; b < 60; ++b)
+        {
+            for (size_t i = 0; i < (size_t) EngineHarness::kBlock; ++i, ++t)
+            {
+                in[0][i] = 0.4f * (float) std::sin (0.031 * t);
+                in[1][i] = 0.3f * (float) std::sin (0.077 * t);
+            }
+            auto expected = in;
+            float* sides[2] { expected[0].data(), expected[1].data() };
+            reka.process (sides, EngineHarness::kBlock);
+            h.runBlock();
+            for (size_t side = 0; b >= 10 && side < 2; ++side)
+                for (size_t i = 0; i < expected[side].size(); ++i)
+                    worst = std::max (worst, (double) std::abs (h.out[A1][side][i] - expected[side][i]));
+        }
+        CHECK (worst < 1.0e-6);
+    }
 }
 
 TEST_CASE ("passer d'un cœur audio à l'autre pendant que le son joue ne claque pas")

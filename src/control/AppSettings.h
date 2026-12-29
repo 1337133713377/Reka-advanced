@@ -34,6 +34,7 @@ struct AppSettings
     bool intro = true;         // vidéo d'ouverture
     bool musicPlayer = true;   // lecteur du mixeur, sous le logo
     bool rekaCore = true;      // les VST calculés comme dans REKA ; sinon, à part et avec de l'avance (voir ConsoleController::setSoundProtected)
+    bool cleanOutputs = true;  // une sortie qui sature est baissée (voir ConsoleController::setKeepsOutputsClean)
     double effectMargin = 0.0;   // avance apprise pour les plugins, en secondes (voir ConsoleEngine::learnedMargin)
     int skippedBuild = 0;      // mise à jour ignorée : la suivante sera proposée
 
