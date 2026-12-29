@@ -75,9 +75,13 @@ le bloc n'en dure, quand le bloc suivant arrive bien trop tard, ou quand des éc
 de temps pour calculer.
 
 **Protection contre les craquements** : chaque rack qui contient un plugin ajoute 1 024 échantillons de retard au moins (21 ms), et
-davantage s'il est souvent en retard. Une voix qui passe par un VST de sa voie, puis un autre du master, compte donc deux marges. C'est le prix
+davantage si l'un d'eux est souvent en retard, mais sans changer pendant que le son joue : les premiers retards s'entendent donc un peu, et la session
+suivante part avec assez d'avance. Le moteur peut aussi attendre un plugin, un quart du bloc au plus. Une voix qui passe par un VST de sa voie, puis un autre du master, compte donc deux marges. C'est le prix
 d'un son qui ne coupe pas ; sans VST, rien n'est ajouté. Elle s'éteint dans « Retour de la voix et délais ». Elle ne peut rien contre un craquement né
 dans la carte son, son pilote ou un autre logiciel.
+
+**Réglages d'un VST** : la sauvegarde automatique les prend quand sa fenêtre se ferme, pas avant. Si l'ordinateur s'éteint d'un coup avec la fenêtre
+ouverte, ce qu'on venait d'y régler est perdu. Enregistrer la scène ou quitter normalement garde tout.
 
 **Au-dessus du maximum**, la console baisse le son un court instant au lieu de le laisser saturer. Pour le faire en douceur, elle retient toujours le son 1,5 ms. Un enregistrement du studio garde le niveau d'avant.
 

@@ -191,6 +191,7 @@ Dans sa propre fenêtre, ouverte par une sortie du mixeur, Réglages, le bouton 
   Le pilote est en jaune quand c'est MME, le plus lent.
 - Tampons : RAPIDE 128, ÉQUILIBRÉ 256, SÛR 512, ou un choix par pilote, en échantillons et en millisecondes.
 - **LE SON CRAQUE ?** : un cran de plus à chaque clic, sans « swift », WDM et KS à 512 puis 1024, MME au double. Rien n'est jamais raccourci.
+- **COPIER LE RAPPORT** : le journal du son dans le presse-papiers ; le bouton dit **COPIÉ** deux secondes.
 - **Protection contre les craquements**, allumée au départ : les plugins calculent à part, et les tampons s'allongent tout seuls. Les retards
   d'effets rattrapés sont comptés à côté.
 - En bas, la prochaine chose à essayer, selon ce qui retarde vraiment.

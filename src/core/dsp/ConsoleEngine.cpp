@@ -117,12 +117,9 @@ void ConsoleEngine::setState (const ConsoleState& s)
 
 void ConsoleEngine::service()
 {
-    forEachRack (*this, [this] (Rack& r)
-    {
-        r.service();
-        if (const int margin = r.marginSamples(); margin > preparedMargin && preparedRate > 0.0)
-            setLearnedMargin (std::max (learned, margin / preparedRate));
-    });
+    forEachRack (*this, [] (Rack& r) { r.service(); });
+    if (protectPlugins && preparedRate > 0.0 && lead.wanted() > preparedMargin)
+        setLearnedMargin (std::max (learned, lead.wanted() / preparedRate));
 
     const double rate = wantedRate.exchange (0.0);
     const int block   = wantedBlock.load();
@@ -188,6 +185,9 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     const auto samples = [rate] (double seconds) { return (int) std::lround (rate * seconds); };
     const int margin = std::max ({ samples (1024.0 / 48000.0), maxBlock + samples (512.0 / 48000.0), samples (learned) });
     preparedMargin = margin;
+    lead.prepare (rate, margin);
+    leadNow   = margin;
+    silentFor = 0;
     const auto allocate = [maxBlock] (std::vector<float>& v) { v.assign ((size_t) maxBlock, 0.0f); };
     for (size_t c = 0; c < channels.size(); ++c)
     {
@@ -304,8 +304,8 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     const ScopedNoDenormals noDenormals;
     const auto start = Clock::now();
     const int n = block.numSamples;
+    const auto patience = patienceFrom (start, n);
     lastBlock.store (n, std::memory_order_relaxed);
-    period = block.period;
     active = params.read();
 
     for (auto& strip : block.channels)
@@ -324,11 +324,13 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     if (! guests.empty())
         welcomeGuests (block);
 
+    leadNow = lead.update (n, block.period, isCalm (block));
+
     // Latence la plus longue à chaque étage : toutes les voies s'alignent dessus.
     for (auto* racks : { &preRacks, &postRacks })
         for (auto& rack : *racks)
-            rack.beginBlock (n, block.period);
-    usbRack.beginBlock (n, block.period);
+            rack.beginBlock (n, leadNow, patience);
+    usbRack.beginBlock (n, leadNow, patience);
     int maxPre = 0, maxPost = 0;
     if (active.compensate)
     {
@@ -388,6 +390,25 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     stripsDone   = true;
     blockSeconds = secondsSince (start);
     leave();
+}
+
+// Rien n'entre depuis une seconde, invités compris : ce que gardent les retards est sorti aussi.
+bool ConsoleEngine::isCalm (const StripBlock& block) noexcept
+{
+    constexpr float kInaudible = 3.0e-4f; // -70 dB
+    float peak = 0.0f;
+    for (const auto& strip : block.channels)
+        for (const float* side : strip)
+            for (int i = 0; i < block.numSamples; ++i)
+                peak = std::max (peak, std::abs (side[i]));
+    silentFor = peak > kInaudible ? 0 : std::min (silentFor + block.numSamples, 1 << 28);
+    return silentFor > preparedRate;
+}
+
+// Au plus le quart du bloc dans chaque moitié du tour, calcul compris : le reste est à Voicemeeter.
+std::chrono::steady_clock::time_point ConsoleEngine::patienceFrom (std::chrono::steady_clock::time_point start, int numSamples) const noexcept
+{
+    return start + std::chrono::duration_cast<Clock::duration> (std::chrono::duration<double> (0.25 * numSamples / preparedRate));
 }
 
 void ConsoleEngine::welcomeGuests (const StripBlock& block) noexcept
@@ -574,6 +595,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     const ScopedNoDenormals noDenormals;
     const auto start = Clock::now();
     const int n = block.numSamples;
+    const auto patience = patienceFrom (start, n);
 
     for (auto& bus : block.channels)
         for (auto* side : bus)
@@ -582,7 +604,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     int maxFx = 0;
     for (auto& rack : fxRacks)
     {
-        rack.beginBlock (n, period);
+        rack.beginBlock (n, leadNow, patience);
         if (active.compensate)
             maxFx = std::max (maxFx, rack.liveLatency());
     }
@@ -652,8 +674,13 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     }
 
     // --- Insert master et écoute PFL ---
-    master.beginBlock (n, period);
+    master.beginBlock (n, leadNow, patience);
     master.process (block.channels[(size_t) active.mainBus].data(), n);
+
+    int missed = 0; // plusieurs racks en retard au même moment : un seul accident
+    forEachRack (*this, [&missed] (Rack& r) { missed = std::max (missed, r.takeMissed()); });
+    if (missed > 0)
+        lead.missed (missed);
 
     pflFade.setTarget (cueWanted ? 1.0f : 0.0f);
     if (active.monitorBus != kUnassigned && (cueWanted || pflFade.isSmoothing() || pflFade.value() > 0.0f))

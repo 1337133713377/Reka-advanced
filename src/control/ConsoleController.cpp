@@ -1,6 +1,7 @@
 #include "ConsoleController.h"
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace c1202
@@ -135,6 +136,7 @@ bool ConsoleController::pump()
     audio.service();
     lastStatus = router.status();
     lastLevels = router.readLevels();
+    log.watch (*this);
     if (! lastStatus.isConnected())
         return false;
 
@@ -537,7 +539,12 @@ RackState ConsoleController::captureRack (RackId id, Capture what)
         // Un plugin absent de cette machine garde l'état lu dans la scène d'origine.
         if (rack.slots[i].kind == SlotState::Kind::plugin && instances[i].effect != nullptr
             && (what == Capture::everything || instances[i].effect->stateMayHaveChanged()))
+        {
+            const auto start = std::chrono::steady_clock::now();
             rack.slots[i].pluginState = instances[i].effect->saveState();
+            if (const auto ms = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now() - start).count(); ms >= 5)
+                log.add ("Réglages de " + instances[i].effect->name() + " relus en " + std::to_string (ms) + " ms.");
+        }
     return rack;
 }
 

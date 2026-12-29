@@ -3,6 +3,7 @@
 #pragma once
 
 #include "DropoutWatch.h"
+#include "SoundLog.h"
 #include "core/dsp/ConsoleEngine.h"
 #include "core/dsp/MultiFx.h"
 #include "routing/IAudioRouterBackend.h"
@@ -114,6 +115,8 @@ public:
 
     // --- Mesures ----------------------------------------------------------------------------
     ConsoleEngine& engine() noexcept { return audio; }
+    // Ce qui est arrivé au son depuis l'ouverture, à copier quand il craque.
+    std::string soundReport() { return log.report (*this); }
     IAudioRouterBackend& backend() noexcept { return router; }
     const RouterLevels& levels() const noexcept { return lastLevels; }
     const RouterStatus& status() const noexcept { return lastStatus; }
@@ -197,6 +200,7 @@ private:
 
     ConsoleEngine audio; // détruit avant les slots ci-dessus
 
+    SoundLog log;
     RouterParams lastRouter;
     RouterLevels lastLevels;
     RouterStatus lastStatus;

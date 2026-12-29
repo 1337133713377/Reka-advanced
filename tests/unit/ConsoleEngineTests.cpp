@@ -583,14 +583,15 @@ TEST_CASE ("plugins : 21 ms d'avance dès le départ, et ce que la machine a dem
         for (int i = 0; i < 2; ++i) // un retard peut arriver ; deux, c'est une habitude
         {
             effect->held = true;
-            play (7);
+            play (5);
             effect->held = false;
             h.engine.masterRack().waitUntilIdle();
             play (20);
         }
         learned = h.engine.learnedMargin();
         CHECK (learned * test::kRate > 1024.0);
-        CHECK (learned * test::kRate == doctest::Approx (h.engine.masterRack().marginSamples()));
+        CHECK (learned * test::kRate == doctest::Approx (h.engine.effectLead()));
+        CHECK (h.engine.masterRack().marginSamples() == h.engine.effectLead()); // rien ne joue : appliquée aussitôt
     }
     ConsoleEngine next;
     next.setLearnedMargin (learned);

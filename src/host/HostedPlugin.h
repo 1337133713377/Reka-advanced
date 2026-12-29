@@ -23,13 +23,16 @@ public:
     std::string saveState() override;
     bool restoreState (const std::string& base64);
     bool skippedLast() const noexcept override { return skipped; }
-    bool stateMayHaveChanged() const noexcept override { return changed.load(); }
-    void editorClosed() noexcept { changed.store (true); } // tous les plugins ne signalent pas ce qu'on y a réglé
+    bool stateMayHaveChanged() const noexcept override { return changed && ! editing; }
+    // Ses réglages ne changent que par sa fenêtre. Tant qu'elle est ouverte, on ne lui demande rien : pendant la lecture de
+    // son état, un plugin peut cesser de calculer, et cela s'entend.
+    void editorOpened() noexcept { editing = true; }
+    void editorClosed() noexcept { editing = false; changed = true; }
 
     juce::AudioPluginInstance& instance() noexcept { return *plugin; }
 
 private:
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float) override;
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
     juce::Optional<PositionInfo> getPosition() const override;
 
@@ -38,7 +41,7 @@ private:
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
     std::atomic<int> latency { 0 };
-    std::atomic<bool> changed { true }; // depuis le dernier saveState()
+    bool changed = false, editing = false; // thread de messages ; changed : depuis le dernier saveState()
     juce::int64 samplePosition = 0;
     bool skipped = false; // le dernier process() n'a rien pu faire
     double rate = 48000.0;

@@ -784,3 +784,40 @@ TEST_CASE ("le sélecteur 1-16 de la console suit l'effet interne")
 }
 
 TEST_SUITE_END();
+
+TEST_CASE ("rapport du son : ce qui est arrivé, à quel VST, sans rien de personnel")
+{
+    struct Stalling final : IPluginLoader
+    {
+        std::shared_ptr<IRackEffect> loadPlugin (SlotState&, std::string&) override { return effect; }
+        std::shared_ptr<test::SlowEffect> effect = std::make_shared<test::SlowEffect> (1.0f);
+    } loader;
+    SimulatedBackend backend;
+    ConsoleController c (backend, loader);
+    CHECK (c.soundReport().find ("aucun VST") != std::string::npos);
+    c.addSlot (kMaster, plugin ("Lent"));
+    c.pump();
+    CHECK (c.soundReport().find ("sortie principale : " + loader.effect->name()) != std::string::npos);
+    CHECK (c.soundReport().find ("RETARD") == std::string::npos);
+
+    auto& rack = c.engine().masterRack();
+    rack.prepare (test::kRate, 128);
+    std::vector<float> l (128), r (128);
+    float* stereo[2] { l.data(), r.data() };
+    const auto play = [&] (int blocks) { for (int i = 0; i < blocks; ++i) rack.process (stereo, 128); };
+    loader.effect->held = true;
+    play (6);
+    loader.effect->held = false;
+    rack.waitUntilIdle();
+    play (6);
+    c.pump();
+    const auto report = c.soundReport();
+    CAPTURE (report);
+    CHECK (report.find ("RETARD de VST, sortie principale : " + loader.effect->name()) != std::string::npos);
+
+    SoundLog log;
+    for (size_t i = 0; i < SoundLog::kMost + 5; ++i)
+        log.add ("ligne " + std::to_string (i) + ".");
+    CHECK (log.report (c).find ("ligne 4.") == std::string::npos); // les plus anciennes s'effacent
+    CHECK (log.report (c).find ("ligne 5.") != std::string::npos);
+}

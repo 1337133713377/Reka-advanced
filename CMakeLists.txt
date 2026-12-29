@@ -75,6 +75,7 @@ add_library(reka_advanced_core STATIC
     src/control/LibraryIndex.cpp
     src/control/MediaPool.cpp
     src/control/ShownColumns.cpp
+    src/control/SoundLog.cpp
     src/control/StudioController.cpp
     src/control/ThemeCatalog.cpp
     src/control/ThemeColours.cpp

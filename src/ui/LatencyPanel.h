@@ -50,7 +50,7 @@ private:
     ConsoleController& console;
     const std::function<void()> onDriverChanged;
     juce::Label total, breakdown, hiddenDelays, hint;
-    juce::TextButton minimise { "RETARD AU MINIMUM" }, removeDelays { utf8 ("SUPPRIMER LES DÉLAIS") }, steady { "LE SON CRAQUE ?" };
+    juce::TextButton minimise { "RETARD AU MINIMUM" }, removeDelays { utf8 ("SUPPRIMER LES DÉLAIS") }, steady { "LE SON CRAQUE ?" }, report { "COPIER LE RAPPORT" };
     std::array<Output, kNumHardwareBuses> outputs;
     std::array<Device, kNumHardwareStrips> inputs;
     std::array<juce::TextButton, kPresets.size()> presets;

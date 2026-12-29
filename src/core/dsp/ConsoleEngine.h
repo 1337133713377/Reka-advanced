@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <vector>
 
 namespace c1202
@@ -42,6 +43,8 @@ public:
     // Avance dont les plugins de cette machine ont eu besoin, en secondes. La rendre au démarrage suivant évite de la
     // réapprendre à coups de retards.
     double learnedMargin() const noexcept { return learned; }
+    // Avance demandée en ce moment, en échantillons. Nulle si la protection est éteinte.
+    int effectLead() const noexcept { return protectPlugins ? lead.wanted() : 0; }
     void setLearnedMargin (double seconds) noexcept { learned = std::clamp (seconds, 0.0, kMostLearned); } // avant le démarrage
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
     Rack& fxRack (int bus) { return fxRacks[(size_t) bus]; }
@@ -109,6 +112,8 @@ private:
     void processChannel (size_t index, const ChannelParams&, const StripBlock&, bool usbAvailable, int maxPre, int maxPost) noexcept;
     void updateEq (Channel&, const ChannelParams&, int numSamples, bool force) noexcept;
     void welcomeGuests (const StripBlock&) noexcept;
+    bool isCalm (const StripBlock&) noexcept;
+    std::chrono::steady_clock::time_point patienceFrom (std::chrono::steady_clock::time_point start, int numSamples) const noexcept;
     template <typename Self, typename Visitor> static void forEachRack (Self& self, Visitor&& visit)
     {
         for (auto& r : self.preRacks) visit (r);
@@ -159,7 +164,9 @@ private:
     std::vector<float> guestScratch;
     bool cueWanted = false; // PFL d'une voie, ou écoute demandée par un invité
     double blockSeconds = 0.0;
-    int period = 0; // du bloc en cours
+    EffectLead lead;     // thread audio
+    int leadNow = 0;     // pour tout le bloc en cours
+    int silentFor = 0;   // échantillons depuis la dernière entrée audible
     std::atomic<float> load { 0.0f };
     std::atomic<int> lastBlock { 0 }, guardDelay { 0 };
 };
