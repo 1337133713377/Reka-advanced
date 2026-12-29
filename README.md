@@ -35,7 +35,8 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
   [AutoEq](https://github.com/jaakkopasanen/AutoEq), appliquée à la sortie de votre choix.
 - **Le mélangeur toujours là** : à côté du studio et des platines, il reste affiché avec son bouton
   COUPER TOUT. Changer de vue n'arrête rien de ce qui joue.
-- **Six thèmes** : sombre, clair, néon, bois, nordique ou à fort contraste, appliqués d'un clic à toute l'application.
+- **Six thèmes, et vos couleurs** : sombre, clair, néon, bois, nordique ou à fort contraste, d'un clic ; puis chaque couleur de
+  l'application au choix, voie par voie si vous voulez.
 - **Toujours à jour** : une nouvelle version est signalée en bas à droite, et s'installe d'un clic.
 
 [Installer](#installer) · [Bibliothèque](#trouver-ses-vst) · [Fichiers .reka](#ouvrir-un-fichier-reka) · [Projets REAPER](#ouvrir-un-projet-reaper) · [Thèmes](#thèmes) ·
@@ -99,7 +100,12 @@ leurs réglages, leur ordre et leur bypass.
 
 *Réglages > Apparence et thèmes...* Un clic applique le thème à toute l'application ; il est enregistré et revient à chaque ouverture.
 
-Dans la même page, **Choisir une image...** met votre photo derrière la console, avec plus ou moins de flou. Le son n'en souffre pas : l'image
+*Réglages > Couleurs...* va plus loin : une teinte pour toute l'application, puis la couleur de chaque élément, partout ou dans une
+seule colonne.
+
+![Couleurs](docs/images/couleurs.png)
+
+Dans la page Apparence, **Choisir une image...** met votre photo derrière la console, avec plus ou moins de flou. Le son n'en souffre pas : l'image
 est préparée une seule fois, à l'écart du moteur audio.
 
 ## Studio

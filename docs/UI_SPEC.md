@@ -230,7 +230,7 @@ Pour un projet REAPER, le titre devient « Répartir les VST d'un projet REAPER 
 Une piste sans voie est estompée. Au départ, seuls le master et les pistes qui portent le nom d'une voie sont placés.
 
 ### `SettingsPanel`, « Réglages »
-Quatre pages : Périphériques, Plugins, Apparence, À propos / Licence. Les anciennes entrées du menu Réglages mènent à leur page.
+Cinq pages : Périphériques, Plugins, Apparence, Couleurs, À propos / Licence. Les anciennes entrées du menu Réglages mènent à leur page.
 
 ### Fenêtres à part
 Plugins, bibliothèque, réglages, rack détaché, messages : toujours devant la console, jamais devant les autres logiciels. Le système les déplace, les
@@ -241,8 +241,9 @@ Messages courts en bas à droite, quatre au plus : 5 s, 10 s avec un bouton (« 
 souris est dessus, se ferment d'un clic, et sont lus par les lecteurs d'écran. Une question ou une erreur qui bloque garde sa fenêtre.
 
 ### Voies et bus absents
-Avec Banana, A4, A5 et B3 sont grisés partout. Les voies 4, 5 et USB portent « Interne » à la place de leur
-entrée : elles servent aux platines et au studio.
+Avec Banana, A4, A5 et B3 sont grisés partout. Les colonnes 4, 5 et USB sont cachées dans toutes les vues, et leurs entrées retirées des
+menus. L'une d'elles revient tant qu'elle agit sur le son : une platine ou une piste du studio y joue, ou elle est en SOLO ou en PFL. Elle porte
+alors « Interne » à la place de son entrée. Tout revient dès que Potato s'ouvre (`columnsToShow`).
 
 ### Barre d'état
 Pastille (vert : actif, jaune : connecté sans audio, rouge : absent), moteur et version, fréquence,
@@ -255,7 +256,12 @@ Six palettes, dans `ThemeCatalog.cpp`. Un écran ne nomme jamais une couleur, ma
 
 - le texte principal a un contraste d'au moins 7:1 sur son fond, le texte secondaire d'au moins 4,5:1. `unit.library` le vérifie ;
 - le vert, le jaune et le rouge gardent leur sens ;
-- les couleurs choisies par l'utilisateur (pistes, voies) ne changent pas.
+- les couleurs choisies par l'utilisateur ne changent pas.
+
+### `ColoursPanel`, « Couleurs »
+Une teinte pour toute l'application, puis une soixantaine d'éléments en six groupes : fonds, textes, boutons, commandes, niveaux, platines et studio.
+La liste « dans » passe de toute l'application à une colonne. Un carré montre la couleur et son code, en gras si elle est choisie ; « Défaut »
+n'apparaît que dans ce cas. Un texte choisi qui se lit mal est signalé, jamais corrigé.
 
 ## Raccourcis
 

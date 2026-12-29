@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace c1202
@@ -37,6 +38,11 @@ enum class ThemeRole : int
     lane, laneBack, laneSelected, grid,
     // Ombres et voiles
     shadow, scrim,
+    // Boutons et mesures de la console : chacun a la couleur d'un témoin, tant qu'on ne lui en choisit pas une à lui
+    // (voir followedRole)
+    mute, solo, pfl, route, virtualRoute, meterLow, meterMid, meterHigh,
+    // Étiquettes des huit voies, les mêmes dans tous les thèmes
+    channel1, channel2, channel3, channel4, channel5, channel6, channel7, channel8,
     count
 };
 inline constexpr int kNumThemeRoles = (int) ThemeRole::count;
@@ -55,6 +61,7 @@ struct ThemeInfo
 inline constexpr int kNumThemes = 6;
 const std::array<ThemeInfo, kNumThemes>& themes();
 const Palette& themePalette (int theme);
+std::optional<ThemeRole> followedRole (ThemeRole); // le témoin dont ce rôle prend la couleur
 int themeFromId (std::string_view id); // 0, le thème d'origine, si l'identifiant est inconnu
 
 // Lisibilité d'un texte sur un fond, de 1 à 21, selon le W3C. 4,5 au moins pour un texte courant.

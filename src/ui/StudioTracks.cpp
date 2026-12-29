@@ -43,11 +43,14 @@ juce::PopupMenu recordSourceMenu (const ConsoleController& console, RecordSource
     };
     add (utf8 ("Rien (piste de lecture)"), {});
     menu.addSectionHeader (utf8 ("Voie, avec son gain, son égaliseur et ses VST"));
+    const auto offered = [&] (RecordSource s) { return s == current || ! isInternalStrip (console, console.state().channels[(size_t) s.index].strip); };
     for (int c = 0; c < spec::kNumChannels; ++c)
-        add ("Voie " + channelName (c), { Kind::channel, c });
+        if (offered ({ Kind::channel, c }))
+            add ("Voie " + channelName (c), { Kind::channel, c });
     menu.addSectionHeader (utf8 ("Entrée brute, sans aucun effet"));
     for (int c = 0; c < spec::kNumChannels; ++c)
-        add (utf8 ("Entrée ") + channelName (c), { Kind::input, c });
+        if (offered ({ Kind::input, c }))
+            add (utf8 ("Entrée ") + channelName (c), { Kind::input, c });
     menu.addSectionHeader (utf8 ("Mélange de la console"));
     for (int b = 0; b < kNumBuses; ++b)
         add (busName (console, b), { Kind::bus, b }, console.status().layout.buses[(size_t) b]);
@@ -114,7 +117,7 @@ public:
 
     Header (TrackHeaders& o, std::uint64_t track)
         : id (track), owner (o),
-          mute ("M", "Couper la piste", colour::ledRed), solo ("S", "Solo : seules les pistes en solo s'entendent", colour::ledYellow),
+          mute ("M", "Couper la piste", colour::mute), solo ("S", "Solo : seules les pistes en solo s'entendent", colour::solo),
           arm ("R", utf8 ("Armer : la piste enregistrera son entrée"), colour::ledRed), curve ("AUTO", "Montrer la courbe de volume", colour::accent),
           volume ("VOL", "Volume de la piste", ValueControl::fader(), colour::accent)
     {
@@ -282,7 +285,7 @@ public:
         : id (track), owner (o),
           high ("AIGU", "Aigu 12 kHz", eqRange(), colour::knobEq), mid (utf8 ("MÉD"), utf8 ("Médium 1 kHz"), eqRange(), colour::knobEq), low ("GRAVE", "Grave 80 Hz", eqRange(), colour::knobEq),
           pan ("PAN", "Panoramique", ValueControl::pan(), colour::knobPan),
-          mute ("M", "Couper la piste", colour::ledRed), solo ("S", "Solo", colour::ledYellow), fader ("Volume de la piste")
+          mute ("M", "Couper la piste", colour::mute), solo ("S", "Solo", colour::solo), fader ("Volume de la piste")
     {
         const auto knob = [this] (LabelledKnob& k, const char* what, float StudioTrack::* field)
         {
@@ -424,7 +427,7 @@ void TrackMixer::paint (juce::Graphics& g)
     fillBack (g, colour::groove);
     if (strips.empty())
     {
-        g.setColour (colour::dim);
+        g.setColour (colour::readable (colour::groove, colour::dim));
         g.setFont (font (13.0f));
         g.drawText (utf8 ("Le mixage de vos pistes apparaîtra ici"), getLocalBounds(), juce::Justification::centred);
     }

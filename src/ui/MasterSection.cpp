@@ -28,8 +28,8 @@ MasterSection::MasterSection (ConsoleController& c)
     : BoundPanel (c),
       phantom ("+48V", utf8 ("Témoin +48 V : à commuter sur votre interface audio, aucun pilote ne permet de le faire d'ici"), colour::ledRed),
       fxOn ("ON", "Effet en service", colour::ledGreen),
-      mainMute ("MUTE", "Couper L MIX R", colour::ledRed),
-      usbMute ("MUTE", "Couper le retour USB / 2-TRACK", colour::ledRed),
+      mainMute ("MUTE", "Couper L MIX R", colour::mute),
+      usbMute ("MUTE", "Couper le retour USB / 2-TRACK", colour::mute),
       program (utf8 ("1 – 16"), utf8 ("Programme d'effet"), programRange(), colour::knobMaster),
       parameter ("PARAMETER", "PARAMETER", ValueControl::percent(), colour::knobMaster),
       auxSend ("AUX SEND", "AUX SEND", ValueControl::send (0.0f), colour::knobAux),
@@ -40,6 +40,7 @@ MasterSection::MasterSection (ConsoleController& c)
       usbLevel ("LEVEL", "Retour USB / 2-TRACK", ValueControl::fader(), colour::knobMaster),
       mainFader ("L MIX R", colour::masterCap)
 {
+    colour::setPlace (*this, kMasterColumn);
     bind (phantom, [] (auto& s) -> auto& { return s.master.phantom48V; });
     bind (fxOn, [] (auto& s) -> auto& { return s.fx[0].on; });
     bind (auxSend, [] (auto& s) -> auto& { return s.master.auxSendDb; });
@@ -135,7 +136,7 @@ void MasterSection::resized()
     fxToMix.setBounds (bottom);
 
     area.removeFromTop (6);
-    usbBox = area.removeFromTop (100);
+    usbBox = area.removeFromTop (usbShown ? 100 : 0);
     auto usb = usbBox.reduced (6).withTrimmedTop (14);
     auto usbRow = usb.removeFromTop (66);
     usbLevel.setBounds (usbRow.removeFromLeft (usbRow.getWidth() / 2));
@@ -159,12 +160,24 @@ void MasterSection::resized()
     mainFader.setBounds (right.withSizeKeepingCentre (80, right.getHeight()));
 }
 
+void MasterSection::showUsb (bool shown)
+{
+    if (std::exchange (usbShown, shown) == shown)
+        return;
+    usbLevel.setVisible (shown);
+    usbMute.setVisible (shown);
+    resized();
+    repaint();
+}
+
 void MasterSection::paint (juce::Graphics& g)
 {
+    colour::enterPlace (*this);
     g.fillAll (colour::panel (colour::chassis));
     drawBox (g, fxBox, "DIGITAL EFFECTS");
     drawBox (g, returnBox, "SENDS / RETURNS");
-    drawBox (g, usbBox, "USB / 2-TRACK IN");
+    if (usbShown)
+        drawBox (g, usbBox, "USB / 2-TRACK IN");
     drawBox (g, monitorBox, "PHONES / CTRL ROOM");
 
     g.setColour (colour::silkscreen);

@@ -16,6 +16,8 @@ public:
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override { colour::leavePlace(); }
+    void showUsb (bool); // sans cette entrée, sa boîte disparaît
 
     std::function<void (RackId)> onOpenRack;
 
@@ -25,6 +27,7 @@ private:
 
     juce::SharedResourcePointer<Brand> brand;
     juce::Rectangle<int> fxBox, returnBox, usbBox, monitorBox;
+    bool usbShown = true;
 
     LedButton phantom;
     Led power { "POWER", colour::ledGreen }, signal { "SIGNAL", colour::ledGreen };

@@ -59,6 +59,7 @@ private:
         std::vector<std::unique_ptr<ChannelStrip>> strips;
         std::unique_ptr<MasterSection> master;
         void addAll();
+        bool showColumns (const ShownColumns&); // vrai si sa taille a changé
         void resized() override;
         void paint (juce::Graphics&) override;
     };
@@ -87,6 +88,8 @@ private:
     void loadChain (const juce::String& name, std::vector<RackChain>, bool replace);
     void addPlugin (SlotState, juce::Component& anchor);
     void setTheme (int);
+    void applyColours(); // après un choix de couleur
+    void showColumns();  // celles que ce moteur a
     void setDropping (bool);
     // Là où l'utilisateur regarde : la bibliothèque si elle est devant, sinon ici.
     void notify (Toasts::Kind, const juce::String& text, const juce::String& action = {}, std::function<void()> onAction = {});

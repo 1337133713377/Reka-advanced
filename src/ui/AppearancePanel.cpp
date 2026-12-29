@@ -216,7 +216,7 @@ public:
         {
             g.setColour (colour::groove);
             g.fillPath (outline);
-            g.setColour (colour::dim);
+            g.setColour (colour::readable (colour::groove, colour::dim));
             g.setFont (font (12.5f));
             g.drawText (utf8 ("Fond du thème"), preview, juce::Justification::centred);
         }
@@ -284,6 +284,6 @@ void AppearancePanel::paint (juce::Graphics& g)
     g.drawText (utf8 ("Thème"), area.removeFromTop (20), juce::Justification::centredLeft);
     g.setColour (colour::dim);
     g.setFont (font (12.5f));
-    g.drawText (utf8 ("Un clic l'applique à toute l'application. Votre choix est enregistré et revient à chaque ouverture."), area.removeFromTop (18), juce::Justification::centredLeft);
+    g.drawText (utf8 ("Un clic l'applique à toute l'application. Pour choisir vos propres couleurs, ouvrez la page Couleurs."), area.removeFromTop (18), juce::Justification::centredLeft);
 }
 } // namespace c1202::ui

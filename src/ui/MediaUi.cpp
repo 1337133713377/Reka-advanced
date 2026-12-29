@@ -2,7 +2,7 @@
 
 namespace c1202::ui
 {
-juce::Colour channelTint (int channel) { return juce::Colour::fromHSV (std::fmod (0.55f + 0.38f * (float) channel, 1.0f), 0.42f, 0.78f, 1.0f); }
+const colour::Role& channelTint (int channel) { return colour::channels[(size_t) channel]; }
 const colour::Role& deckColour (int deck) { return deck == 0 ? colour::deckA : colour::deckB; }
 juce::Colour trackColour (int index) { return juce::Colour::fromHSV (std::fmod (0.56f + 0.382f * (float) index, 1.0f), 0.55f, 0.82f, 1.0f); }
 
@@ -19,8 +19,6 @@ juce::String formatTime (double seconds, int decimals)
 }
 
 juce::String formatBpm (double bpm) { return bpm > 0.0 ? juce::String (bpm, 1) : juce::String ("---"); }
-
-bool isInternalStrip (const ConsoleController& console, int strip) { return strip != kUnassigned && ! console.status().layout.strips[(size_t) strip]; }
 
 juce::String internalStripNote (const ConsoleController& console)
 {
@@ -126,7 +124,7 @@ void IconButton::paintButton (juce::Graphics& g, bool over, bool down)
     const float s  = std::min (box.getWidth(), box.getHeight()) * 0.46f;
     const auto a   = juce::Rectangle<float> (s, s).withCentre (box.getCentre());
     const float x = a.getX(), y = a.getY(), r = a.getRight(), b = a.getBottom(), cx = a.getCentreX(), cy = a.getCentreY(), pen = std::max (1.4f, s * 0.13f);
-    g.setColour ((on ? colour::ink : icon == Icon::record ? colour::errorText : colour::silkscreen).withMultipliedAlpha (isEnabled() ? 1.0f : 0.35f));
+    g.setColour ((on ? colour::readable (tint.get(), colour::ink) : colour::readable (colour::button, icon == Icon::record ? colour::errorText : colour::silkscreen)).withMultipliedAlpha (isEnabled() ? 1.0f : 0.35f));
 
     juce::Path p;
     const auto stroke = [&] { g.strokePath (p, juce::PathStrokeType (pen, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); };

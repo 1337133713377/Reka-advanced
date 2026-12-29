@@ -14,9 +14,28 @@ Roles& roles()
 }
 
 constexpr const char* kRoleProperty = "theme-"; // suivi du numéro de la couleur de JUCE
+const juce::Identifier kPlaceProperty { "colour-place" };
 
-void refreshColours (juce::Component& component)
+// Les couleurs en service, partout puis dans chaque colonne de la console.
+std::array<Palette, (size_t) kNumColourPlaces + 1>& palettes()
 {
+    static std::array<Palette, (size_t) kNumColourPlaces + 1> all = [] { std::array<Palette, (size_t) kNumColourPlaces + 1> p; p.fill (themePalette (0)); return p; }();
+    return all;
+}
+juce::Colour colourAt (ThemeRole role, int place) { return juce::Colour (0xff000000 | colourOf (palettes()[(size_t) (place + 1)], role)); }
+
+int placeOf (const juce::Component* component)
+{
+    for (; component != nullptr; component = component->getParentComponent())
+        if (const auto* place = component->getProperties().getVarPointer (kPlaceProperty))
+            return (int) *place;
+    return kWholeApp;
+}
+
+void refreshColours (juce::Component& component, int place)
+{
+    if (const auto* own = component.getProperties().getVarPointer (kPlaceProperty))
+        place = (int) *own;
     // Les couleurs à remettre sont lues d'abord : setColour() modifie cette même liste de propriétés.
     std::vector<std::pair<int, int>> bound;
     const auto& properties = component.getProperties();
@@ -24,14 +43,14 @@ void refreshColours (juce::Component& component)
         if (const auto name = properties.getName (i).toString(); name.startsWith (kRoleProperty))
             bound.emplace_back (name.fromLastOccurrenceOf ("-", false, false).getIntValue(), (int) properties.getValueAt (i));
     for (const auto& [id, role] : bound)
-        component.setColour (id, colour::of ((ThemeRole) role));
+        component.setColour (id, colourAt ((ThemeRole) role, place));
     if (auto* editor = dynamic_cast<juce::TextEditor*> (&component)) // garde la couleur du moment où le texte a été écrit
     {
-        editor->applyColourToAllText (colour::silkscreen);
+        editor->applyColourToAllText (editor->findColour (juce::TextEditor::textColourId));
         editor->setTextToShowWhenEmpty (editor->getTextToShowWhenEmpty(), colour::dim);
     }
     for (auto* child : component.getChildren())
-        refreshColours (*child);
+        refreshColours (*child, place);
 }
 } // namespace
 
@@ -40,6 +59,33 @@ colour::Role::Role (ThemeRole r) : role (r), value (0xff000000 | colourOf (theme
 
 const colour::Role& colour::of (ThemeRole role) { return *roles()[(size_t) role]; }
 
+namespace
+{
+bool inPlace = false; // une colonne est en train de se dessiner
+
+void usePlace (int place)
+{
+    for (auto* role : roles())
+        role->value = colourAt (role->role, place);
+    inPlace = place != kWholeApp;
+}
+} // namespace
+
+void colour::setPlace (juce::Component& component, int place) { component.getProperties().set (kPlaceProperty, place); }
+void colour::enterPlace (const juce::Component& component) { usePlace (placeOf (&component)); }
+void colour::leavePlace()
+{
+    if (inPlace)
+        usePlace (kWholeApp);
+}
+
+juce::Colour colour::readable (juce::Colour background, juce::Colour preferred)
+{
+    const auto wanted = preferred.getARGB() & 0xffffffu;
+    const auto best   = readableOn (background.getARGB() & 0xffffffu, wanted);
+    return best == wanted ? preferred : juce::Colour (0xff000000 | best).withAlpha (preferred.getAlpha());
+}
+
 void setThemeColour (juce::Component& component, int colourId, Tint tint)
 {
     const juce::Identifier property (kRoleProperty + juce::String (colourId));
@@ -47,7 +93,7 @@ void setThemeColour (juce::Component& component, int colourId, Tint tint)
         component.getProperties().remove (property);
     else
         component.getProperties().set (property, tint.roleIndex());
-    component.setColour (colourId, tint.get());
+    component.setColour (colourId, tint.roleIndex() < 0 ? tint.get() : colourAt ((ThemeRole) tint.roleIndex(), placeOf (&component)));
 }
 
 void setTinted (juce::TextButton& button, const colour::Role& background)
@@ -57,26 +103,28 @@ void setTinted (juce::TextButton& button, const colour::Role& background)
 }
 
 // --- Apparence générale ----------------------------------------------------------------------
-Theme::Theme (int t) : theme (t) { setPalette (t); }
+Theme::Theme (int t, const ColourChoices& choices) : theme (t) { setPalette (t, choices); }
 
-void Theme::apply (int wanted, std::initializer_list<juce::Component*> hidden)
+void Theme::apply (int wanted, const ColourChoices& choices, std::initializer_list<juce::Component*> hidden)
 {
-    setPalette (wanted);
+    setPalette (wanted, choices);
     std::vector<juce::Component*> tops (hidden);
     for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
         tops.push_back (juce::Desktop::getInstance().getComponent (i));
     for (auto* top : tops)
     {
-        refreshColours (*top);
+        refreshColours (*top, kWholeApp);
         top->sendLookAndFeelChange(); // redessine tout ce qu'il contient
     }
 }
 
-void Theme::setPalette (int wanted)
+void Theme::setPalette (int wanted, const ColourChoices& choices)
 {
     theme = juce::jlimit (0, kNumThemes - 1, wanted);
-    for (auto* role : roles())
-        role->value = juce::Colour (0xff000000 | colourOf (themePalette (theme), role->role));
+    for (int place = kWholeApp; place < kNumColourPlaces; ++place)
+        palettes()[(size_t) (place + 1)] = resolvePalette (theme, choices, place);
+    usePlace (kWholeApp);
+    const auto onField = colour::readable (colour::field, colour::silkscreen), onSection = colour::readable (colour::section, colour::silkscreen);
 
     // Ce que JUCE dessine lui-même : d'abord sa palette, puis ce qui s'en écarte ici.
     setColourScheme ({ colour::chassis, colour::field, colour::section, colour::line, colour::silkscreen, colour::accent, colour::ink, colour::accent, colour::silkscreen });
@@ -92,29 +140,29 @@ void Theme::setPalette (int wanted)
     setColour (juce::HyperlinkButton::textColourId, colour::accentText);
     setColour (juce::ComboBox::backgroundColourId, colour::field);
     setColour (juce::ComboBox::outlineColourId, colour::line);
-    setColour (juce::ComboBox::textColourId, colour::silkscreen);
-    setColour (juce::ComboBox::arrowColourId, colour::dim);
+    setColour (juce::ComboBox::textColourId, onField);
+    setColour (juce::ComboBox::arrowColourId, colour::readable (colour::field, colour::dim));
     setColour (juce::PopupMenu::backgroundColourId, colour::section);
-    setColour (juce::PopupMenu::textColourId, colour::silkscreen);
-    setColour (juce::PopupMenu::headerTextColourId, colour::dim);
+    setColour (juce::PopupMenu::textColourId, onSection);
+    setColour (juce::PopupMenu::headerTextColourId, colour::readable (colour::section, colour::dim));
     setColour (juce::PopupMenu::highlightedBackgroundColourId, colour::accent.withAlpha (0.35f));
-    setColour (juce::PopupMenu::highlightedTextColourId, colour::silkscreen);
+    setColour (juce::PopupMenu::highlightedTextColourId, onSection);
     setColour (juce::Label::textColourId, colour::silkscreen);
     setColour (juce::TextEditor::backgroundColourId, colour::field);
-    setColour (juce::TextEditor::textColourId, colour::silkscreen);
+    setColour (juce::TextEditor::textColourId, onField);
     setColour (juce::TextEditor::outlineColourId, colour::line);
     setColour (juce::TextEditor::focusedOutlineColourId, colour::accent);
     setColour (juce::TextEditor::highlightColourId, colour::accent.withAlpha (0.4f));
-    setColour (juce::TextEditor::highlightedTextColourId, colour::silkscreen);
-    setColour (juce::CaretComponent::caretColourId, colour::silkscreen);
+    setColour (juce::TextEditor::highlightedTextColourId, onField);
+    setColour (juce::CaretComponent::caretColourId, onField);
     setColour (juce::TooltipWindow::backgroundColourId, colour::section);
-    setColour (juce::TooltipWindow::textColourId, colour::silkscreen);
+    setColour (juce::TooltipWindow::textColourId, onSection);
     setColour (juce::TooltipWindow::outlineColourId, colour::line);
     setColour (juce::BubbleComponent::backgroundColourId, colour::section);
     setColour (juce::BubbleComponent::outlineColourId, colour::line);
     setColour (juce::ScrollBar::thumbColourId, colour::line);
     setColour (juce::ListBox::backgroundColourId, colour::field);
-    setColour (juce::ListBox::textColourId, colour::silkscreen);
+    setColour (juce::ListBox::textColourId, onField);
     setColour (juce::TableHeaderComponent::backgroundColourId, colour::section);
     setColour (juce::TableHeaderComponent::textColourId, colour::dim);
     setColour (juce::TableHeaderComponent::outlineColourId, colour::line);
@@ -122,7 +170,7 @@ void Theme::setPalette (int wanted)
     setColour (juce::ProgressBar::foregroundColourId, colour::accent);
     setColour (juce::ProgressBar::backgroundColourId, colour::field);
     setColour (juce::AlertWindow::backgroundColourId, colour::section);
-    setColour (juce::AlertWindow::textColourId, colour::silkscreen);
+    setColour (juce::AlertWindow::textColourId, onSection);
     setColour (juce::AlertWindow::outlineColourId, colour::line);
 }
 
@@ -231,8 +279,23 @@ void Theme::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, b
 {
     // Sans les marges de JUCE, trop larges pour les petits boutons d'une tranche.
     g.setFont (getTextButtonFont (button, button.getHeight()));
-    g.setColour (button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.4f));
+    const bool on = button.getToggleState();
+    const auto text = colour::readable (button.findColour (on ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId), button.findColour (on ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId));
+    g.setColour (text.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.4f));
     g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (3, 1), juce::Justification::centred, 1, 0.8f);
+}
+
+void Theme::drawLabel (juce::Graphics& g, juce::Label& label)
+{
+    const auto back = label.findColour (juce::Label::backgroundColourId);
+    g.fillAll (back);
+    if (label.isBeingEdited())
+        return;
+    const auto text = label.findColour (juce::Label::textColourId);
+    g.setColour ((back.isOpaque() ? colour::readable (back, text) : text).withMultipliedAlpha (label.isEnabled() ? 1.0f : 0.5f));
+    g.setFont (label.getFont());
+    const auto area = label.getBorderSize().subtractedFrom (label.getLocalBounds());
+    g.drawFittedText (label.getText(), area, label.getJustificationType(), std::max (1, (int) ((float) area.getHeight() / label.getFont().getHeight())), label.getMinimumHorizontalScale());
 }
 
 void Theme::drawTableHeaderColumn (juce::Graphics& g, juce::TableHeaderComponent&, const juce::String& name, int, int w, int h, bool over, bool down, int flags)

@@ -3,8 +3,7 @@
 #pragma once
 
 #include "BoundPanel.h"
-#include "control/DjController.h"
-#include "control/StudioController.h"
+#include "MediaUi.h"
 
 namespace c1202::ui
 {
@@ -16,6 +15,7 @@ public:
     SideMixer (ConsoleController&, StudioController&, DjController&);
     ~SideMixer() override;
 
+    void showColumns (const ShownColumns&);
     void refresh();
     void resized() override;
     void paint (juce::Graphics&) override;
@@ -28,6 +28,7 @@ private:
     StudioController& studio;
     DjController& dj;
     std::vector<std::unique_ptr<Strip>> strips;
+    ShownColumns shown = kAllColumns;
     std::unique_ptr<Master> master;
     juce::Component row;
     juce::Viewport viewport;

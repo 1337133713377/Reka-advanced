@@ -74,7 +74,7 @@ public:
         const auto dot = area.removeFromLeft (16.0f).withSizeKeepingCentre (7.0f, 7.0f);
         g.setColour (faulty ? colour::ledRed : on ? colour::ledGreen : colour::groove);
         g.fillEllipse (dot);
-        g.setColour (on || faulty ? colour::silkscreen : colour::dim);
+        g.setColour (colour::readable (tint, on || faulty ? colour::silkscreen : colour::dim));
         g.setFont (font (12.0f));
         g.drawFittedText (name, area.withTrimmedRight (3.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
     }

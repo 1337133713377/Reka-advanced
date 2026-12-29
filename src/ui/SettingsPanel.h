@@ -13,10 +13,10 @@ class Backdrop;
 class SettingsPanel final : public juce::Component
 {
 public:
-    enum class Page { devices, plugins, appearance, about };
+    enum class Page { devices, plugins, appearance, colours, about };
 
     // `version` : telle qu'affichée dans À propos.
-    SettingsPanel (ConsoleController&, PluginHost&, AppSettings&, Backdrop&, const juce::String& version, std::function<void (int)> applyTheme);
+    SettingsPanel (ConsoleController&, PluginHost&, AppSettings&, Backdrop&, const juce::String& version, std::function<void (int)> applyTheme, std::function<void()> applyColours);
     ~SettingsPanel() override;
 
     void show (Page);
@@ -33,8 +33,8 @@ private:
     class PluginsPage;
     void changed() { if (onChange) onChange(); }
 
-    std::array<juce::TextButton, 4> tabs;
-    std::array<std::unique_ptr<juce::Component>, 4> pages; // même ordre que Page
+    std::array<juce::TextButton, 5> tabs;
+    std::array<std::unique_ptr<juce::Component>, 5> pages; // même ordre que Page
     int current = 0;
 };
 } // namespace c1202::ui

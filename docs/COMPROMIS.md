@@ -94,7 +94,8 @@ Au-delà de 16 384 échantillons de latence pour un slot, la compensation s'arr�
 - Les inserts audio ne servent qu'une application à la fois.
 - L'API donne le nom des cartes, pas leur pilote. La console ne l'affiche que s'il se déduit sans ambiguïté.
 - **MME** ne descend pas sous 512 échantillons ici : c'est la valeur basse conseillée par VB-Audio.
-- **Banana** : un solo posé sur une voie interne (4, 5 ou USB) tait les voies de Voicemeeter dans l'insert,
+- **Banana** : les effets laissés dans une voie cachée (4, 5 ou USB) par une scène faite sous Potato y restent chargés ; le menu du rack détaillé y
+  mène encore. Un solo posé sur une voie interne tait les voies de Voicemeeter dans l'insert,
   sans toucher à leurs boutons ; sa fenêtre ne le montre donc pas. À l'inverse, un solo posé dans
   Voicemeeter tait bien les voies internes.
 - Les entrées virtuelles ont 8 canaux : les effets traitent les deux premiers, les autres passent intacts.

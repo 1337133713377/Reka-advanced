@@ -343,7 +343,7 @@ void LibraryPanel::paintCell (juce::Graphics& g, int row, int column, int w, int
             const auto tag = area.toFloat().withSizeKeepingCentre ((float) area.getWidth(), 17.0f);
             g.setColour (kindColour (item->kind).withAlpha (usable ? 1.0f : 0.55f));
             g.fillRoundedRectangle (tag, 3.0f);
-            g.setColour (colour::ink);
+            g.setColour (colour::readable (kindColour (item->kind), colour::ink));
             g.setFont (font (11.5f, true));
             g.drawText (kindName (item->kind), tag, juce::Justification::centred);
             break;

@@ -51,7 +51,7 @@ public:
     {
         for (size_t b = 0; b < (size_t) kNumBuses; ++b)
         {
-            buttons[b] = std::make_unique<LedButton> (kBusNames[b], source + utf8 (" → bus ") + kBusNames[b], b < kNumHardwareBuses ? colour::ledGreen : colour::ledBlue);
+            buttons[b] = std::make_unique<LedButton> (kBusNames[b], source + utf8 (" → bus ") + kBusNames[b], b < kNumHardwareBuses ? colour::route : colour::virtualRoute);
             bind (*buttons[b], [mask, b] (auto& s) -> auto& { return mask (s)[b]; });
         }
     }

@@ -30,6 +30,7 @@ private:
     void load();
 
     PluginHost& host;
+    std::vector<RackId> channels; // dans l'ordre de la console
     const reka::Document document;
     juce::String name, origin, summary;
     std::vector<std::unique_ptr<StripRow>> rows;

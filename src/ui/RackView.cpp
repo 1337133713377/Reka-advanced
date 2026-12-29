@@ -1,6 +1,7 @@
 #include "RackView.h"
 
 #include "EffectPicker.h"
+#include "MediaUi.h"
 
 namespace c1202::ui
 {
@@ -358,7 +359,8 @@ juce::PopupMenu RackView::rackMenu (ConsoleController& console, std::optional<Ra
         m.addItem (describe (id) + (count > 0 ? "  (" + juce::String (count) + ")" : juce::String()), true, id == current, [onChoose, id] { onChoose (id); });
     };
     for (const auto id : allRacks())
-        addTo (id.kind == RackId::Kind::channelPre ? pre : id.kind == RackId::Kind::channelPost ? post : menu, id);
+        if (! isInternalRack (console, id) || id == current || ! console.rackState (id).slots.empty())
+            addTo (id.kind == RackId::Kind::channelPre ? pre : id.kind == RackId::Kind::channelPost ? post : menu, id);
     menu.addSeparator();
     menu.addSubMenu (utf8 ("Inserts pré-fader"), pre);
     menu.addSubMenu ("Inserts post-fader", post);

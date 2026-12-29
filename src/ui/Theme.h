@@ -2,7 +2,7 @@
 // dans les écrans.
 #pragma once
 
-#include "control/ThemeCatalog.h"
+#include "control/ThemeColours.h"
 #include "core/util/Decibels.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -27,10 +27,19 @@ public:
     juce::Colour interpolatedWith (juce::Colour other, float proportion) const { return value.interpolatedWith (other, proportion); }
 
     const ThemeRole role;
-    juce::Colour value; // changée par Theme::apply(), et par elle seule
+    juce::Colour value; // changée par Theme::apply(), et le temps de dessiner une colonne qui a ses propres couleurs
 };
 
 const Role& of (ThemeRole);
+
+// Une colonne de la console peut avoir ses propres couleurs (voir ColourChoices). Son composant le dit avec setPlace(), et
+// encadre le dessin de tout ce qu'il contient : enterPlace() au début de paint(), leavePlace() dans paintOverChildren().
+void setPlace (juce::Component&, int place);
+void enterPlace (const juce::Component&);
+void leavePlace();
+
+// `preferred` s'il se lit sur ce fond, sinon du noir ou du blanc : l'utilisateur peut avoir changé l'un sans l'autre.
+juce::Colour readable (juce::Colour background, juce::Colour preferred);
 
 // Surfaces.
 inline Role chassis       { ThemeRole::chassis };
@@ -91,6 +100,18 @@ inline Role grid         { ThemeRole::grid };
 // Ombres et voiles.
 inline Role shadow { ThemeRole::shadow };
 inline Role scrim  { ThemeRole::scrim };
+// Boutons et mesures de la console, qui suivent un témoin tant qu'ils n'ont pas leur propre couleur.
+inline Role mute         { ThemeRole::mute };
+inline Role solo         { ThemeRole::solo };
+inline Role pfl          { ThemeRole::pfl };
+inline Role route        { ThemeRole::route };
+inline Role virtualRoute { ThemeRole::virtualRoute };
+inline Role meterLow     { ThemeRole::meterLow };
+inline Role meterMid     { ThemeRole::meterMid };
+inline Role meterHigh    { ThemeRole::meterHigh };
+// Étiquettes des voies.
+inline std::array<Role, spec::kNumChannels> channels { Role (ThemeRole::channel1), Role (ThemeRole::channel2), Role (ThemeRole::channel3), Role (ThemeRole::channel4),
+                                                       Role (ThemeRole::channel5), Role (ThemeRole::channel6), Role (ThemeRole::channel7), Role (ThemeRole::channel8) };
 
 // Avec une image de fond (voir Backdrop), les panneaux de la fenêtre principale la laissent voir au travers. 1 sans image.
 inline bool hasBackdrop = false;
@@ -158,10 +179,10 @@ private:
 class Theme final : public juce::LookAndFeel_V4
 {
 public:
-    explicit Theme (int theme = 0);
+    explicit Theme (int theme = 0, const ColourChoices& = {});
     // Applique un thème à tout ce qui est à l'écran, sans rien recréer. `hidden` : composants qui ne sont dans aucune
     // fenêtre pour l'instant.
-    void apply (int theme, std::initializer_list<juce::Component*> hidden = {});
+    void apply (int theme, const ColourChoices&, std::initializer_list<juce::Component*> hidden = {});
     int current() const noexcept { return theme; }
 
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float position, float start, float end, juce::Slider&) override;
@@ -169,13 +190,14 @@ public:
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float position, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+    void drawLabel (juce::Graphics&, juce::Label&) override;
     void drawTableHeaderColumn (juce::Graphics&, juce::TableHeaderComponent&, const juce::String& name, int id, int w, int h, bool over, bool down, int flags) override;
     juce::Font getTextButtonFont (juce::TextButton&, int height) override { return font (std::min (13.0f, (float) height * 0.62f), true); }
     juce::Font getComboBoxFont (juce::ComboBox&) override { return font (13.0f); }
     juce::Font getPopupMenuFont() override { return font (14.0f); }
 
 private:
-    void setPalette (int theme);
+    void setPalette (int theme, const ColourChoices&);
     int theme;
 };
 } // namespace c1202::ui

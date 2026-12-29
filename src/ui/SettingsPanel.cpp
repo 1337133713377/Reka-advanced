@@ -2,6 +2,7 @@
 
 #include "AboutPanel.h"
 #include "AppearancePanel.h"
+#include "ColoursPanel.h"
 #include "ScanPanel.h"
 
 namespace c1202::ui
@@ -208,13 +209,14 @@ private:
 };
 
 // --- Fenêtre ---------------------------------------------------------------------------------
-SettingsPanel::SettingsPanel (ConsoleController& console, PluginHost& host, AppSettings& settings, Backdrop& backdrop, const juce::String& version, std::function<void (int)> applyTheme)
+SettingsPanel::SettingsPanel (ConsoleController& console, PluginHost& host, AppSettings& settings, Backdrop& backdrop, const juce::String& version, std::function<void (int)> applyTheme, std::function<void()> applyColours)
 {
     pages[0] = std::make_unique<DevicesPage> (console, settings, [this] { changed(); });
     pages[1] = std::make_unique<PluginsPage> (host, settings, [this] { changed(); }, [this] { if (onOpenLibrary) onOpenLibrary(); }, [this] { if (onScanStarted) onScanStarted(); });
     pages[2] = std::make_unique<AppearancePanel> (themeFromId (settings.theme), std::move (applyTheme), backdrop, [this] { changed(); });
-    pages[3] = std::make_unique<AboutPanel> (version);
-    constexpr std::array names { "Périphériques", "Plugins", "Apparence", "À propos / Licence" };
+    pages[3] = std::make_unique<ColoursPanel> (console, settings, std::move (applyColours), [this] { changed(); });
+    pages[4] = std::make_unique<AboutPanel> (version);
+    constexpr std::array names { "Périphériques", "Plugins", "Apparence", "Couleurs", "À propos / Licence" };
     for (size_t i = 0; i < tabs.size(); ++i)
     {
         tabs[i].setButtonText (utf8 (names[i]));
@@ -248,7 +250,7 @@ bool SettingsPanel::keyPressed (const juce::KeyPress& key)
     const bool back = key == juce::KeyPress (juce::KeyPress::tabKey, juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0);
     if (! back && key != juce::KeyPress (juce::KeyPress::tabKey, juce::ModifierKeys::ctrlModifier, 0))
         return false;
-    show ((Page) ((current + (back ? 3 : 1)) % 4));
+    show ((Page) ((current + (back ? 4 : 1)) % 5));
     return true;
 }
 

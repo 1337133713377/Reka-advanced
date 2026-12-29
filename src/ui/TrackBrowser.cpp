@@ -202,7 +202,7 @@ void TrackBrowser::paintListBoxItem (int row, juce::Graphics& g, int width, int 
         const bool loaded = on == d, busy = dj.deck (d).playing;
         g.setColour (deckColour (d).withAlpha (loaded ? 1.0f : busy ? 0.12f : 0.35f));
         g.fillRoundedRectangle (box, 3.0f);
-        g.setColour (loaded ? colour::ink : colour::silkscreen.withAlpha (busy ? 0.4f : 1.0f));
+        g.setColour (loaded ? colour::readable (deckColour (d), colour::ink) : colour::silkscreen.withAlpha (busy ? 0.4f : 1.0f));
         g.setFont (font (12.0f, true));
         g.drawText (d == 0 ? "A" : "B", box, juce::Justification::centred);
     }

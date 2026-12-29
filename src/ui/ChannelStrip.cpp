@@ -26,9 +26,9 @@ ChannelStrip::ChannelStrip (ConsoleController& c, int ch)
       lowCut ("80Hz", prefix (ch) + utf8 ("coupe-bas 80 Hz"), colour::ledYellow),
       usb ("USB", prefix (ch) + utf8 ("source LINE ou USB"), colour::ledBlue),
       pre ("PRE", prefix (ch) + utf8 ("départ AUX avant (allumé) ou après le fader"), colour::ledYellow),
-      mute ("MUTE", prefix (ch) + "couper", colour::ledRed),
-      solo ("SOLO", prefix (ch) + "solo", colour::ledYellow),
-      pfl ("PFL", prefix (ch) + utf8 ("écoute avant fader dans PHONES / CTRL ROOM"), colour::ledGreen),
+      mute ("MUTE", prefix (ch) + "couper", colour::mute),
+      solo ("SOLO", prefix (ch) + "solo", colour::solo),
+      pfl ("PFL", prefix (ch) + utf8 ("écoute avant fader dans PHONES / CTRL ROOM"), colour::pfl),
       gain ("GAIN", prefix (ch) + "GAIN", ValueControl::linear (spec::kGainMinDb, spec::kGainMaxDb, spec::kGainDefaultDb, "dB"), colour::knobGain),
       high ("HIGH", prefix (ch) + "HIGH 12 kHz", ValueControl::linear (-spec::kEqRangeDb, spec::kEqRangeDb, 0.0f, "dB"), colour::knobEq),
       mid ("MID", prefix (ch) + "MID 1 kHz", ValueControl::linear (-spec::kEqRangeDb, spec::kEqRangeDb, 0.0f, "dB"), colour::knobEq),
@@ -39,6 +39,7 @@ ChannelStrip::ChannelStrip (ConsoleController& c, int ch)
       peak ("PEAK", colour::ledRed),
       fader (prefix (ch) + "fader")
 {
+    colour::setPlace (*this, ch);
     const auto i = (size_t) channel;
     bind (gain, [i] (auto& s) -> auto& { return s.channels[i].gainDb; });
     bind (high, [i] (auto& s) -> auto& { return s.channels[i].eqHighDb; });
@@ -127,6 +128,7 @@ void ChannelStrip::resized()
 
 void ChannelStrip::paint (juce::Graphics& g)
 {
+    colour::enterPlace (*this);
     g.setColour (colour::panel (channel % 2 == 0 ? colour::strip : colour::stripAlt));
     g.fillRect (getLocalBounds());
     g.setColour (colour::line);
@@ -143,6 +145,8 @@ juce::PopupMenu channelInputMenu (ConsoleController& console, int channel)
     for (int strip = kUnassigned; strip < kNumStrips; ++strip)
     {
         // Un strip n'alimente qu'une voie : choisir une entrée déjà prise échange les deux voies.
+        if (isInternalStrip (console, strip) && ch.strip != strip)
+            continue; // ce Voicemeeter n'a pas cette entrée
         const bool isUsb = strip != kUnassigned && strip == state.usbReturn.strip;
         menu.addItem (stripName (console, strip) + (isUsb ? utf8 (" — retour USB") : juce::String()), ! isUsb, ch.strip == strip, [&console, channel, strip]
         {

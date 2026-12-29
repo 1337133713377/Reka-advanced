@@ -20,11 +20,13 @@ public:
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override { colour::leavePlace(); }
 
     EffectList effects;
 
 protected:
-    MixerColumn (ConsoleController&, PluginHost&, PluginWindows&, const juce::String& columnName, Tint tint,
+    // `place` : la colonne, pour ses couleurs (voir ThemeColours.h).
+    MixerColumn (ConsoleController&, PluginHost&, PluginWindows&, const juce::String& columnName, int place, Tint tint,
                  RackId, std::optional<RackId> postFader = {}, int meterColumns = 2, Tint faderCap = colour::faderCap);
 
     struct Sections { juce::Rectangle<int> input, sends, tone, routes, pan, lights; };

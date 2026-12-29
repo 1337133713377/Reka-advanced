@@ -74,8 +74,10 @@ add_library(reka_advanced_core STATIC
     src/control/HeadphoneLibrary.cpp
     src/control/LibraryIndex.cpp
     src/control/MediaPool.cpp
+    src/control/ShownColumns.cpp
     src/control/StudioController.cpp
     src/control/ThemeCatalog.cpp
+    src/control/ThemeColours.cpp
     src/control/UpdateInfo.cpp
     src/control/Wallpaper.cpp
     src/nowplaying/NowPlaying.cpp

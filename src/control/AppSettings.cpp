@@ -35,6 +35,25 @@ Json writeEq (const AppSettings::OutputEq& output)
     return { { "name", output.name }, { "on", output.eq.on }, { "preampDb", output.eq.preampDb }, { "bands", std::move (bands) } };
 }
 
+Json writeColours (const ColourChoices& colours)
+{
+    auto chosen = Json::object();
+    for (const auto& [key, colour] : colours.chosen)
+        chosen[key] = toHexColour (colour);
+    return { { "tint", colours.tint ? toHexColour (*colours.tint) : std::string() }, { "chosen", std::move (chosen) } };
+}
+
+ColourChoices readColours (const Json& in)
+{
+    ColourChoices out;
+    out.tint = fromHexColour (get<std::string> (in, "tint", {}));
+    if (const auto chosen = in.find ("chosen"); chosen != in.end() && chosen->is_object())
+        for (const auto& [key, value] : chosen->items())
+            if (const auto colour = value.is_string() ? fromHexColour (value.get<std::string>()) : std::nullopt; colour && ColourChoices::isKnown (key))
+                out.chosen[key] = *colour;
+    return out;
+}
+
 AppSettings::OutputEq readEq (const Json& in)
 {
     AppSettings::OutputEq out;
@@ -67,6 +86,7 @@ std::string AppSettings::toJson() const
                   { "pluginFolders", pluginFolders },
                   { "scanWholeComputer", scanWholeComputer },
                   { "theme", theme },
+                  { "colours", writeColours (colours) },
                   { "wallpaper", { { "image", wallpaper.image }, { "blur", wallpaper.blur }, { "darkness", wallpaper.darkness }, { "opacity", wallpaper.opacity } } },
                   { "view", kModes[(size_t) mode] },
                   { "studioProject", studioProject },
@@ -120,6 +140,8 @@ AppSettings AppSettings::fromJson (std::string_view text)
         s.studioProject = it->get<std::string>();
     readBool ("scanWholeComputer", s.scanWholeComputer);
     s.theme = get (root, "theme", s.theme);
+    if (const auto c = root.find ("colours"); c != root.end() && c->is_object())
+        s.colours = readColours (*c);
     if (const auto w = root.find ("wallpaper"); w != root.end() && w->is_object())
     {
         s.wallpaper = { get (*w, "image", s.wallpaper.image), get (*w, "blur", s.wallpaper.blur), get (*w, "darkness", s.wallpaper.darkness), get (*w, "opacity", s.wallpaper.opacity) };

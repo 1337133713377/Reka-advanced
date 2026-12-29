@@ -38,6 +38,15 @@ MixerView::MixerView (ConsoleController& c, PluginHost& h, PluginWindows& w, Now
     addAndMakeVisible (buses);
 }
 
+void MixerView::showColumns (const ShownColumns& wanted)
+{
+    if (std::exchange (shown, wanted) == wanted)
+        return;
+    for (size_t i = 0; i < shown.size(); ++i)
+        columns[i]->setVisible (shown[i]);
+    resized();
+}
+
 void MixerView::refresh()
 {
     for (auto& column : columns)
@@ -48,7 +57,17 @@ void MixerView::refresh()
 
 void MixerView::resized()
 {
-    const int count = (int) columns.size(), gaps = 2 * kGroupGap + (count - 3) * kGap;
+    std::vector<std::pair<MixerColumn*, int>> places; // chaque colonne montrée, et l'espace qui la suit
+    for (size_t i = 0; i < columns.size(); ++i)
+        if (columns[i]->isVisible())
+            places.emplace_back (columns[i].get(), i < (size_t) kUsbDestination ? kGap : kGroupGap);
+    for (size_t i = 0; i + 1 < places.size(); ++i) // un espace plus large entre les voies, l'USB et les effets
+        if (places[i].second == kGap && places[i + 1].second == kGroupGap)
+            places[i].second = kGroupGap;
+    int gaps = 0;
+    for (const auto& [column, gap] : places)
+        gaps += gap;
+    const int count = (int) places.size();
     auto area = getLocalBounds();
     const bool scrolls = area.getWidth() - BusPanel::kWidth - kGap - kMasterWidth - kGroupGap < count * MixerColumn::kMinWidth + gaps;
     const auto scrollBar = area.removeFromBottom (scrolls ? viewport.getScrollBarThickness() : 0); // toutes les colonnes gardent la même hauteur
@@ -65,12 +84,12 @@ void MixerView::resized()
     int spare = width < MixerColumn::kMaxWidth ? std::max (0, area.getWidth() - total) : 0;
     strip.setSize (total + spare, height);
     int x = 0;
-    for (int i = 0; i < count; ++i)
+    for (const auto& [column, gap] : places)
     {
         const int w = width + (spare > 0 ? 1 : 0);
         spare -= spare > 0 ? 1 : 0;
-        columns[(size_t) i]->setBounds (x, 0, w, height);
-        x += w + (i == spec::kNumChannels - 1 || i == spec::kNumChannels ? kGroupGap : kGap);
+        column->setBounds (x, 0, w, height);
+        x += w + gap;
     }
 }
 
