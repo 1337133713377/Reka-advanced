@@ -30,8 +30,6 @@ bool restoreParameters (juce::AudioPluginInstance& plugin, const juce::MemoryBlo
     }
     return true;
 }
-
-thread_local bool processing = false; // ce thread est en train de faire calculer un plugin
 } // namespace
 
 HostedPlugin::HostedPlugin (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& name) : plugin (std::move (p)), displayName (name.toStdString())
@@ -95,15 +93,12 @@ void HostedPlugin::process (float* const* stereo, int numSamples) noexcept
             block.copyFrom (ch, 0, stereo[ch], numSamples);
 
     midi.clear();
-    processing = true;
     try
     {
         plugin->processBlock (block, midi);
-        processing = false;
     }
     catch (...)
     {
-        processing = false;
         return; // une exception C++ ne doit pas remonter jusqu'au pilote audio
     }
     samplePosition += numSamples;
@@ -116,7 +111,7 @@ void HostedPlugin::process (float* const* stereo, int numSamples) noexcept
 
 std::string HostedPlugin::saveState()
 {
-    changed.store (false); // avant de lire : ce qui change pendant la lecture sera relu
+    changed = false;
     juce::MemoryBlock state;
     plugin->getStateInformation (state);
     return juce::Base64::toBase64 (state.getData(), state.getSize()).toStdString();
@@ -139,20 +134,6 @@ void HostedPlugin::audioProcessorChanged (juce::AudioProcessor* p, const ChangeD
 {
     if (details.latencyChanged)
         latency.store (p->getLatencySamples(), std::memory_order_relaxed);
-    if (details.nonParameterStateChanged || details.programChanged)
-        changed.store (true);
-}
-
-// Appelable depuis le thread audio. Les vumètres que certains plugins publient comme des paramètres bougent sans
-// arrêt, mais ne sont pas des réglages. Les prendre pour tels ferait relire l'état du plugin à chaque sauvegarde
-// automatique : pendant ce temps, certains ne calculent plus. Ce qu'un plugin change en calculant n'est jamais un réglage.
-void HostedPlugin::audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float)
-{
-    if (processing)
-        return;
-    const auto& parameters = p->getParameters();
-    if (! juce::isPositiveAndBelow (index, parameters.size()) || parameters.getUnchecked (index)->isAutomatable())
-        changed.store (true);
 }
 
 // Pas de transport dans une console : on annonce une lecture continue à 120 BPM, pour que les effets

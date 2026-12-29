@@ -221,15 +221,26 @@ disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur aud
 
 - Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ 21 ms, et 10,7 ms de plus que le bloc au
   moins.
-- Certaines cartes livrent plusieurs blocs d'un coup, puis plus rien. `PaceWatch::burst` le mesure, et la marge couvre tout le paquet.
+- Cette avance est la même pour tous les racks (`EffectLead`), et **elle ne bouge pas pendant que le son joue** : l'allonger déplace toutes les voies
+  dans le temps, et cela s'entend. Elle ne s'allonge que pendant les deux premières secondes, après une seconde de silence, ou d'un seul coup au
+  troisième retard en dix secondes.
+- Certaines cartes livrent plusieurs blocs d'un coup, puis plus rien. Le plugin n'a alors pas le temps de calculer entre deux, même s'il est léger : le
+  moteur attend un résultat presque prêt, un quart du bloc au plus et une fois par retard (`Rack::awaitResult`). `PaceWatch::burst` mesure ces paquets,
+  pour l'avance à demander.
 - S'il n'est pas prêt, `GapFiller` prolonge ce que le rack jouait, en le répétant sur la même phase de l'onde. Le signal d'origine n'a ni le timbre ni
   le niveau de l'effet : y passer un instant s'entendrait comme un clic. Il ne prend la place, en fondu, qu'après 45 ms.
   Sur un bus d'effets, le retour se tait.
-- Un second retard dans les dix minutes allonge la marge de ce qui a manqué, jusqu'à 4 096 échantillons. Ce qui est appris, 2 048
-  échantillons au plus, est retenu dans `settings.json` (`effectMargin`) pour les autres racks et les sessions suivantes. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
+- Un second retard dans les dix minutes fait demander plus d'avance : ce qui a manqué et 10 ms, jusqu'à 4 096 échantillons. Ce qui est demandé, 2 048
+  échantillons au plus, est retenu dans `settings.json` (`effectMargin`) et sert dès le départ de la session suivante. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
 - Un plugin qui se reconfigure est attendu ; s'il ne rend rien, le signal d'origine, aligné, prend sa place sans claquer.
 - Si les effets d'un rack prennent ensemble plus que la durée du bloc pendant une seconde, le plus lourd est coupé.
 - Autre gain : les racks se partagent les cœurs du processeur au lieu de se suivre sur un seul.
+
+**La sauvegarde automatique ne dérange pas les plugins.** Certains cessent de calculer pendant qu'on lit leur état. Elle ne le demande donc qu'à ceux
+dont on vient de fermer la fenêtre.
+
+**Le journal du son** (`SoundLog`) date chaque accident : plugin en retard et lequel, décrochage, avance ou blocs qui changent, effet coupé, état d'un
+plugin long à lire. **COPIER LE RAPPORT** le met dans le presse-papiers ; rien n'est envoyé.
 
 **Les tampons s'allongent tout seuls** (`ConsoleController::watchSound`). Quand le son décroche plusieurs fois, la console fait ce que fait **LE SON
 CRAQUE ?** : 512 échantillons, puis 1 024. Un réglage que Voicemeeter refuse n'est pas redemandé, car chaque essai coupe le son. Un pilote ASIO qui ne rend plus de son dix secondes après retrouve son réglage. Les deux protections

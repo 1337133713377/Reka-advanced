@@ -34,7 +34,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     setUp (hint, 13.0f, false, colour::silkscreen);
     hint.setJustificationType (juce::Justification::topLeft);
     hint.setMinimumHorizontalScale (1.0f); // à la ligne plutôt que resserré
-    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive, &protection })
+    for (auto* child : std::initializer_list<juce::Component*> { &total, &breakdown, &hiddenDelays, &hint, &minimise, &removeDelays, &steady, &swift, &exclusive, &protection, &report })
         addAndMakeVisible (child);
     minimise.setTooltip (utf8 ("D'un coup : aucun délai, tampons au plus court, micros et sorties par WDM plutôt que MME"));
     setTinted (minimise, colour::confirm);
@@ -53,6 +53,15 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     {
         console.steadySound();
         refresh();
+    };
+
+    report.setTooltip (utf8 ("Le son craque encore ? Copiez ce rapport juste après, et collez-le à qui vous aide : il dit quel VST ou quel décrochage est en cause. "
+                             "Rien n'est envoyé. Il contient le nom de vos VST."));
+    report.onClick = [this]
+    {
+        juce::SystemClipboard::copyTextToClipboard ("REKA Advanced " + juce::JUCEApplication::getInstance()->getApplicationVersion() + "\n" + utf8 (console.soundReport()));
+        report.setButtonText (utf8 ("COPIÉ"));
+        juce::Timer::callAfterDelay (2000, [safe = SafePointer (this)] { if (safe != nullptr) safe->report.setButtonText ("COPIER LE RAPPORT"); });
     };
 
     protection.setTooltip (utf8 ("Les plugins calculent à part, avec 21 ms d'avance au moins : l'un d'eux peut être en retard sans que ça craque. Et si le son décroche, "
@@ -201,7 +210,7 @@ void LatencyPanel::refresh()
     }
     protection.setButtonText (protectionText);
     for (auto* child : getChildren())
-        if (child != &total && child != &breakdown && child != &hint && child != &protection)
+        if (child != &total && child != &breakdown && child != &hint && child != &protection && child != &report)
             child->setVisible (adjustable);
     for (size_t i = 0; i < inputs.size(); ++i)
         fillDevice (inputs[i], used.inputs[i]);
@@ -302,7 +311,7 @@ juce::String LatencyPanel::advice (const EngineTiming& t, const EngineDevices& u
 int LatencyPanel::preferredHeight() const
 {
     const auto shown = [] (const auto& rows) { return (int) std::count_if (rows.begin(), rows.end(), [] (const Device& r) { return r.shown; }); };
-    return adjustable ? 536 + kDeviceRow * (shown (outputs) + std::max (1, shown (inputs))) : 246;
+    return adjustable ? 536 + kDeviceRow * (shown (outputs) + std::max (1, shown (inputs))) : 272;
 }
 
 void LatencyPanel::resized()
@@ -315,6 +324,7 @@ void LatencyPanel::resized()
     if (! adjustable)
     {
         area.removeFromTop (12);
+        report.setBounds (area.removeFromTop (26).removeFromRight (180));
         protection.setBounds (area.removeFromTop (26));
         return hint.setBounds (area.withTrimmedTop (8));
     }
@@ -356,7 +366,9 @@ void LatencyPanel::resized()
 
     area.removeFromTop (12);
     bufferTitle = area.removeFromTop (42);
-    steady.setBounds (bufferTitle.removeFromRight (180).withSizeKeepingCentre (180, 26));
+    report.setBounds (bufferTitle.removeFromRight (180).withSizeKeepingCentre (180, 26));
+    bufferTitle.removeFromRight (8);
+    steady.setBounds (bufferTitle.removeFromRight (150).withSizeKeepingCentre (150, 26));
     auto line = area.removeFromTop (30);
     const int width = line.getWidth() / (int) presets.size();
     for (auto& p : presets)

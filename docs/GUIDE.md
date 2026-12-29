@@ -696,6 +696,9 @@ La console s'en occupe : un VST en retard ne coupe pas le son, un son trop fort 
 décroche plusieurs fois. Vérifiez que **Protection contre les craquements** est cochée dans *Réglages > Retour de la voix et délais...* À côté
 s'affichent le nombre de retards rattrapés et le VST le plus lent : c'est lui qu'il faut retirer ou alléger en premier.
 
+**Pour savoir d'où ça vient**, dans la même fenêtre, cliquez sur **COPIER LE RAPPORT** juste après un craquement, puis collez-le à qui vous aide. Il donne
+l'heure de chaque accident et le VST en cause. Rien n'est envoyé tout seul.
+
 Si ça continue, regardez les **décrochages**, en bas à droite :
 
 1. **Sous Linux**, essayez `PIPEWIRE_LATENCY=1024/48000 RekaAdvanced`.

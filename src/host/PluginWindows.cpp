@@ -9,6 +9,7 @@ public:
         : juce::DocumentWindow (title, juce::Colour (0xff26282b), juce::DocumentWindow::closeButton, false),
           owner (o), plugin (p)
     {
+        plugin.editorOpened();
         auto* editor = p.instance().createEditorAndMakeActive();
         if (editor == nullptr) // plugin sans interface : une liste de ses paramètres
             editor = new juce::GenericAudioProcessorEditor (p.instance());

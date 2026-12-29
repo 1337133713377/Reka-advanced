@@ -5,10 +5,11 @@
 //
 // Un rack qui contient un plugin travaille sur son propre thread (RackWorker), avec une marge : son résultat n'est
 // attendu qu'un peu plus tard. Un plugin en retard ne retient donc jamais le son. S'il dépasse la marge, on prolonge ce
-// qu'il jouait (GapFiller), puis la marge s'allonge si cela se répète. La marge compte dans latencySamples() : les autres
-// voies restent alignées.
+// qu'il jouait (GapFiller). La marge est celle que donne la console (EffectLead) ; le rack ne la change jamais de lui-même.
+// Elle compte dans latencySamples() : les autres voies restent alignées.
 #pragma once
 
+#include "EffectLead.h"
 #include "GapFiller.h"
 #include "RackSlot.h"
 #include "RackWorker.h"
@@ -17,7 +18,9 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <chrono>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace c1202
@@ -25,8 +28,6 @@ namespace c1202
 class Rack
 {
 public:
-    static constexpr int kLongestMargin = 4096;  // la marge ne s'allonge pas d'elle-même au-delà (85 ms à 48 kHz)
-    static constexpr int kLongestPeriod = 8192;  // plus grosse livraison d'un coup que la marge sait couvrir
 
     Rack() = default;
     ~Rack() { worker.reset(); } // avant les chaînes qu'il utilise
@@ -54,6 +55,7 @@ public:
     int latencySamples() const noexcept { return std::min (latency.load (std::memory_order_relaxed) + marginSamples(), kMaxCompensatedLatency); }
     int marginSamples() const noexcept { return offloaded.load (std::memory_order_relaxed) ? margin.load (std::memory_order_relaxed) : 0; }
     std::uint32_t lateCount() const noexcept { return lates.load (std::memory_order_relaxed); } // retards rattrapés
+    int lastMissed() const noexcept { return lastGap.load (std::memory_order_relaxed); }         // ce qui a manqué au dernier
     float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); }
 
     bool isEmpty() const noexcept { return empty.load (std::memory_order_relaxed); }
@@ -61,13 +63,16 @@ public:
     // --- Thread audio ---
     // Une chaîne modifiée remplace l'ancienne au creux d'un fondu de quelques millisecondes : sans lui, ajouter ou
     // retirer un effet claquerait. À appeler en début de bloc quand on a besoin de liveLatency() avant process().
-    // `period` : taille du bloc du pilote, quand il est livré en plusieurs morceaux d'affilée.
-    void beginBlock (int numSamples, int period = 0) noexcept;
+    // `lead` : marge à suivre, ou zéro pour garder la sienne. `patience` : jusqu'à quand attendre un résultat presque prêt.
+    using Clock = std::chrono::steady_clock;
+    void beginBlock (int numSamples, int lead = 0, Clock::time_point patience = {}) noexcept;
     // Latence de la chaîne qui traite vraiment ce bloc : latencySamples() annonce déjà la suivante.
     int liveLatency() const noexcept;
     bool isIdle() const noexcept; // rien à traiter : ni effet, ni changement en cours
     // Renvoie false si la chaîne est vide (aucune latence ; signal inchangé, sauf fondu en cours).
     bool process (float* const* stereo, int numSamples) noexcept;
+    // Échantillons qui ont manqué, si un retard vient d'être rattrapé. Zéro sinon.
+    int takeMissed() noexcept { return std::exchange (justMissed, 0); }
 
 private:
     struct Branch
@@ -118,7 +123,8 @@ private:
     void processStages (Plan&, float* const* stereo, int numSamples) noexcept;
     void processExchange (Plan&, float* const* stereo, int numSamples) noexcept;
     void coverGap (Plan&, float* const* stereo, int numSamples, bool ready, std::int64_t from, std::int64_t done) noexcept;
-    void learnFrom (Exchange&) noexcept;
+    void noteMissed (Exchange&) noexcept;
+    std::int64_t awaitResult (Exchange&, std::int64_t needed) const noexcept;
     void noteHopeless() noexcept;
     void processJob (Plan&, int numSamples) noexcept;
     static void runJob (void* rack, const RackWorker::Job&) noexcept;
@@ -133,13 +139,15 @@ private:
     std::atomic<bool> bypassed { false }, empty { true };
     std::atomic<int> latency { 0 }; // des effets seuls, sans la marge
     std::atomic<bool> offloaded { false };
-    std::atomic<int> margin { 0 };
+    std::atomic<int> margin { 0 }, lastGap { 0 };
     std::atomic<std::uint32_t> lates { 0 };
     std::atomic<float> load { 0.0f };
     dsp::Smoothed active, change; // change : 1 en temps normal, 0 à l'instant où la chaîne est remplacée
     bool begun = false, swapNow = false;
-    std::int64_t played = 0, lastLate = 0; // thread audio : horloge en échantillons, et fin du dernier retard
-    std::int64_t vainSince = 0;            // idem : retards que la marge, au plus long, ne couvre toujours pas
+    Clock::time_point patienceEnd {}; // thread audio, comme la suite
+    int justMissed = 0;
+    std::int64_t played = 0;    // horloge en échantillons
+    std::int64_t vainSince = 0; // retards que la marge, au plus long, ne couvre toujours pas
     int vain = 0;
     std::atomic<bool> tooHeavy { false };
     float decay = 0.0f;

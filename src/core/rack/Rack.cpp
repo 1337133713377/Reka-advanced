@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <thread>
 #include <utility>
 
 namespace c1202
@@ -33,9 +34,9 @@ void Rack::prepare (double sampleRate, int maxBlockSize, int leastMargin)
     decay   = (float) std::exp (-1.0 / (0.002 * sampleRate));
     begun   = false;
     swapNow = true; // l'audio est suspendu : rien à fondre, et les tampons de l'ancienne chaîne ne conviennent plus
-    played = lastLate = vainSince = 0;
-    vain = 0;
-    margin.store (std::clamp (leastMargin, maxBlock, std::max (maxBlock, kLongestPeriod))); // d'autres blocs, d'autres besoins : ce qui était appris ne vaut plus
+    played = vainSince = 0;
+    vain = justMissed = 0;
+    margin.store (std::clamp (leastMargin, maxBlock, std::max (maxBlock, EffectLead::kLongestPeriod)));
     for (auto& e : chain)
         e.slot->prepare (sampleRate, maxBlockSize);
     publishPlan();
@@ -115,7 +116,7 @@ std::unique_ptr<Rack::Plan> Rack::buildPlan() const
     {
         auto x = std::make_unique<Exchange>();
         size_t size = 1;
-        while (size < (size_t) (kLongestPeriod + 8 * maxBlock + GapFiller::reach (rate)))
+        while (size < (size_t) (EffectLead::kLongestPeriod + 8 * maxBlock + GapFiller::reach (rate)))
             size <<= 1;
         x->mask = size - 1;
         for (size_t ch = 0; ch < 2; ++ch)
@@ -126,7 +127,7 @@ std::unique_ptr<Rack::Plan> Rack::buildPlan() const
         }
         x->rate     = rate;
         x->margin   = margin.load();
-        x->pushed   = kLongestPeriod; // avant : du silence, déjà « traité »
+        x->pushed   = EffectLead::kLongestPeriod; // avant : du silence, déjà « traité »
         x->nextFrom = x->pushed - x->margin;
         x->done.store (x->pushed);
         x->trust.prepare (rate, 0.010);
@@ -136,7 +137,7 @@ std::unique_ptr<Rack::Plan> Rack::buildPlan() const
     }
     for (size_t ch = 0; ch < 2; ++ch)
     {
-        p->dryDelay[ch].prepare (p->exchange != nullptr ? std::min (p->chainLatency + kLongestPeriod, kMaxCompensatedLatency) : p->chainLatency);
+        p->dryDelay[ch].prepare (p->exchange != nullptr ? std::min (p->chainLatency + EffectLead::kLongestPeriod, kMaxCompensatedLatency) : p->chainLatency);
         p->dry[ch].assign ((size_t) maxBlock, 0.0f);
         p->input[ch].assign ((size_t) maxBlock, 0.0f);
     }
@@ -145,9 +146,10 @@ std::unique_ptr<Rack::Plan> Rack::buildPlan() const
 }
 
 // --- Thread audio ---------------------------------------------------------------------------
-void Rack::beginBlock (int numSamples, int period) noexcept
+void Rack::beginBlock (int numSamples, int lead, Clock::time_point patience) noexcept
 {
     begun = true;
+    patienceEnd = patience;
     played += numSamples;
     if (plan.hasNext())
     {
@@ -164,12 +166,10 @@ void Rack::beginBlock (int numSamples, int period) noexcept
     change.setTarget (plan.hasNext() ? 0.0f : 1.0f);
 
     // La marge ne change qu'ici : liveLatency() vaut pour tout le bloc.
+    if (lead > 0)
+        margin.store (std::min (std::max (lead, numSamples), EffectLead::kLongestPeriod), std::memory_order_relaxed);
     if (auto* p = plan.held(); p != nullptr && p->exchange != nullptr)
-    {
-        if (period > margin.load (std::memory_order_relaxed))
-            margin.store (std::min (period, kLongestPeriod), std::memory_order_relaxed);
         p->exchange->margin = margin.load (std::memory_order_relaxed);
-    }
 }
 
 int Rack::liveLatency() const noexcept
@@ -261,11 +261,24 @@ void Rack::processPlan (Plan& current, float* const* stereo, int numSamples) noe
         }
 }
 
+// Une carte qui livre plusieurs blocs d'affilée ne laisse pas aux effets le temps de les calculer, même légers : attendre
+// une ou deux millisecondes évite alors un raccord. Jamais au-delà de `patienceEnd`, et une seule fois par retard.
+std::int64_t Rack::awaitResult (Exchange& x, std::int64_t needed) const noexcept
+{
+    auto done = x.done.load (std::memory_order_acquire);
+    while (done < needed && Clock::now() < patienceEnd)
+    {
+        std::this_thread::yield();
+        done = x.done.load (std::memory_order_acquire);
+    }
+    return done;
+}
+
 // Le bloc part au thread du rack, et on reprend ce qu'il a rendu pour celui d'il y a `margin` échantillons.
 void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
 {
     auto& x = *p.exchange;
-    const auto done = x.done.load (std::memory_order_acquire);
+    auto done = x.done.load (std::memory_order_acquire);
     if (x.stalled && done == x.pushed)
     {
         x.stalled   = false;
@@ -292,6 +305,8 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
     }
 
     const bool usable = ! x.stalled && from >= x.validFrom; // faux juste après une interruption : ce n'est pas un retard
+    if (usable && x.missed == 0 && done < from + n)
+        done = awaitResult (x, from + n);
     const bool ready  = usable && done >= from + n;
     if (ready)
     {
@@ -299,12 +314,15 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
             for (int i = 0; i < n; ++i)
                 stereo[ch][i] = x.out[ch][(size_t) (from + i) & x.mask];
         if (x.missed > 0)
-            learnFrom (x);
+            noteMissed (x);
     }
     else if (usable || x.stalled)
     {
         if (x.missed == 0)
+        {
+            lastGap.store (0, std::memory_order_relaxed); // connu à la fin du retard
             lates.fetch_add (1, std::memory_order_relaxed);
+        }
         x.missed += n;
     }
 
@@ -373,18 +391,11 @@ void Rack::coverGap (Plan& p, float* const* stereo, int n, bool ready, std::int6
             s = 0.0f;
 }
 
-// Un retard isolé est rattrapé sans rien changer. S'il se répète, la marge s'allonge de ce qui a manqué.
-void Rack::learnFrom (Exchange& x) noexcept
+void Rack::noteMissed (Exchange& x) noexcept
 {
-    const int missed = std::exchange (x.missed, 0);
-    const auto second = (std::int64_t) x.rate;
-    if (x.pushed - kLongestPeriod < second)
-        return; // un plugin qui démarre est souvent lent une fois, et une seule
-    const auto before = std::exchange (lastLate, played);
-    const int now = margin.load (std::memory_order_relaxed);
-    if (before > 0 && played - before < 600 * second && now < kLongestMargin)
-        margin.store (std::min (now + missed, kLongestMargin), std::memory_order_relaxed);
-    else if (now >= kLongestMargin)
+    justMissed = std::exchange (x.missed, 0);
+    lastGap.store (justMissed, std::memory_order_relaxed);
+    if (margin.load (std::memory_order_relaxed) >= EffectLead::kLongest)
         noteHopeless();
 }
 

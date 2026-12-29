@@ -108,18 +108,9 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
             p->setValue (0.25f);
     for (int i = 0; i < 4; ++i) // le paramètre passe par le thread audio du plugin
         rack.process (stereo, kBlock);
-    CHECK (effect->stateMayHaveChanged());
+    CHECK_FALSE (effect->stateMayHaveChanged()); // sa fenêtre n'a pas été ouverte
     slot.pluginState = effect->saveState();
     CHECK_FALSE (slot.pluginState.empty());
-    CHECK_FALSE (effect->stateMayHaveChanged()); // la sauvegarde automatique le laissera tranquille
-    for (int i = 0; i < 4; ++i)
-        rack.process (stereo, kBlock);
-    CHECK_FALSE (effect->stateMayHaveChanged());
-    for (auto* p : plugin.instance().getParameters())
-        if (p->getName (32) == "Gain")
-            p->setValueNotifyingHost (0.25f);
-    CHECK (effect->stateMayHaveChanged());
-    effect->saveState();
     auto second = host.loadPlugin (slot, error);
     REQUIRE (second != nullptr);
     CHECK (second->saveState() == slot.pluginState);
@@ -131,6 +122,7 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
         windows.stayInFrontOf (console);
         windows.show (*effect, "Test");
         CHECK (windows.isOpen (*effect));
+        CHECK_FALSE (effect->stateMayHaveChanged()); // la sauvegarde automatique attendra qu'elle se ferme
         // Le système la garde devant la console.
         const auto& desktop = juce::Desktop::getInstance();
         int attached = 0;

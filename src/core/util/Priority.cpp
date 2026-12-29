@@ -46,7 +46,8 @@ bool claim (AVRT_PRIORITY wanted, int fallback) noexcept
 } // namespace
 
 bool claimAudioThread() noexcept { return claim (AVRT_PRIORITY_HIGH, THREAD_PRIORITY_TIME_CRITICAL); }
-void claimEffectThread() noexcept { claim (AVRT_PRIORITY_NORMAL, THREAD_PRIORITY_HIGHEST); }
+// Derrière Voicemeeter et notre propre callback : les effets ont de l'avance, eux non.
+void claimEffectThread() noexcept { claim (AVRT_PRIORITY_LOW, THREAD_PRIORITY_HIGHEST); }
 void offerRealtime (RealtimeGrant, void*) noexcept {}
 
 void keepFullSpeed() noexcept

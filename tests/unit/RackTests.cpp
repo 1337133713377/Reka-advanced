@@ -317,32 +317,98 @@ TEST_CASE ("un trou pendant une montée du son ne crée pas de bosse")
     }
 }
 
-TEST_CASE ("retards répétés : la marge s'allonge de ce qui manquait, puis plus rien ne dépasse")
+TEST_CASE ("retards répétés : le rack dit ce qui a manqué, et ne change jamais sa marge de lui-même")
 {
     auto effect = std::make_shared<test::SlowEffect> (1.0f);
     Player p ({ test::entry (effect) });
-    p.play (400); // plus d'une seconde
-    const auto late = [&]
+    p.play (400);
+    for (int i = 0; i < 3; ++i)
     {
         effect->held = true;
         p.play (4, false);
         effect->held = false;
         p.rack.waitUntilIdle();
         p.play (40);
-    };
-    late();
-    CHECK (p.rack.marginSamples() == kBlock); // un seul : rien ne change
-    late();
-    const int margin = p.rack.marginSamples();
-    CHECK (margin >= 4 * kBlock);
-    CHECK (p.rack.liveLatency() == margin);
+        CHECK (p.rack.takeMissed() >= 3 * kBlock);
+        CHECK (p.rack.takeMissed() == 0);
+        CHECK (p.rack.lastMissed() >= 3 * kBlock);
+        CHECK (p.rack.marginSamples() == kBlock);
+    }
+    p.rack.beginBlock (kBlock, 5 * kBlock); // la console en donne plus
+    p.play (40);
+    CHECK (p.rack.liveLatency() == 5 * kBlock);
     const auto counted = p.rack.lateCount();
-    late(); // le même retard tient maintenant dans la marge
-    CHECK (p.rack.lateCount() == counted);
-    CHECK (p.rack.marginSamples() == margin);
-    CHECK (p.click (kBlock * 10) < 0.04); // sans raccord : 0,4
-    p.rack.prepare (test::kRate, kBlock); // autres tampons : on repart de zéro
-    CHECK (p.rack.marginSamples() == kBlock);
+    effect->held = true;
+    p.play (4, false);
+    effect->held = false;
+    p.rack.waitUntilIdle();
+    p.play (40);
+    CHECK (p.rack.lateCount() == counted); // le même retard tient dedans
+    CHECK (p.click (kBlock * 10) < 0.04);  // sans raccord : 0,4
+}
+
+TEST_CASE ("un résultat presque prêt est attendu un instant ; un plugin bloqué, une seule fois")
+{
+    using namespace std::chrono_literals;
+    auto effect = std::make_shared<test::SlowEffect> (1.0f);
+    Rack rack;
+    rack.setEntries ({ test::entry (effect) });
+    rack.prepare (test::kRate, kBlock);
+    std::vector<float> l (kBlock), r (kBlock);
+    float* stereo[2] { l.data(), r.data() };
+    const auto play = [&] (Rack::Clock::duration patience)
+    {
+        const auto start = Rack::Clock::now();
+        rack.beginBlock (kBlock, 0, start + patience);
+        rack.process (stereo, kBlock);
+        return Rack::Clock::now() - start;
+    };
+    for (int i = 0; i < 200; ++i) // d'affilée, comme une carte qui se rattrape : le plugin n'a jamais le temps d'avance
+        play (2s);
+    CHECK (rack.lateCount() == 0);
+
+    effect->held = true;
+    play (0ms);
+    CHECK (play (50ms) >= 50ms);
+    CHECK (rack.lateCount() == 1);
+    const auto start = Rack::Clock::now();
+    for (int i = 0; i < 10; ++i)
+        play (200ms);
+    CHECK (Rack::Clock::now() - start < 200ms);
+    effect->held = false;
+}
+
+TEST_CASE ("avance des effets : elle ne bouge ni pour un retard isolé, ni pendant que le son joue")
+{
+    constexpr int second = (int) test::kRate;
+    EffectLead lead;
+    lead.prepare (test::kRate, 1024);
+    const auto play = [&] (int samples, bool calm = false) { return lead.update (samples, kBlock, calm); };
+    lead.missed (500); // un plugin qui démarre
+    CHECK (play (10 * second) == 1024);
+    lead.missed (500);
+    CHECK (lead.wanted() == 1024);
+    play (60 * second);
+    lead.missed (500); // une habitude : on le retient
+    const int wanted = lead.wanted();
+    CHECK (wanted >= 1524);
+    CHECK (play (second) == 1024); // mais le son joue
+    CHECK (play (kBlock, true) == wanted);
+
+    play (60 * second);
+    for (int i = 0; i < 3; ++i) // ils s'enchaînent : tout de suite, et d'un seul coup
+    {
+        CHECK (play (second) == wanted);
+        lead.missed (300);
+    }
+    CHECK (play (kBlock) == lead.wanted());
+    CHECK (lead.current() > wanted);
+
+    lead.prepare (test::kRate, 1024);
+    CHECK (lead.update (kBlock, 2048, false) == 2048); // au démarrage, la carte montre ce qu'elle livre d'un coup
+    lead.update (10 * second, 2048, false);
+    CHECK (lead.update (kBlock, 3072, false) == 2048);
+    CHECK (lead.update (kBlock, 100000, true) == EffectLead::kLongestPeriod);
 }
 
 TEST_CASE ("effet qui se reconfigure : le signal d'origine le remplace, aligné et sans claquer")
@@ -363,17 +429,18 @@ TEST_CASE ("retards sans fin, même avec la plus longue marge : l'effet s'arrêt
     auto effect = std::make_shared<test::SlowEffect> (1.0f);
     const auto slot = test::entry (effect);
     Player p ({ slot });
+    p.rack.prepare (test::kRate, kBlock, EffectLead::kLongest);
     p.play (400);
     for (int i = 0; i < 40 && slot.slot->fault() == SlotFault::none; ++i)
     {
         effect->held = true;
-        p.play (Rack::kLongestMargin / kBlock + 4, false);
+        p.play (EffectLead::kLongest / kBlock + 4, false);
         effect->held = false;
         p.rack.waitUntilIdle();
         p.play (60);
     }
     CHECK (slot.slot->fault() == SlotFault::cpuOverload);
-    CHECK (p.rack.marginSamples() == Rack::kLongestMargin);
+    CHECK (p.rack.marginSamples() == EffectLead::kLongest);
 }
 
 TEST_CASE ("bus d'effets : pendant un long retard, le retour se tait au lieu de doubler le son direct")
