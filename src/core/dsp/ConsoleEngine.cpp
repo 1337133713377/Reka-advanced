@@ -723,6 +723,7 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
         correction[b].process (eqs[b], block.channels[b][0], block.channels[b][1], n);
 
     guardBuses (block);
+    measureBuses (block);
 
     const auto used = (float) ((blockSeconds + secondsSince (start)) * block.sampleRate / n);
     const double played = audioSeconds.load (std::memory_order_relaxed) + n / block.sampleRate;
@@ -773,5 +774,21 @@ void ConsoleEngine::guardBuses (const BusBlock& block) noexcept
         lowest = std::min (lowest, guards[b].currentGain());
     }
     guardGain.store (lowest, std::memory_order_relaxed);
+}
+
+void ConsoleEngine::measureBuses (const BusBlock& block) noexcept
+{
+    for (size_t b = 0; b < outPeaks.size(); ++b)
+    {
+        float top = 0.0f;
+        for (const float* side : block.channels[b])
+            for (int i = 0; i < block.numSamples; ++i)
+                top = std::max (top, std::abs (side[i]));
+        top *= block.gain[b];
+        if (top > outPeaks[b].load (std::memory_order_relaxed))
+            outPeaks[b].store (top, std::memory_order_relaxed);
+        if (top > 1.001f)
+            outClipped[b].fetch_add (1, std::memory_order_relaxed);
+    }
 }
 } // namespace c1202

@@ -859,6 +859,7 @@ void MainView::openTiming()
                                        {
                                            settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
                                            settings.rekaCore = ! console.isSoundProtected();
+                                           host.setRekaHost (settings.rekaCore);
                                            if (onSettingsChanged)
                                                onSettingsChanged();
                                        }), true);

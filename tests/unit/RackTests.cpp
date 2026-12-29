@@ -423,6 +423,32 @@ TEST_CASE ("craquements : attribués à l'effet qui les crée, pas à celui qui 
     CHECK (chain[1].slot->heard().peakOut == doctest::Approx (0.6f).epsilon (0.05));
 }
 
+TEST_CASE ("craquements : un effet qui retarde un côté (Haas) n'en est pas accusé")
+{
+    dsp::ClickWatch watch;
+    watch.prepare (test::kRate);
+    std::vector<float> voice (48000 * 4), late (voice.size());
+    std::uint32_t noise = 1;
+    for (size_t i = 0; i < voice.size(); ++i)
+    {
+        noise = noise * 1664525u + 1013904223u;
+        voice[i] = 0.1f * (float) std::sin (2.0 * std::numbers::pi * 150.0 * (double) i / test::kRate) * ((i + 9000) % 14400 > 5000 && i > 5400 ? 1.0f : 0.0f)
+                 + ((i + 9000) % 14400 < 60 ? 0.2f : 0.0001f) * ((float) noise / 4294967296.0f - 0.5f);
+        late[i] = i >= 1200 ? voice[i - 1200] : 0.0f; // 25 ms
+    }
+    int born = 0, arriving = 0;
+    for (size_t i = 0; i + kBlock <= voice.size(); i += kBlock)
+    {
+        const float* const in[2] { &voice[i], &voice[i] };
+        const float* const out[2] { &voice[i], &late[i] };
+        const auto found = watch.process (in, out, kBlock);
+        born += found.born;
+        arriving += found.arriving;
+    }
+    CHECK (born == 0);
+    CHECK (arriving >= 20);
+}
+
 TEST_CASE ("avance des effets : elle ne bouge ni pour un retard isolé, ni pendant que le son joue")
 {
     constexpr int second = (int) test::kRate;

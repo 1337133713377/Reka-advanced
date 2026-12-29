@@ -132,16 +132,18 @@ void RackSlot::listen (const float* const* stereo, int numSamples) noexcept
         born.fetch_add ((std::uint32_t) found.born, std::memory_order_relaxed);
     if (found.arriving > 0)
         arriving.fetch_add ((std::uint32_t) found.arriving, std::memory_order_relaxed);
-    const auto raise = [numSamples] (std::atomic<float>& peak, const float* const* sides)
+    const auto raise = [numSamples] (std::atomic<float>& peak, std::atomic<float>& recent, const float* const* sides)
     {
-        float top = peak.load (std::memory_order_relaxed);
+        float top = 0.0f;
         for (int ch = 0; ch < 2; ++ch)
             for (int i = 0; i < numSamples; ++i)
                 top = std::max (top, std::abs (sides[ch][i]));
-        peak.store (top, std::memory_order_relaxed);
+        for (auto* kept : { &peak, &recent })
+            if (top > kept->load (std::memory_order_relaxed))
+                kept->store (top, std::memory_order_relaxed);
     };
-    raise (peakIn, before);
-    raise (peakOut, stereo);
+    raise (peakIn, recentIn, before);
+    raise (peakOut, recentOut, stereo);
 }
 
 void RackSlot::measure (double seconds, int numSamples) noexcept

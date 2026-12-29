@@ -51,6 +51,11 @@ exacte, et un fader au plancher donne du silence sans division par zéro.
 est calculé dans le bloc que Voicemeeter vient de donner. Rien n'est retenu ni limité à la sortie, la latence d'un plugin ne retarde que sa voie, et la
 priorité du thread de Voicemeeter reste la sienne. La suite décrit l'autre, où les plugins calculent à part.
 
+**Deux hôtes de plugins** sous Windows. Avec le cœur de REKA, un plugin est tenu par **l'hôte de REKA** (`src/host/reka`, repris de `reka-host`) :
+`NativeEffect` le met dans un slot et lui donne une fenêtre Windows, gardée devant la console. **JUCE** (`HostedPlugin`) prend ceux dont il ne veut pas
+(sans fenêtre, réglages refusés), tous les plugins avec l'autre cœur, et tous sous Linux. Le choix se fait au chargement. La scène garde toujours les
+réglages au format de JUCE : `PluginState` traduit dans les deux sens, et un plugin passe d'un hôte ou d'un système à l'autre sans rien perdre.
+
 La console et ses effets internes sont calculés dans le bloc en cours. Un rack qui contient un plugin ajoute sa marge contre les
 craquements à la latence propre de ses plugins. Le tout est compensé (voir [Racks et latence](#racks-et-latence)).
 
@@ -424,7 +429,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   │   └── linux/            backend PipeWire / JACK
 │   ├── nowplaying/           morceau en cours : Windows, MPRIS sous Linux
 │   ├── control/              ConsoleController, StudioController, DjController, réglages, bibliothèque, thèmes, chargement des chaînes, profils de casque, description des mises à jour
-│   ├── host/                 catalogues, analyse et chargement VST, import des chaînes, description du VST2, fenêtres, fichiers audio, téléchargement, mises à jour
+│   ├── host/                 catalogues, analyse et chargement VST, import des chaînes, hôte de plugins de REKA (`reka/`), description du VST2, fenêtres, fichiers audio, téléchargement, mises à jour
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
 ├── third_party/              PL_MPEG, le décodeur vidéo

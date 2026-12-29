@@ -32,15 +32,18 @@ public:
 
     // Après un arrêt brutal, la session peut être rouverte sans charger aucun plugin.
     void setLoadingEnabled (bool shouldLoad) { loadingEnabled = shouldLoad; }
+    // Sous Windows, les plugins chargés ensuite passent par l'hôte de REKA, ou par JUCE pour ceux dont il ne veut pas.
+    void setRekaHost (bool wanted) { rekaHost = wanted; }
 
 private:
     void blockPluginThatCrashedWhileLoading();
+    std::shared_ptr<IRackEffect> loadWithReka (const juce::PluginDescription&, const std::string& state) const;
 
     juce::AudioPluginFormatManager formats;
     PluginCatalog knownPlugins;
     ChainCatalog knownChains;
     PluginScanner folderScanner;
     juce::File loadingMarker;
-    bool loadingEnabled = true;
+    bool loadingEnabled = true, rekaHost = true;
 };
 } // namespace c1202

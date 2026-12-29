@@ -823,6 +823,37 @@ TEST_CASE ("rapport du son : ce qui est arrivé, à quel VST, sans rien de perso
     CHECK (later.find ("nés ici") != std::string::npos);
     CHECK (later.find ("il restait au moins") != std::string::npos);
 
+    // Trop fort pour la sortie : c'est dit, et le niveau est celui d'après le fader.
+    BusBlock buses;
+    buses.numSamples = 128;
+    buses.sampleRate = test::kRate;
+    std::array<std::vector<float>, 2 * kNumBuses> sound;
+    for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+        for (size_t side = 0; side < 2; ++side)
+        {
+            sound[2 * b + side].assign (128, b == B1 ? 1.0f : 0.1f);
+            buses.channels[b][side] = sound[2 * b + side].data();
+        }
+    buses.gain[B1] = 1.5f;
+    c.engine().setPluginsProtected (false);
+    StripBlock strips;
+    strips.numSamples = 128;
+    strips.sampleRate = test::kRate;
+    std::vector<float> nothing (128);
+    for (auto& s : strips.channels)
+        s = { nothing.data(), nothing.data() };
+    c.engine().processStrips (strips);
+    c.engine().service();
+    c.engine().processStrips (strips);
+    c.engine().processBuses (buses);
+    SoundLog levels;
+    std::this_thread::sleep_for (std::chrono::milliseconds (1050)); // un relevé par seconde
+    levels.watch (c);
+    const auto loudReport = levels.report (c);
+    CAPTURE (loudReport);
+    CHECK (loudReport.find ("SATURATION sur B1 : 3.5 dB") != std::string::npos);
+    CHECK (loudReport.find ("SATURATION sur A1") == std::string::npos);
+
     SoundLog log;
     for (size_t i = 0; i < SoundLog::kMost + 5; ++i)
         log.add ("ligne " + std::to_string (i) + ".");

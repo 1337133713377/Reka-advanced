@@ -1,4 +1,5 @@
-// Un plugin VST2/VST3 dans un slot du rack.
+// Un plugin VST2/VST3 dans un slot du rack, tenu par JUCE : sous Linux, et sous Windows quand l'hôte de REKA
+// (reka/NativeEffect.h) ne s'en charge pas.
 #pragma once
 
 #include "core/rack/IRackEffect.h"
@@ -16,6 +17,7 @@ public:
     ~HostedPlugin() override;
 
     std::string name() const override { return displayName; }
+    const char* host() const noexcept override { return "JUCE"; }
     void prepare (double sampleRate, int maxBlockSize) override;
     void process (float* const* stereo, int numSamples) noexcept override;
     bool mayStall() const noexcept override { return true; }

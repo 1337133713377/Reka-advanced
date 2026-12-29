@@ -9,10 +9,23 @@ add_library(reka_advanced_host STATIC
     PluginCatalog.cpp
     PluginHost.cpp
     PluginScanner.cpp
+    PluginState.cpp
     PluginWindows.cpp
     RekaArchive.cpp
     Updater.cpp
     WebFetcher.cpp)
+
+# L'hôte de plugins de REKA. Les interfaces VST3 (licence MIT) et leurs identifiants viennent de JUCE, qui les compile déjà.
+if(WIN32)
+    target_sources(reka_advanced_host PRIVATE
+        reka/NativeEffect.cpp
+        reka/Plugin.cpp
+        reka/Vst2Plugin.cpp
+        reka/Vst3Plugin.cpp)
+    set_source_files_properties(reka/NativeEffect.cpp reka/Plugin.cpp reka/Vst2Plugin.cpp reka/Vst3Plugin.cpp
+        PROPERTIES COMPILE_DEFINITIONS "$<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>")
+    target_include_directories(reka_advanced_host SYSTEM PRIVATE "${juce_SOURCE_DIR}/modules/juce_audio_processors_headless/format_types/VST3_SDK")
+endif()
 
 target_link_libraries(reka_advanced_host
     PUBLIC reka_advanced_core

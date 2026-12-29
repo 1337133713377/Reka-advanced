@@ -445,7 +445,8 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 3. **Ça craque ?** Cliquez sur **LE SON CRAQUE ?** : les tampons s'allongent d'un cran.
 
 Dans la même fenêtre, **Cœur audio de REKA (VST en direct)** est coché : vos VST n'ajoutent que leur propre retard. Décoché, ils calculent à part, avec
-21 ms d'avance au moins par rack qui en contient.
+21 ms d'avance au moins par rack qui en contient. Sous Windows, cette case choisit aussi ce qui fait tourner les VST : le système de REKA si elle est
+cochée, un autre sinon. Pour les VST déjà ouverts, ce second changement attend le prochain démarrage.
 
 | Réglage | À savoir |
 |---|---|
@@ -697,7 +698,7 @@ audio de REKA (VST en direct)**. Un VST en retard ne coupe alors plus le son, un
 échange, la voix revient un peu plus tard. À côté s'affichent les retards rattrapés et le VST le plus lent : c'est lui qu'il faut alléger en premier.
 
 **Pour savoir d'où ça vient**, dans la même fenêtre, cliquez sur **COPIER LE RAPPORT** juste après un craquement, puis collez-le à qui vous aide. Il donne
-l'heure de chaque accident et le VST en cause. Pour chaque VST, il compte aussi les craquements **nés ici** et ceux **déjà à l'entrée**. Rien n'est envoyé tout seul.
+l'heure de chaque accident et le VST en cause, le niveau de chaque sortie, et ce qui fait tourner chaque VST (*hôte REKA* ou *hôte JUCE*). Pour chaque VST, il compte aussi les craquements **nés ici** et ceux **déjà à l'entrée**. Rien n'est envoyé tout seul.
 
 Si ça continue, regardez les **décrochages**, en bas à droite :
 

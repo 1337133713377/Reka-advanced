@@ -49,7 +49,8 @@ public:
         for (auto& d : after)
             d.prepare (sampleRate, 0.01f);
         window  = (int) (0.010 * sampleRate);
-        sinceIn = window;
+        memory  = (int) (0.060 * sampleRate); // un effet Haas ou un court délai rend plus tard, sans l'annoncer, ce qui est entré
+        sinceIn = memory;
         waiting = 0;
     }
 
@@ -63,10 +64,10 @@ public:
         {
             const bool came = before[0].next (in[0][i]) | before[1].next (in[1][i]);
             const bool left = after[0].next (out[0][i]) | after[1].next (out[1][i]);
-            sinceIn = came ? 0 : std::min (sinceIn + 1, window);
+            sinceIn = came ? 0 : std::min (sinceIn + 1, memory);
             if (came)
                 waiting = 0;
-            if (left && sinceIn < window)
+            if (left && sinceIn < memory)
                 ++found.arriving;
             else if (left && waiting == 0)
                 waiting = window;
@@ -78,6 +79,6 @@ public:
 
 private:
     ClickDetector before[2], after[2];
-    int window = 480, sinceIn = 0, waiting = 0; // waiting : cassure sortie, dont l'entrée peut encore donner la cause
+    int window = 480, memory = 2880, sinceIn = 0, waiting = 0; // waiting : cassure sortie, dont l'entrée peut encore donner la cause
 };
 } // namespace c1202::dsp

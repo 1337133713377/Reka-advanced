@@ -122,6 +122,7 @@ public:
         backend = demo ? std::make_unique<SimulatedBackend> (arguments.contains ("--banana") ? kBananaLayout.forRouter() : RouterLayout {}) : createPlatformBackend();
         backend->setDeviceAssignments (settings.devices);
         host       = std::make_unique<PluginHost> (folder);
+        host->setRekaHost (settings.rekaCore);
         controller = std::make_unique<ConsoleController> (*backend, *host);
         controller->onEffectAboutToClose = [this] (IRackEffect& e) { pluginWindows.close (e); };
 

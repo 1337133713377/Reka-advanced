@@ -4,6 +4,7 @@
 
 #include "HostFixture.h"
 #include "host/HostedPlugin.h"
+#include "host/PluginState.h"
 #include "host/PluginWindows.h"
 #include "routing/SimulatedBackend.h"
 
@@ -12,6 +13,8 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
+
+ #include "host/reka/NativeEffect.h"
 #endif
 
 using namespace c1202;
@@ -51,6 +54,7 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
     Fixture f;
     f.install (C1202_TEST_PLUGIN);
     PluginHost host (f.data);
+    host.setRekaHost (false);
     f.scan (host);
     const auto* description = Fixture::testPlugin (host);
     REQUIRE (description != nullptr);
@@ -115,6 +119,16 @@ TEST_CASE ("chargement, audio, latence, état et fenêtre")
     REQUIRE (second != nullptr);
     CHECK (second->saveState() == slot.pluginState);
 
+    // Un aller et retour par le format de REKA n'y change rien.
+    const auto asReka = rekaStateOf (slot.pluginState);
+    REQUIRE (asReka.has_value());
+    const auto back = sceneStateOf ({ reinterpret_cast<const char*> (asReka->data()), asReka->size() }, 0);
+    CHECK (rekaStateOf (back) == asReka);
+    slot.pluginState = back;
+    const auto third = host.loadPlugin (slot, error);
+    REQUIRE (third != nullptr);
+    CHECK (third->saveState() == second->saveState());
+
     if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr)
     {
         juce::DocumentWindow console ("Console", juce::Colours::black, 0);
@@ -157,6 +171,7 @@ TEST_CASE ("un VST2 se charge, traite le son et retrouve ses réglages")
     f.install (C1202_TEST_VST2_GAIN);
     f.install (C1202_TEST_VST2_BLOC);
     PluginHost host (f.data);
+    host.setRekaHost (false);
     f.scan (host);
     CHECK (host.catalog().blocked().empty());
     const auto plugins = host.catalog().plugins();
@@ -196,6 +211,14 @@ TEST_CASE ("un VST2 se charge, traite le son et retrouve ses réglages")
         CHECK (level (*second) == doctest::Approx (0.75f));
         CHECK (second->name() == description.name.toStdString());
 
+        const auto asReka = rekaStateOf (slot.pluginState);
+        REQUIRE (asReka.has_value());
+        slot.pluginState = sceneStateOf ({ reinterpret_cast<const char*> (asReka->data()), asReka->size() }, description.uniqueId);
+        const auto third = host.loadPlugin (slot, error);
+        REQUIRE (third != nullptr);
+        third->prepare (48000.0, kBlock);
+        CHECK (level (*third) == doctest::Approx (0.75f));
+
         if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
             continue;
         PluginWindows windows;
@@ -206,6 +229,128 @@ TEST_CASE ("un VST2 se charge, traite le son et retrouve ses réglages")
         CHECK_FALSE (windows.isOpen (*effect));
     }
 }
+
+TEST_CASE ("réglages d'un plugin : ce qui n'est pas lisible est refusé, sans lire au-delà")
+{
+    CHECK (sceneStateOf ("", 0).empty());
+    CHECK (sceneStateOf ("ZZZZ1234", 0).empty());
+    CHECK_FALSE (rekaStateOf ("").has_value());
+    CHECK_FALSE (rekaStateOf ("pas du base64 !").has_value());
+    const std::vector<std::uint8_t> chunk { 'R', 'K', 'C', '2', 1, 2, 3, 4, 5 };
+    const auto scene = sceneStateOf ({ reinterpret_cast<const char*> (chunk.data()), chunk.size() }, 1234);
+    CHECK (rekaStateOf (scene) == chunk);
+    const std::vector<std::uint8_t> values { 'R', 'K', 'P', '2', 0xff, 0xff, 0xff, 0xff, 2, 0, 0, 0, 0, 0, 0x80, 0x3f, 0, 0, 0, 0x3f };
+    const auto bank = sceneStateOf ({ reinterpret_cast<const char*> (values.data()), values.size() }, 1234);
+    CHECK (rekaStateOf (bank) == values);
+    for (const auto& whole : { scene, bank })
+        for (std::size_t kept = 0; kept < whole.size(); kept += 4)
+            CHECK_FALSE (rekaStateOf (whole.substr (0, kept)).has_value());
+}
+
+#if JUCE_WINDOWS
+TEST_CASE ("l'hôte de REKA : VST3 et VST2, son, réglages échangés avec JUCE, fenêtre devant la console")
+{
+    Fixture f;
+    f.install (C1202_TEST_PLUGIN);
+    f.install (C1202_TEST_VST2_GAIN);
+    f.install (C1202_TEST_VST2_BLOC);
+    PluginHost host (f.data);
+    f.scan (host);
+    const auto plugins = host.catalog().plugins();
+    REQUIRE (plugins.size() == 3);
+    constexpr int kBlock = 128;
+    const auto level = [] (IRackEffect& e)
+    {
+        float top = 0.0f;
+        for (int b = 0; b < 4; ++b) // passé la latence, et l'arrivée d'un réglage
+        {
+            std::vector<float> l (kBlock, 1.0f), r (kBlock, -1.0f);
+            float* stereo[2] { l.data(), r.data() };
+            e.process (stereo, kBlock);
+            CHECK_FALSE (e.skippedLast());
+            CHECK (r[kBlock - 1] == -l[kBlock - 1]);
+            top = l[kBlock - 1];
+        }
+        return top;
+    };
+    for (const auto& description : plugins)
+    {
+        CAPTURE (description.name);
+        auto slot = PluginHost::slotFor (description);
+        std::string error;
+        host.setRekaHost (true);
+        const auto effect = host.loadPlugin (slot, error);
+        REQUIRE (effect != nullptr);
+        CHECK (std::string (effect->host()) == "REKA");
+        CHECK (effect->name() == description.name.toStdString());
+        effect->prepare (48000.0, kBlock);
+        CHECK (effect->latencySamples() == (description.pluginFormatName == "VST3" ? 64 : 32));
+        CHECK (level (*effect) == doctest::Approx (0.5f));
+
+        // Réglé dans JUCE, relu par REKA, puis l'inverse.
+        host.setRekaHost (false);
+        const auto byJuce = host.loadPlugin (slot, error);
+        REQUIRE (byJuce != nullptr);
+        CHECK (std::string (byJuce->host()) == "JUCE");
+        byJuce->prepare (48000.0, kBlock);
+        for (auto* p : dynamic_cast<HostedPlugin&> (*byJuce).instance().getParameters())
+            if (p->getName (32) == "Gain")
+                p->setValue (0.75f);
+        CHECK (level (*byJuce) == doctest::Approx (0.75f));
+        slot.pluginState = byJuce->saveState();
+        host.setRekaHost (true);
+        const auto second = host.loadPlugin (slot, error);
+        REQUIRE (second != nullptr);
+        CHECK (std::string (second->host()) == "REKA");
+        second->prepare (44100.0, kBlock);
+        CHECK (level (*second) == doctest::Approx (0.75f));
+        slot.pluginState = second->saveState();
+        host.setRekaHost (false);
+        const auto third = host.loadPlugin (slot, error);
+        REQUIRE (third != nullptr);
+        third->prepare (48000.0, kBlock);
+        CHECK (level (*third) == doctest::Approx (0.75f));
+
+        // Des réglages illisibles pour REKA ne font pas perdre le plugin : JUCE le prend.
+        host.setRekaHost (true);
+        auto odd = slot;
+        odd.pluginState = "AAAA";
+        const auto rescued = host.loadPlugin (odd, error);
+        REQUIRE (rescued != nullptr);
+        CHECK (std::string (rescued->host()) == "JUCE");
+
+        if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+            continue;
+        juce::DocumentWindow console ("Console", juce::Colours::black, 0);
+        console.setVisible (true);
+        PluginWindows windows;
+        windows.stayInFrontOf (console);
+        CHECK_FALSE (effect->stateMayHaveChanged());
+        windows.show (*effect, "Test");
+        REQUIRE (windows.isOpen (*effect));
+        CHECK_FALSE (effect->stateMayHaveChanged());
+        auto& native = dynamic_cast<NativeEffect&> (*effect);
+        CHECK (GetWindow (native.handle(), GW_OWNER) == (HWND) console.getPeer()->getNativeHandle());
+        CHECK (IsWindowVisible (native.handle()));
+        RECT inside {};
+        GetClientRect (native.handle(), &inside);
+        CHECK (inside.right > 100);
+        CHECK (inside.bottom > 50);
+        pumpUntil ([] { return false; }, 200);
+        CHECK (level (*effect) == doctest::Approx (0.5f)); // le son continue, fenêtre ouverte
+        windows.rename (*effect, "Ailleurs");
+        windows.show (*effect, "Ailleurs");
+        PostMessageW (native.handle(), WM_CLOSE, 0, 0); // la croix
+        pumpUntil ([&] { return ! windows.isOpen (*effect); }, 2000);
+        CHECK_FALSE (windows.isOpen (*effect));
+        CHECK (effect->stateMayHaveChanged());
+        windows.show (*effect, "Test");
+        windows.close (*effect);
+        CHECK (native.handle() == nullptr);
+        CHECK (level (*effect) == doctest::Approx (0.5f));
+    }
+}
+#endif
 
 TEST_CASE ("une scène venue de l'autre OS retrouve le plugin ; un plugin absent est expliqué")
 {

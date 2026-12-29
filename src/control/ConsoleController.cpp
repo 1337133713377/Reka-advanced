@@ -489,6 +489,7 @@ std::vector<ConsoleController::SlotView> ConsoleController::slots (RackId id) co
         SlotView v;
         v.id     = s.id;
         v.effect = s.effect.get();
+        v.slot   = s.slot.get();
         if (s.slot == nullptr)
         {
             v.name    = states[i].plugin.name;
