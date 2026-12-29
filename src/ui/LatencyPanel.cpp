@@ -109,7 +109,7 @@ LatencyPanel::LatencyPanel (ConsoleController& c, std::function<void()> driverCh
     for (size_t i = 0; i < presets.size(); ++i)
     {
         presets[i].setButtonText (utf8 (names[i]) + "  " + juce::String (kPresets[i]));
-        presets[i].setTooltip (utf8 ("Règle d'un coup WDM et KS sur ") + juce::String (kPresets[i]) + utf8 (" échantillons, et MME sur le double, 512 au moins"));
+        presets[i].setTooltip (utf8 ("Règle d'un coup WDM et KS sur ") + juce::String (kPresets[i]) + utf8 (" échantillons, et MME sur le double, 512 au moins. Coupe le son un instant"));
         setThemeColour (presets[i], juce::TextButton::buttonOnColourId, colour::accent);
         presets[i].onClick = [this, i] { change ([i] (EngineTiming& t) { t.setBuffers (kPresets[i]); }); };
         addAndMakeVisible (presets[i]);
@@ -408,6 +408,6 @@ void LatencyPanel::paint (juce::Graphics& g)
     section (outputTitle, "Vos sorties", "Le délai est un retard ajouté exprès : glissez pour le régler, double-clic pour zéro.");
     section (inputTitle, "Vos micros", std::any_of (inputs.begin(), inputs.end(), [] (const Device& r) { return r.shown; })
                                            ? "Un micro qui passe par MME arrive nettement en retard." : "Aucun micro n'est choisi dans Voicemeeter.");
-    section (bufferTitle, "Tampons, par type de pilote", "Court : moins de retard. Long : moins de craquements. Un changement coupe le son un instant.");
+    section (bufferTitle, "Tampons, par type de pilote", "Court : moins de retard. Long : moins de craquements.");
 }
 } // namespace c1202::ui
