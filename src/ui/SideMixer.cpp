@@ -1,7 +1,5 @@
 #include "SideMixer.h"
 
-#include "MediaUi.h"
-
 namespace c1202::ui
 {
 namespace
@@ -56,21 +54,23 @@ public:
         fader.setBounds (area);
         meter.setTravel (fader.getPositionOfValue (1.0), fader.getPositionOfValue (0.0));
     }
+    void paintOverChildren (juce::Graphics&) override { colour::leavePlace(); }
     void paint (juce::Graphics& g) override
     {
+        colour::enterPlace (*this);
         g.fillAll (colour::panel (colour::strip));
         g.setColour (tint.get());
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.fillRect (name.getBounds());
         float x = (float) tag.getX();
         const float w = tags.empty() ? 0.0f : (float) tag.getWidth() / (float) tags.size();
-        for (const auto& [full, colour] : tags) // qui entre dans cette voie, en plus de son entrée
+        for (const auto& [full, back] : tags) // qui entre dans cette voie, en plus de son entrée
         {
             const auto box  = juce::Rectangle<float> (x, (float) tag.getY() + 1.0f, w, (float) tag.getHeight() - 2.0f).reduced (0.5f, 0.0f);
             const auto text = tags.size() == 1 ? full : full.fromLastOccurrenceOf (" ", false, false).substring (0, 1); // « A », « B », « S »
-            g.setColour (colour);
+            g.setColour (back);
             g.fillRoundedRectangle (box, 2.0f);
-            g.setColour (colour::ink);
+            g.setColour (colour::readable (back, colour::ink));
             g.setFont (font (10.0f, true));
             g.drawFittedText (text, box.toNearestInt(), juce::Justification::centred, 1, 0.6f);
             x += w;
@@ -80,9 +80,10 @@ public:
 protected:
     using Tags = std::vector<std::pair<juce::String, juce::Colour>>;
 
-    SideColumn (ConsoleController& c, const juce::String& faderName, Tint t, Tint cap = colour::faderCap)
+    SideColumn (ConsoleController& c, const juce::String& faderName, int place, Tint t, Tint cap = colour::faderCap)
         : BoundPanel (c), fader (faderName, cap), tint (t)
     {
+        colour::setPlace (*this, place);
         name.setFont (font (12.0f, true));
         name.setJustificationType (juce::Justification::centred);
         setThemeColour (name, juce::Label::textColourId, colour::ink);
@@ -125,10 +126,10 @@ class SideMixer::Strip final : public SideColumn
 {
 public:
     Strip (ConsoleController& c, StudioController& s, DjController& d, int destination)
-        : SideColumn (c, destinationName (destination) + " fader", destination == kUsbDestination ? Tint (colour::tintUsb) : Tint (channelTint (destination))),
+        : SideColumn (c, destinationName (destination) + " fader", destination, destination == kUsbDestination ? Tint (colour::tintUsb) : Tint (channelTint (destination))),
           studio (s), dj (d), index (destination), usb (destination == kUsbDestination),
-          mute ("MUTE", title() + "couper", colour::ledRed), solo ("SOLO", title() + "solo", colour::ledYellow),
-          pfl ("PFL", title() + utf8 ("écoute avant fader dans le casque"), colour::ledGreen),
+          mute ("MUTE", title() + "couper", colour::mute), solo ("SOLO", title() + "solo", colour::solo),
+          pfl ("PFL", title() + utf8 ("écoute avant fader dans le casque"), colour::pfl),
           gain ("GAIN", title() + "GAIN", ValueControl::linear (spec::kGainMinDb, spec::kGainMaxDb, spec::kGainDefaultDb, "dB"), colour::knobGain),
           high ("HIGH", title() + "HIGH 12 kHz", eqRange(), colour::knobEq), mid ("MID", title() + "MID 1 kHz", eqRange(), colour::knobEq),
           low ("LOW", title() + "LOW 80 Hz", eqRange(), colour::knobEq), pan ("PAN", title() + "panoramique", ValueControl::pan(), colour::knobPan)
@@ -212,8 +213,8 @@ class SideMixer::Master final : public SideColumn
 {
 public:
     explicit Master (ConsoleController& c)
-        : SideColumn (c, "L MIX R fader", colour::tintMaster, colour::masterCap),
-          phones ("CASQUE", "PHONES / CTRL ROOM", ValueControl::fader(), colour::accent), mute ("MUTE", "Couper L MIX R", colour::ledRed)
+        : SideColumn (c, "L MIX R fader", kMasterColumn, colour::tintMaster, colour::masterCap),
+          phones ("CASQUE", "PHONES / CTRL ROOM", ValueControl::fader(), colour::accent), mute ("MUTE", "Couper L MIX R", colour::mute)
     {
         bind (fader, [] (auto& s) -> auto& { return s.buses[(size_t) s.master.mainBus].gainDb; });
         bind (mute, [] (auto& s) -> auto& { return s.buses[(size_t) s.master.mainBus].mute; });
@@ -273,6 +274,15 @@ SideMixer::SideMixer (ConsoleController& c, StudioController& s, DjController& d
 
 SideMixer::~SideMixer() = default;
 
+void SideMixer::showColumns (const ShownColumns& wanted)
+{
+    if (std::exchange (shown, wanted) == wanted)
+        return;
+    for (size_t i = 0; i < shown.size(); ++i)
+        strips[i]->setVisible (shown[i]);
+    resized();
+}
+
 void SideMixer::refresh()
 {
     for (auto& s : strips)
@@ -294,7 +304,7 @@ void SideMixer::resized()
     stopPlayers.setBounds (header.removeFromLeft (header.getWidth() / 2).reduced (1));
     effectsOff.setBounds (header.reduced (1));
 
-    const int count = (int) strips.size(), room = area.getWidth() - kMasterWidth - 3;
+    const int count = (int) std::ranges::count (shown, true), room = area.getWidth() - kMasterWidth - 3;
     const bool scrolls = room < count * kStripMin;
     const auto bar     = area.removeFromBottom (scrolls ? viewport.getScrollBarThickness() : 0);
     master->setBounds (area.removeFromRight (kMasterWidth));
@@ -304,11 +314,13 @@ void SideMixer::resized()
     const float width = scrolls ? (float) std::max (kStripMin, juce::roundToInt ((float) room / (std::floor ((float) room / (float) kStripMin - 0.5f) + 0.5f)))
                                 : std::min ((float) kStripMax, (float) room / (float) count);
     row.setSize (juce::roundToInt (width * (float) count), area.getHeight());
-    for (int i = 0; i < count; ++i)
-    {
-        const int x = juce::roundToInt (width * (float) i), next = juce::roundToInt (width * (float) (i + 1));
-        strips[(size_t) i]->setBounds (x, 0, next - x - 1, area.getHeight());
-    }
+    int place = 0;
+    for (auto& s : strips)
+        if (s->isVisible())
+        {
+            const int x = juce::roundToInt (width * (float) place), next = juce::roundToInt (width * (float) ++place);
+            s->setBounds (x, 0, next - x - 1, area.getHeight());
+        }
 }
 
 void SideMixer::paint (juce::Graphics& g)

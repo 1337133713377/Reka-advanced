@@ -1,5 +1,6 @@
 #include "ChainPanel.h"
 
+#include "MediaUi.h"
 #include "RackView.h"
 #include "core/util/TextFold.h"
 
@@ -20,10 +21,11 @@ juce::String placeName (const ConsoleState& state, RackId id)
     return RackView::describe (id) + (isDefault ? juce::String() : utf8 ("  « ") + utf8 (given) + utf8 (" »"));
 }
 
-// Tous les racks, les inserts post-fader, plus rares, en dernier.
-std::vector<RackId> allPlaces()
+// Tous les racks que l'on peut entendre, les inserts post-fader, plus rares, en dernier.
+std::vector<RackId> allPlaces (const ConsoleController& console)
 {
     auto racks = allRacks();
+    std::erase_if (racks, [&console] (RackId id) { return isInternalRack (console, id); });
     std::ranges::stable_partition (racks, [] (RackId id) { return id.kind != RackId::Kind::channelPost; });
     return racks;
 }
@@ -96,7 +98,7 @@ private:
 class ChainPanel::StripRow final : public juce::Component
 {
 public:
-    StripRow (const reka::Strip& s, const ChainImporter& importer, const ConsoleState& state, const reka::Document& document) : strip (s), places (strip.effects.size())
+    StripRow (const reka::Strip& s, const ChainImporter& importer, const ConsoleController& console, const reka::Document& document) : strip (s), racks (allPlaces (console)), places (strip.effects.size())
     {
         title = document.isBackup ? utf8 (strip.name) : utf8 ("Chaîne d'effets");
         if (! strip.enabled)
@@ -104,7 +106,7 @@ public:
         choice.addItem ("Ne pas charger", 1);
         for (const auto id : racks)
         {
-            names.add (placeName (state, id));
+            names.add (placeName (console.state(), id));
             choice.addItem (names[names.size() - 1], names.size() + 1);
         }
         choice.setTitle ("Destination de " + title);
@@ -229,7 +231,7 @@ private:
     }
 
     static constexpr int kPadding = 10;
-    const std::vector<RackId> racks = allPlaces();
+    const std::vector<RackId> racks;
     juce::StringArray names; // même ordre
     std::vector<Place> places;
     std::vector<std::unique_ptr<EffectChip>> chips;
@@ -238,7 +240,7 @@ private:
 };
 
 ChainPanel::ChainPanel (ConsoleController& console, PluginHost& h, const juce::File& file, reka::Document d)
-    : host (h), document (std::move (d)), name (file.getFileName())
+    : host (h), channels (allPlaces (console)), document (std::move (d)), name (file.getFileName())
 {
     if (! document.name.empty() && utf8 (document.name) != file.getFileNameWithoutExtension())
         name << utf8 ("  —  ") << utf8 (document.name);
@@ -248,6 +250,7 @@ ChainPanel::ChainPanel (ConsoleController& console, PluginHost& h, const juce::F
     if (const auto date = juce::Time::fromISO8601 (utf8 (document.created)); date.toMilliseconds() > 0)
         origin << utf8 ("  ·  ") << date.formatted (utf8 ("%d/%m/%Y à %H:%M"));
 
+    std::erase_if (channels, [] (RackId id) { return id.kind != RackId::Kind::channelPre; });
     const ChainImporter importer (host.catalog());
     int missing = 0, unsupported = 0;
     for (const auto& strip : document.strips)
@@ -269,7 +272,7 @@ ChainPanel::ChainPanel (ConsoleController& console, PluginHost& h, const juce::F
     {
         if (strip.effects.empty()) // rien à charger : ce serait une ligne pour rien
             continue;
-        rows.push_back (std::make_unique<StripRow> (strip, importer, console.state(), document));
+        rows.push_back (std::make_unique<StripRow> (strip, importer, console, document));
         rows.back()->sendTo (suggestion (console.state(), strip, document));
         rows.back()->onChange = [this] { updateButton(); resized(); };
         list.addAndMakeVisible (*rows.back());
@@ -308,14 +311,14 @@ void ChainPanel::updateButton()
 
 void ChainPanel::spread()
 {
-    int next = 0;
+    size_t next = 0;
     for (auto& row : rows)
     {
         std::optional<RackId> rack;
         if (row->strip.isMaster)
             rack = { RackId::Kind::master, 0 };
-        else if (next < spec::kNumChannels)
-            rack = { RackId::Kind::channelPre, next++ };
+        else if (next < channels.size())
+            rack = channels[next++];
         row->sendTo (rack);
     }
 }

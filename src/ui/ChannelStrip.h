@@ -19,6 +19,7 @@ public:
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override { colour::leavePlace(); }
 
     std::function<void (RackId)> onOpenRack;
 

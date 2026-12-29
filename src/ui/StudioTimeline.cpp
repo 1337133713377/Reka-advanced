@@ -189,7 +189,7 @@ void StudioTimeline::paint (juce::Graphics& g)
         }
         if (all.empty())
         {
-            g.setColour (colour::dim);
+            g.setColour (colour::readable (colour::laneBack, colour::dim));
             g.setFont (font (16.0f));
             g.drawFittedText (utf8 ("Déposez ici vos fichiers audio : chacun aura sa piste.\nOu ajoutez une piste d'enregistrement avec « + Piste »."),
                               getLocalBounds().withTrimmedTop (StudioLayout::kRulerHeight).reduced (20), juce::Justification::centred, 4);
@@ -297,7 +297,7 @@ void StudioTimeline::paintClip (juce::Graphics& g, const StudioTrack& track, con
 
     g.setColour (tint.withMultipliedAlpha (alpha));
     g.fillRect (area.withHeight (kClipTitle));
-    g.setColour (colour::ink);
+    g.setColour (colour::readable (tint, colour::ink));
     g.setFont (font (11.0f, true));
     auto title = utf8 (c.name);
     if (c.mute)

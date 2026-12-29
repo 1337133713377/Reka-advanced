@@ -173,8 +173,9 @@ Windows 10 ou 11, 64 bits.
 - **Vous aviez `Mixeur2027.exe` ou `Console1202.exe` ?** Supprimez-le et lancez le nouveau : il reprend vos réglages.
 - **« Windows a protégé votre ordinateur »** : le programme n'est pas signé. *Informations complémentaires*, puis *Exécuter quand même*.
 
-**Banana ou Potato ?** Banana a trois entrées et trois sorties réelles (A1 à A3), Potato cinq de chaque. Le reste de la console est
-identique, platines et studio compris.
+**Banana ou Potato ?** Banana a trois entrées et trois sorties réelles (A1 à A3), Potato cinq de chaque. Avec Banana, les
+trois colonnes que seul Potato possède (CH 4, CH 5 et USB / 2-TRACK) sont cachées ; elles reviennent quand vous ouvrez Potato. Le reste de la
+console est identique, platines et studio compris.
 
 ---
 
@@ -217,11 +218,11 @@ boutons **A1 à B3** disent ensuite où il va.
 
 | Colonne | Ce qui y arrive au départ |
 |---|---|
-| CH 1 à CH 5 | Entrée 1 à 5 : micros, instruments. Avec Banana, 4 et 5 sont « internes », libres pour les platines et le studio |
+| CH 1 à CH 5 | Entrée 1 à 5 : micros, instruments. Avec Banana, qui n'a pas les entrées 4 et 5, CH 4 et CH 5 sont cachées |
 | CH 6 | rien ; à choisir en cliquant sur son entrée |
 | CH 7/8 | le son des applications envoyé vers l'entrée virtuelle (VAIO) |
 | CH 9/10 | le son envoyé vers l'entrée AUX, et **les deux platines** |
-| USB / 2-TRACK | la troisième entrée virtuelle, et **les pistes du studio** |
+| USB / 2-TRACK | la troisième entrée virtuelle, et **les pistes du studio**. Cachée avec Banana tant que le studio n'a rien à y jouer |
 | FX 1 à FX 4 | les effets partagés, comme une réverbération pour plusieurs voies |
 | L MIX R | la sortie principale |
 
@@ -562,6 +563,21 @@ enregistrez **L MIX R** sur une piste.
 | **Studio analogique** | bois, cuivre et ambre |
 | **Nord** | des tons froids et doux |
 | **Contraste élevé** | lire sans effort |
+
+### Choisir vos couleurs
+
+*Réglages > Couleurs...*
+
+![La page Couleurs](images/couleurs.png)
+
+1. **Teinte de toute l'application** : une seule couleur, et tout le thème la suit. **Retirer** rend celles du thème.
+2. **Couleur de chaque élément** : cliquez sur un carré, puis choisissez dans le nuancier ou tapez un code comme `ff8800`. Le résultat se voit
+   aussitôt.
+3. Pour ne changer qu'une colonne, choisissez-la dans la liste (Voie 1, USB, FX 2, L MIX R...). Sa couleur passe avant celle de toute
+   l'application.
+
+**Défaut** rend une couleur au thème, **Tout remettre** les rend toutes. Si vous changez un fond, les textes que vous n'avez pas choisis
+s'éclaircissent ou s'assombrissent pour rester lisibles. Changer de thème garde vos couleurs, mais pas la teinte.
 
 ### Mettre une image en fond
 

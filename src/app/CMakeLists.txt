@@ -20,6 +20,7 @@ target_sources(RekaAdvanced PRIVATE
     ../ui/Backdrop.cpp
     ../ui/ChainPanel.cpp
     ../ui/ChannelStrip.cpp
+    ../ui/ColoursPanel.cpp
     ../ui/Controls.cpp
     ../ui/DiagnosticPanel.cpp
     ../ui/DjView.cpp

@@ -32,10 +32,11 @@ void setUpCaption (juce::Label& label, const juce::String& text)
 } // namespace
 
 // --- Base -----------------------------------------------------------------------------------
-MixerColumn::MixerColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, const juce::String& columnName, Tint t,
+MixerColumn::MixerColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, const juce::String& columnName, int place, Tint t,
                           RackId rack, std::optional<RackId> postFader, int meterColumns, Tint faderCap)
     : BoundPanel (c), effects (c, h, w, rack, postFader), fader (columnName + " fader", faderCap), meter (meterColumns), tint (t)
 {
+    colour::setPlace (*this, place);
     name.setText (columnName, juce::dontSendNotification);
     name.setFont (font (13.5f, true));
     name.setJustificationType (juce::Justification::centred);
@@ -100,6 +101,7 @@ void MixerColumn::resized()
 
 void MixerColumn::paint (juce::Graphics& g)
 {
+    colour::enterPlace (*this);
     g.fillAll (colour::panel (colour::strip));
     g.setColour (colour::line.withAlpha (0.7f));
     for (const int y : separators)
@@ -115,16 +117,16 @@ void MixerColumn::paint (juce::Graphics& g)
 
 // --- Voie -----------------------------------------------------------------------------------
 ChannelColumn::ChannelColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, int ch)
-    : MixerColumn (c, h, w, "Voie " + juce::String (spec::kChannelNames[(size_t) ch]), channelTint (ch),
+    : MixerColumn (c, h, w, "Voie " + juce::String (spec::kChannelNames[(size_t) ch]), ch, channelTint (ch),
                    { RackId::Kind::channelPre, ch }, RackId { RackId::Kind::channelPost, ch }),
       channel (ch), stereo (spec::isStereoChannel (ch)),
       pad ("PAD", channelPrefix (ch) + utf8 ("atténuateur −20 dB"), colour::ledYellow),
       lowCut ("80Hz", channelPrefix (ch) + utf8 ("coupe-bas 80 Hz"), colour::ledYellow),
       usb ("USB", channelPrefix (ch) + utf8 ("source LINE ou USB"), colour::ledBlue),
       pre ("PRE", channelPrefix (ch) + utf8 ("départ AUX avant (allumé) ou après le fader"), colour::ledYellow),
-      mute ("MUTE", channelPrefix (ch) + "couper", colour::ledRed),
-      solo ("SOLO", channelPrefix (ch) + "solo", colour::ledYellow),
-      pfl ("PFL", channelPrefix (ch) + utf8 ("écoute avant fader dans le casque"), colour::ledGreen),
+      mute ("MUTE", channelPrefix (ch) + "couper", colour::mute),
+      solo ("SOLO", channelPrefix (ch) + "solo", colour::solo),
+      pfl ("PFL", channelPrefix (ch) + utf8 ("écoute avant fader dans le casque"), colour::pfl),
       aux ("AUX", channelPrefix (ch) + utf8 ("départ AUX"), ValueControl::send(), colour::knobAux),
       gain ("GAIN", channelPrefix (ch) + "GAIN", ValueControl::linear (spec::kGainMinDb, spec::kGainMaxDb, spec::kGainDefaultDb, "dB"), colour::knobGain),
       high ("HIGH", channelPrefix (ch) + "HIGH 12 kHz", ValueControl::linear (-spec::kEqRangeDb, spec::kEqRangeDb, 0.0f, "dB"), colour::knobEq),
@@ -230,8 +232,8 @@ void ChannelColumn::layOut (Sections s)
 
 // --- Retour USB -----------------------------------------------------------------------------
 UsbColumn::UsbColumn (ConsoleController& c, PluginHost& h, PluginWindows& w)
-    : MixerColumn (c, h, w, "USB / 2-TRACK", colour::tintUsb, { RackId::Kind::usbReturn, 0 }),
-      mute ("MUTE", "Couper le retour USB / 2-TRACK", colour::ledRed), routes (c, "Retour USB", {}, 4)
+    : MixerColumn (c, h, w, "USB / 2-TRACK", kUsbColumn, colour::tintUsb, { RackId::Kind::usbReturn, 0 }),
+      mute ("MUTE", "Couper le retour USB / 2-TRACK", colour::mute), routes (c, "Retour USB", {}, 4)
 {
     bind (fader, [] (auto& s) -> auto& { return s.usbReturn.gainDb; });
     bind (mute, [] (auto& s) -> auto& { return s.usbReturn.mute; });
@@ -260,11 +262,11 @@ void UsbColumn::layOut (Sections s)
 
 // --- Bus d'effets ---------------------------------------------------------------------------
 FxColumn::FxColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, int b)
-    : MixerColumn (c, h, w, "FX " + juce::String (b + 1), colour::tintFx, { RackId::Kind::fx, b }, {}, 1), bus (b),
+    : MixerColumn (c, h, w, "FX " + juce::String (b + 1), kFirstFxColumn + b, colour::tintFx, { RackId::Kind::fx, b }, {}, 1), bus (b),
       toAux ("VERS AUX", "FX " + juce::String (b + 1) + " retour vers AUX", ValueControl::send(), colour::knobAux),
       send ("SEND", "FX " + juce::String (b + 1) + utf8 (" niveau général des départs"), ValueControl::send (0.0f), colour::knobFx),
       parameter ("PARAM", "FX " + juce::String (b + 1) + utf8 (" PARAMETER de l'effet interne"), ValueControl::percent(), colour::knobMaster),
-      mute ("MUTE", "Couper FX " + juce::String (b + 1), colour::ledRed),
+      mute ("MUTE", "Couper FX " + juce::String (b + 1), colour::mute),
       routes (c, "FX " + juce::String (b + 1), Routes { (size_t) b }, 4)
 {
     const auto i = (size_t) bus;
@@ -315,12 +317,12 @@ void FxColumn::layOut (Sections s)
 
 // --- Master ---------------------------------------------------------------------------------
 MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& w, NowPlaying& m)
-    : MixerColumn (c, h, w, "L MIX R", colour::tintMaster, { RackId::Kind::master, 0 }, {}, 2, colour::masterCap),
+    : MixerColumn (c, h, w, "L MIX R", kMasterColumn, colour::tintMaster, { RackId::Kind::master, 0 }, {}, 2, colour::masterCap),
       auxSend ("AUX SEND", "AUX SEND", ValueControl::send (0.0f), colour::knobAux),
       phones ("CASQUE", "PHONES / CTRL ROOM", ValueControl::fader(), colour::accent),
       phantom ("+48V", utf8 ("Témoin +48 V : à commuter sur votre interface audio, aucun pilote ne permet de le faire d'ici"), colour::ledRed),
       bypassAll ("SANS EFFETS", utf8 ("Contourner tous les effets, dans toutes les colonnes"), colour::ledRed),
-      mute ("MUTE", "Couper L MIX R", colour::ledRed),
+      mute ("MUTE", "Couper L MIX R", colour::mute),
       music (m), player (m)
 {
     bind (fader, [] (auto& s) -> auto& { return s.buses[(size_t) s.master.mainBus].gainDb; });
@@ -422,7 +424,7 @@ BusPanel::BusPanel (ConsoleController& c) : BoundPanel (c)
         setThemeColour (row.name, juce::TextButton::buttonColourId, colour::section);
         row.name.onClick = [this, b] { showMenu ((int) b); };
         row.gain = std::make_unique<Knob> (name, ValueControl::fader(), colour::knobMaster);
-        row.mute = std::make_unique<LedButton> ("M", "Couper le bus " + juce::String (kBusNames[b]), colour::ledRed);
+        row.mute = std::make_unique<LedButton> ("M", "Couper le bus " + juce::String (kBusNames[b]), colour::mute);
         bind (*row.gain, [b] (auto& s) -> auto& { return s.buses[b].gainDb; });
         bind (*row.mute, [b] (auto& s) -> auto& { return s.buses[b].mute; });
         addAndMakeVisible (row.name);
@@ -525,7 +527,7 @@ void BusPanel::paint (juce::Graphics& g)
     const auto plate = getLocalBounds().removeFromBottom (kName);
     g.setColour (colour::knobMaster.darker (0.1f));
     g.fillRect (plate);
-    g.setColour (colour::ink);
+    g.setColour (colour::readable (colour::knobMaster, colour::ink));
     g.setFont (font (13.5f, true));
     g.drawText ("SORTIES", plate, juce::Justification::centred);
 }

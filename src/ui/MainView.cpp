@@ -84,11 +84,27 @@ void MainView::ConsoleSurface::addAll()
     setSize ((int) strips.size() * ChannelStrip::kWidth + MasterSection::kWidth, kHeight);
 }
 
+bool MainView::ConsoleSurface::showColumns (const ShownColumns& shown)
+{
+    int width = MasterSection::kWidth;
+    for (size_t i = 0; i < strips.size(); ++i)
+    {
+        strips[i]->setVisible (shown[i]);
+        width += shown[i] ? ChannelStrip::kWidth : 0;
+    }
+    master->showUsb (shown[(size_t) kUsbDestination]);
+    if (width == getWidth())
+        return false;
+    setSize (width, kHeight);
+    return true;
+}
+
 void MainView::ConsoleSurface::resized()
 {
     auto area = getLocalBounds();
     for (auto& s : strips)
-        s->setBounds (area.removeFromLeft (ChannelStrip::kWidth));
+        if (s->isVisible())
+            s->setBounds (area.removeFromLeft (ChannelStrip::kWidth));
     master->setBounds (area);
 }
 
@@ -135,9 +151,9 @@ void MainView::StatusBar::paint (juce::Graphics& g)
                 << juce::String (console.engine().cpuLoad() * 100.0f, 1) << utf8 (" %  ·  décrochages ") << juce::String (s.xruns);
     }
     g.setFont (font (12.5f));
-    g.setColour (colour::silkscreen);
+    g.setColour (colour::readable (colour::groove, colour::silkscreen));
     g.drawText (figures, area.removeFromRight (540), juce::Justification::centredRight);
-    g.setColour (colour::dim);
+    g.setColour (colour::readable (colour::groove, colour::dim));
     if (! s.licenseNotice.empty() && getWidth() > 1100)
         text << utf8 ("  ·  ") << utf8 (s.licenseNotice);
     g.drawText (text, area, juce::Justification::centredLeft, true);
@@ -145,7 +161,7 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 
 // --- Vue principale -------------------------------------------------------------------------
 MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, Updater& u, NowPlaying& m, const juce::File& data, const juce::File& djRecordings)
-    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), music (m), theme (themeFromId (s.theme)), backdrop (s.wallpaper, data), mixer (c, h, w, m), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), updater (u), music (m), theme (themeFromId (s.theme), s.colours), backdrop (s.wallpaper, data), mixer (c, h, w, m), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
       statusBar (c), diagnostic (c),
       studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
       djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::deckB),
@@ -217,6 +233,8 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     setWantsKeyboardFocus (true);
     setOpaque (true); // l'image ou la couleur de fond couvre tout : inutile de peindre la fenêtre dessous
 
+    applyColours(); // les colonnes qui ont leurs propres couleurs
+    showColumns();
     const bool small = settings.mode == MainMode::console;
     setSize (small ? 1010 : 1640, small ? 780 : 900);
     applyLayout();
@@ -250,6 +268,7 @@ void MainView::timerCallback()
 
     console.pump();
     watchDropouts();
+    showColumns();
     if (hasSideMixer())
         sideMixer.refresh();
     else if (settings.mode == MainMode::console)
@@ -282,6 +301,15 @@ void MainView::timerCallback()
     else if (connected && ! wasConnected)
         diagnostic.setVisible (false);
     wasConnected = connected;
+}
+
+void MainView::showColumns()
+{
+    const auto shown = columnsToShow (console, studio, dj);
+    mixer.showColumns (shown);
+    sideMixer.showColumns (shown);
+    if (surface.showColumns (shown) && settings.mode == MainMode::console)
+        resized();
 }
 
 // Le son décroche plusieurs fois de suite : la console y remédie elle-même, et le dit.
@@ -598,6 +626,7 @@ void MainView::showSettingsMenu()
     menu.addItem (utf8 ("Périphériques..."), [this] { openSettings (SettingsPanel::Page::devices); });
     menu.addItem ("Plugins et analyse...", [this] { openSettings (SettingsPanel::Page::plugins); });
     menu.addItem (utf8 ("Apparence et thèmes..."), [this] { openSettings (SettingsPanel::Page::appearance); });
+    menu.addItem ("Couleurs...", [this] { openSettings (SettingsPanel::Page::colours); });
     menu.addSeparator();
     menu.addItem (utf8 ("Retour de la voix et délais..."), [this] { openTiming(); });
     menu.addItem ("Correction du casque...", [this] { openEq (kUnassigned); });
@@ -643,7 +672,7 @@ void MainView::openSettings (std::optional<SettingsPanel::Page> page)
     if (settingsWindow == nullptr)
     {
         const auto& build = updater.build();
-        auto panel = std::make_unique<SettingsPanel> (console, host, settings, backdrop, "Version " + utf8 (build.build > 0 ? build.describe() : build.version + ", compilée à la main"), [this] (int t) { setTheme (t); });
+        auto panel = std::make_unique<SettingsPanel> (console, host, settings, backdrop, "Version " + utf8 (build.build > 0 ? build.describe() : build.version + ", compilée à la main"), [this] (int t) { setTheme (t); }, [this] { applyColours(); });
         panel->onChange      = [this] { if (onSettingsChanged) onSettingsChanged(); };
         panel->onOpenLibrary = [this] { openLibrary(); };
         panel->onScanStarted = [this] { announceScan = true; };
@@ -660,10 +689,16 @@ void MainView::openSettings (std::optional<SettingsPanel::Page> page)
 void MainView::setTheme (int wanted)
 {
     settings.theme = themes()[(size_t) wanted].id;
-    theme.apply (wanted, { this, &rack }); // pendant la vidéo d'ouverture, ou fermé, l'un comme l'autre n'est dans aucune fenêtre
-    backdrop.themeChanged();
+    settings.colours.tint.reset(); // un thème a sa propre teinte ; les couleurs choisies une à une restent
+    applyColours();
     if (onSettingsChanged)
         onSettingsChanged();
+}
+
+void MainView::applyColours()
+{
+    theme.apply (themeFromId (settings.theme), settings.colours, { this, &rack }); // pendant la vidéo d'ouverture, ou fermé, l'un comme l'autre n'est dans aucune fenêtre
+    backdrop.themeChanged();
 }
 
 // --- Bibliothèque ---------------------------------------------------------------------------

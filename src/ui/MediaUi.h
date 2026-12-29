@@ -2,12 +2,12 @@
 #pragma once
 
 #include "Controls.h"
-#include "control/ConsoleController.h"
 #include "control/MediaPool.h"
+#include "control/ShownColumns.h"
 
 namespace c1202::ui
 {
-juce::Colour channelTint (int channel); // la même que dans le mixeur
+const colour::Role& channelTint (int channel); // la même que dans le mixeur
 const colour::Role& deckColour (int deck);
 juce::Colour trackColour (int index);
 
@@ -17,7 +17,6 @@ juce::String formatBpm (double bpm);                        // « --- » si inco
 // Où un lecteur entre dans la console.
 // Entrée que le moteur n'a pas, comme VAIO 3 sous Voicemeeter Banana : les platines et le studio peuvent
 // quand même jouer dans sa voie.
-bool isInternalStrip (const ConsoleController&, int strip);
 juce::String internalStripNote (const ConsoleController&);
 juce::String destinationName (int destination);
 juce::String customName (const ConsoleController&, int channel); // « nom » donné par l'utilisateur, précédé d'une espace ; vide sinon

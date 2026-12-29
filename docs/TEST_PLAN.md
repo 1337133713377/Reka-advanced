@@ -10,7 +10,7 @@ chaque envoi.
 | `unit.scene` | aller-retour JSON exact, fichiers abîmés ou incomplets, valeurs hors plage, accents | ✓ | ✓ |
 | `unit.reka` | lecture des `.reka` et `.rekafx` de REKA, REAPER, Equalizer APO et Banana ; fichiers abîmés, tronqués ou trop gros refusés ; scène écrite en `.reka` et relue ; projets `.rpp` : pistes, master, VST gardés, autres formats laissés de côté | ✓ | ✓ |
 | `unit.scan` | dossiers écartés, liens brisés et en boucle, dossiers interdits, raccourcis Windows, en-têtes des plugins, annulation, mémoire des fichiers déjà vus | ✓ | ✓ |
-| `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés | ✓ | ✓ |
+| `unit.library` | recherche, filtres, tri ; thèmes complets et assez contrastés ; couleurs choisies : partout, par colonne, teinte lisible quelle qu'elle soit, réglages abîmés | ✓ | ✓ |
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic, retard changé sans claquer, saturation évitée sans marche de volume | ✓ | ✓ |
 | `unit.eq` | profils AutoEq, Equalizer APO et REW, refus expliqués, son conforme à la courbe, fondu sans clic, sortie seule corrigée ; recherche, liste gardée, hors ligne, avec un **faux réseau** | ✓ | ✓ |
 | `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio, effet ajouté, déplacé ou retiré sans claquer ; plugin bloqué ou trop lent : ni attente, ni claquement, le son de l'effet se prolonge, marge qui s'allonge et qui est retenue | ✓ | ✓ |
@@ -19,7 +19,7 @@ chaque envoi.
 | `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, cartes relues seulement si besoin, décrochages comptés, un seul bloc perdu compris, blocs livrés par paquets, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
 | `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse, chaîne chargée puis annulée, tampons rallongés cran par cran, à la main ou tout seuls, réglage refusé qui n'est pas redemandé, tampon refusé par un pilote ASIO, sauvegarde qui n'interroge que les plugins modifiés | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu ; vidéo d'ouverture : images, son, durée, fichier abîmé | ✓ | ✓ |
-| `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
+| `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement ; colonnes cachées avec Banana | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
 | `unit.nowplaying` | lecteur de musique : pause, commandes, pochettes, application fermée ou figée, avec un **faux système** | ✓ | ✓ |
 | `unit.wallpaper` | image de fond : réduction, flou, assombrissement, copie, fichier illisible refusé, réglages abîmés corrigés | ✓ | ✓ |
@@ -70,11 +70,11 @@ faux Voicemeeter.
 | W9 | Laisser une autre application prendre les inserts | son nom apparaît ; reprise dès qu'elle les rend |
 | W10 | Fenêtre d'activation de Voicemeeter affichée | la console attend ou signale, et **n'interagit pas** avec elle |
 | W11 | Débrancher puis rebrancher la carte son A1 | l'audio reprend sans relancer la console |
-| W12 | Banana : jouer une platine dans la voie 9/10, puis 4, puis USB | on l'entend en A1 chaque fois ; fader et MUTE de la voie agissent |
+| W12 | Banana : jouer une platine dans la voie 9/10, puis 4, puis USB | on l'entend en A1 chaque fois ; la colonne apparaît avec le morceau, son fader et son MUTE agissent |
 | W13 | Éteindre A1 sur la voie de la platine qui joue | bandeau rouge avec la raison ; il part quand on rallume A1 |
 | W14 | Mettre 500 ms à A1 dans System Settings, puis SUPPRIMER LES DÉLAIS | le retard s'affiche en rouge, puis disparaît, à l'oreille aussi ; System Settings montre 0 |
 | W15 | RAPIDE, puis SÛR | brève coupure, bloc de la barre d'état à 128 puis 512 ; mêmes valeurs dans System Settings |
-| W16 | Banana : SOLO sur la voie USB pendant qu'un micro est ouvert | seul le retour USB s'entend |
+| W16 | Banana : piste du studio dans USB, SOLO sur cette voie pendant qu'un micro est ouvert | seul le retour USB s'entend |
 | W17 | Carte et micro en MME, s'écouter au casque sur A1, puis RETARD AU MINIMUM | cartes en WDM dans Voicemeeter, tampons à 128, « swift » actif ; la voix revient nettement plus tôt, les millisecondes baissent |
 | W18 | Même chose avec une carte ASIO sur A1 | la carte reste en ASIO. Si le son décroche, son tampon passe à 512 ; si elle le refuse, le son revient en dix secondes |
 | W27 | Dix plugins lourds sur plusieurs voies, ouvrir et fermer leurs fenêtres, dix minutes | aucun craquement ; « retards d'effets rattrapés » peut monter |
@@ -121,6 +121,7 @@ faux Voicemeeter.
 | P10 | Ouvrir un `.reka` enregistré sur ce PC par REKA, puis Annuler | mêmes effets, mêmes réglages ; l'annulation rend la console d'avant |
 | P11 | Déposer un `.rekafx` sur la fenêtre, et un dossier dans la liste de la bibliothèque | la chaîne s'ouvre ; le dossier s'ajoute |
 | P12 | Passer les six thèmes, une fenêtre de plugin et une plaque détachée ouvertes, puis relancer | tout change aussitôt, le choix est retrouvé |
+| P12b | *Réglages > Couleurs* : une teinte, puis le MUTE et le fond d'une seule voie, dans les quatre vues ; relancer | tout change à mesure, le choix est retrouvé, « Tout remettre » rend le thème |
 | P13 | Ouvrir un vrai `.rpp`, « Répartir dans l'ordre », envoyer un VST sur un bus d'effets, CHARGER | mêmes effets et mêmes réglages que dans REAPER ; Annuler rend la console d'avant |
 | P14 | Sous Windows, plusieurs VST2 du commerce : fenêtre, son, scène enregistrée et rouverte | ils se comportent comme les VST3 |
 | P15 | Ouvrir un plugin et la bibliothèque, cliquer sur la console, la réduire, la ramener, puis passer à un autre logiciel | les deux restent devant la console, partent et reviennent avec elle, sans rester devant l'autre logiciel |

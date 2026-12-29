@@ -145,7 +145,8 @@ La correspondance est la même partout :
 | Retour USB / 2-TRACK | 8 | VAIO3 | **interne** | « REKA Advanced - Entrée VAIO3 / USB » |
 | Bus | 1 à 8 | A1–A5, B1–B3 | A1–A3, B1, B2 | A1–A5, B1–B3 |
 
-**Interne** : Banana n'a pas cette entrée, mais les platines et le studio peuvent y jouer (voir plus bas).
+**Interne** : Banana n'a pas cette entrée. La colonne est cachée (`ShownColumns`), mais les platines et le studio peuvent y jouer (voir plus bas),
+et elle revient tant que l'un d'eux le fait.
 
 L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent dans le
 mixeur, en cliquant sur le nom d'un bus.
@@ -302,11 +303,16 @@ Une pochette ne dépasse pas 4 Mo. `DemoPlayer` fournit trois morceaux inventés
 cours au moment de dessiner : changer de thème, c'est changer de palette et tout redessiner. Les composants de JUCE, qui gardent leurs
 couleurs, les reçoivent par `setThemeColour` et sont mis à jour par `Theme::apply`, fenêtres cachées comprises. Le choix est dans `settings.json`.
 
+**Couleurs choisies.** `ColourChoices` note une teinte et des couleurs par élément, partout (`mute`) ou dans une colonne (`mute@voie1`).
+`resolvePalette` en tire une palette entière pour toute l'application et une par colonne, textes lisibles compris. Une colonne se déclare par
+`colour::setPlace` et dessine tout son contenu avec sa palette, entre `enterPlace` et `leavePlace` : aucune commande n'a à le savoir.
+
 **Image de fond.** `Wallpaper` réduit, floute et teinte l'image, sans rien savoir de l'écran ; `Backdrop` le fait sur un thread de basse priorité,
 une seule fois par réglage ou par taille de fenêtre, puis n'a plus qu'à recopier le résultat. Le moteur audio n'attend jamais ce thread. Les panneaux
 se peignent par `fillBack` et `colour::panel`, qui les rendent un peu transparents quand une image est là.
 
-Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCatalog.cpp`.
+Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCatalog.cpp`. Ajouter un élément à la page Couleurs : une ligne dans
+`ThemeColours.cpp`.
 
 ## Fichiers
 
@@ -314,7 +320,7 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 |---|---|---|
 | scène `*.reka` | tous les réglages, racks et états de plugins ; `*.json` jusqu'à la version 0.0.2, toujours lu | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
-| `settings.json` | périphériques, dossiers à analyser, thème, image de fond, avance apprise des plugins, vue affichée, projet ouvert | non |
+| `settings.json` | périphériques, dossiers à analyser, thème, couleurs choisies, image de fond, avance apprise des plugins, vue affichée, projet ouvert | non |
 | projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |
 | `studio.json` | projet en cours, enregistré dans les secondes qui suivent une modification | non |
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |

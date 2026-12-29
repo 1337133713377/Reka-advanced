@@ -220,7 +220,7 @@ void SendBar::paint (juce::Graphics& g)
     g.drawRoundedRectangle (area, 3.0f, 0.8f);
 
     const auto text = getLocalBounds().reduced (5, 0);
-    g.setColour (position > 0.0f ? colour::silkscreen : colour::dim);
+    g.setColour (colour::readable (colour::field, position > 0.0f ? colour::silkscreen : colour::dim));
     g.setFont (font (10.5f, true));
     g.drawText (label, text, juce::Justification::centredLeft);
     g.setFont (font (10.5f));
@@ -314,7 +314,7 @@ void LedMeter::paint (juce::Graphics& g)
         const int lit = stepsFor (column[(size_t) c].db), held = stepsFor (column[(size_t) c].heldDb) - 1;
         for (int i = 0; i < spec::kNumMeterLeds; ++i)
         {
-            const auto tint = i >= spec::kFirstRedLed ? colour::ledRed : i >= spec::kFirstYellowLed ? colour::ledYellow : colour::ledGreen;
+            const auto tint = i >= spec::kFirstRedLed ? colour::meterHigh : i >= spec::kFirstYellowLed ? colour::meterMid : colour::meterLow;
             g.setColour (i < lit || i == held ? tint : tint.withMultipliedBrightness (0.22f));
             g.fillRect (juce::Rectangle<float> (inner.getX() + (float) c * w, inner.getBottom() - (float) (i + 1) * h, w, h).reduced (1.0f, 0.9f));
         }
@@ -353,12 +353,12 @@ void BarMeter::paint (juce::Graphics& g)
                 g.fillRect (bar.withTop (level).withBottom (low));
             }
         };
-        zone (kFaderMinDb, -12.0f, colour::ledGreen);
-        zone (-12.0f, -3.0f, colour::ledYellow);
-        zone (-3.0f, 0.0f, colour::ledRed);
+        zone (kFaderMinDb, -12.0f, colour::meterLow);
+        zone (-12.0f, -3.0f, colour::meterMid);
+        zone (-3.0f, 0.0f, colour::meterHigh);
         if (data.heldDb > kFaderMinDb)
         {
-            g.setColour (data.heldDb >= -3.0f ? colour::ledRed : colour::screenText);
+            g.setColour (data.heldDb >= -3.0f ? colour::meterHigh : colour::screenText);
             g.fillRect (bar.withY (yFor (std::min (data.heldDb, 6.0f)) - 1.0f).withHeight (1.6f));
         }
     }

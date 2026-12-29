@@ -60,7 +60,7 @@ public:
         if (! main || ! isEnabled())
             g.drawEllipse (area, 1.0f);
 
-        g.setColour (! isEnabled() ? colour::dim.withAlpha (0.5f) : main ? (juce::Colour) colour::ink : (juce::Colour) colour::silkscreen);
+        g.setColour (! isEnabled() ? colour::dim.withAlpha (0.5f) : main ? colour::readable (colour::accent, colour::ink) : (juce::Colour) colour::silkscreen);
         const auto c = area.getCentre();
         juce::Path symbol;
         if (main && playing)

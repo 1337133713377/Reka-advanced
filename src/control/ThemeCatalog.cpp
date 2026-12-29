@@ -24,7 +24,7 @@ struct Row
 };
 
 using R = ThemeRole;
-constexpr std::array<Row, kNumThemeRoles> kRows { {
+constexpr std::array<Row, (std::size_t) R::mute> kRows { {
     //                      studio    clair     minuit    analogique nord     contraste
     { R::chassis,       { { 0x2b2e33, 0xe6e8eb, 0x12131f, 0x2e251f, 0x2e3440, 0x000000 } } },
     { R::strip,         { { 0x33373d, 0xf7f8fa, 0x1a1c2e, 0x3a2f27, 0x3b4252, 0x0d0d0d } } },
@@ -95,12 +95,22 @@ constexpr bool everyRoleInOrder()
 }
 static_assert (everyRoleInOrder());
 
+constexpr std::array kFollowed { R::ledRed, R::ledYellow, R::ledGreen, R::ledGreen, R::ledBlue, R::ledGreen, R::ledYellow, R::ledRed }; // à partir de R::mute
+constexpr std::array<std::uint32_t, 8> kChannelTints { 0x73aec7, 0xc77396, 0x7fc773, 0x7f73c7, 0xc79673, 0x73c7ae, 0xc573c7, 0xb1c773 };
+static_assert ((int) R::mute + (int) kFollowed.size() == (int) R::channel1 && (int) R::channel1 + (int) kChannelTints.size() == kNumThemeRoles);
+
 constexpr auto kPalettes = []
 {
     std::array<Palette, kNumThemes> palettes {};
     for (std::size_t t = 0; t < palettes.size(); ++t)
+    {
         for (std::size_t r = 0; r < kRows.size(); ++r)
             palettes[t][r] = kRows[r].colours[t];
+        for (std::size_t f = 0; f < kFollowed.size(); ++f)
+            palettes[t][(std::size_t) R::mute + f] = palettes[t][(std::size_t) kFollowed[f]];
+        for (std::size_t c = 0; c < kChannelTints.size(); ++c)
+            palettes[t][(std::size_t) R::channel1 + c] = kChannelTints[c];
+    }
     return palettes;
 }();
 
@@ -118,6 +128,11 @@ double luminance (std::uint32_t colour)
 const std::array<ThemeInfo, kNumThemes>& themes() { return kThemes; }
 
 const Palette& themePalette (int theme) { return kPalettes[(std::size_t) std::clamp (theme, 0, kNumThemes - 1)]; }
+
+std::optional<ThemeRole> followedRole (ThemeRole role)
+{
+    return role >= R::mute && role < R::channel1 ? std::optional (kFollowed[(std::size_t) role - (std::size_t) R::mute]) : std::nullopt;
+}
 
 int themeFromId (std::string_view id)
 {

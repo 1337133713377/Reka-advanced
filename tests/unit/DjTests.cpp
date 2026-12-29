@@ -1,5 +1,7 @@
 #include "AudioHelpers.h"
-#include "control/DjController.h"
+#include "control/ShownColumns.h"
+#include "routing/SimulatedBackend.h"
+#include "routing/voicemeeter/VoicemeeterLayout.h"
 
 #include <doctest/doctest.h>
 
@@ -342,6 +344,56 @@ TEST_CASE_FIXTURE (ControllerFixture, "enregistrement du set : la sortie princip
     CHECK (back.length() == 48000);
     CHECK (back.channels[1][47000] == doctest::Approx (-0.25f));
     CHECK (dj.stopRecording().empty());
+}
+
+TEST_CASE_FIXTURE (ControllerFixture, "colonnes : Banana cache celles que seul Potato a, tant que rien n'y joue")
+{
+    struct NoPlugins final : IPluginLoader
+    {
+        std::shared_ptr<IRackEffect> loadPlugin (SlotState&, std::string&) override { return nullptr; }
+    } loader;
+    TemporaryFolder folder;
+    StudioEngine studioEngine;
+    SimulatedBackend potato, banana (kBananaLayout.forRouter());
+    ConsoleController full (potato, loader), small (banana, loader);
+    StudioController studio (studioEngine, small.engine(), pool, fromPath (folder.path));
+    const auto shown = [&] { return columnsToShow (small, studio, dj); };
+
+    full.pump();
+    small.pump();
+    CHECK (columnsToShow (full, studio, dj) == kAllColumns);
+    const ShownColumns without { true, true, true, false, false, true, true, true, false }; // 4, 5 et USB / 2-TRACK
+    CHECK (shown() == without);
+    CHECK (isInternalRack (small, { RackId::Kind::channelPost, 3 }));
+    CHECK (isInternalRack (small, { RackId::Kind::usbReturn, 0 }));
+    CHECK_FALSE (isInternalRack (small, { RackId::Kind::channelPre, 5 })); // sans entrée, mais pas absente
+    CHECK_FALSE (isInternalRack (small, { RackId::Kind::master, 0 }));
+
+    // Ce qui agit sur le son se voit.
+    const auto with = [&] (size_t column) { auto columns = without; columns[column] = true; return columns; };
+    small.edit ([] (ConsoleState& s) { s.channels[3].solo = true; });
+    CHECK (shown() == with (3));
+    small.edit ([] (ConsoleState& s) { s.channels[3].solo = false; s.channels[4].pfl = true; });
+    CHECK (shown() == with (4));
+    small.edit ([] (ConsoleState& s) { s.channels[4].pfl = false; });
+
+    dj.edit (0, [] (DjDeck& d) { d.destination = 4; });
+    CHECK (shown() == without); // platine vide
+    REQUIRE (load (0, "lent"));
+    CHECK (shown() == with (4));
+    dj.edit (0, [] (DjDeck& d) { d.destination = 7; });
+    CHECK (shown() == without);
+
+    studio.edit ("piste", [] (StudioProject& p) { p.tracks.emplace_back(); });
+    REQUIRE (studio.project().tracks.back().output == kUsbDestination);
+    CHECK (shown() == without); // piste vide
+    studio.edit ("clip", [] (StudioProject& p) { auto& c = p.tracks.back().clips.emplace_back(); c.path = "lent"; c.length = 1.0; });
+    CHECK (shown() == with ((size_t) kUsbDestination));
+
+    // Une entrée présente donnée à la voie 4 la ramène, et cache celle qui prend la sienne.
+    studio.edit ("retrait", [] (StudioProject& p) { p.tracks.clear(); });
+    small.edit ([] (ConsoleState& s) { std::swap (s.channels[0].strip, s.channels[3].strip); });
+    CHECK (shown() == ShownColumns { false, true, true, true, false, true, true, true, false });
 }
 
 TEST_SUITE_END();
