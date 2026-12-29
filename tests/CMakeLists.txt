@@ -16,14 +16,15 @@ add_executable(reka_advanced_unit_tests
     unit/SceneTests.cpp
     unit/StudioTests.cpp
     unit/UpdateTests.cpp
-    unit/VoicemeeterBackendTests.cpp)
+    unit/VoicemeeterBackendTests.cpp
+    unit/WallpaperTests.cpp)
 target_link_libraries(reka_advanced_unit_tests PRIVATE reka_advanced_core doctest::doctest nlohmann_json::nlohmann_json)
 target_include_directories(reka_advanced_unit_tests PRIVATE unit)
 target_compile_definitions(reka_advanced_unit_tests PRIVATE "C1202_INTRO=\"${PROJECT_SOURCE_DIR}/assets/intro.mpg\"")
 reka_advanced_enable_warnings(reka_advanced_unit_tests)
 
 # Une entrée CTest par suite : elles s'exécutent en parallèle et un échec se localise d'un coup d'œil.
-foreach(suite IN ITEMS scene reka scan library dsp eq rack mix engine voicemeeter controller media nowplaying dj studio update)
+foreach(suite IN ITEMS scene reka scan library dsp eq rack mix engine voicemeeter controller media nowplaying dj studio update wallpaper)
     add_test(NAME unit.${suite} COMMAND reka_advanced_unit_tests --test-suite=${suite} --no-skipped-summary)
     set_tests_properties(unit.${suite} PROPERTIES TIMEOUT 60)
 endforeach()

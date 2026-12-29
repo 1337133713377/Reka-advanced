@@ -67,6 +67,7 @@ std::string AppSettings::toJson() const
                   { "pluginFolders", pluginFolders },
                   { "scanWholeComputer", scanWholeComputer },
                   { "theme", theme },
+                  { "wallpaper", { { "image", wallpaper.image }, { "blur", wallpaper.blur }, { "darkness", wallpaper.darkness }, { "opacity", wallpaper.opacity } } },
                   { "view", kModes[(size_t) mode] },
                   { "studioProject", studioProject },
                   { "rackShown", rackShown },
@@ -119,6 +120,11 @@ AppSettings AppSettings::fromJson (std::string_view text)
         s.studioProject = it->get<std::string>();
     readBool ("scanWholeComputer", s.scanWholeComputer);
     s.theme = get (root, "theme", s.theme);
+    if (const auto w = root.find ("wallpaper"); w != root.end() && w->is_object())
+    {
+        s.wallpaper = { get (*w, "image", s.wallpaper.image), get (*w, "blur", s.wallpaper.blur), get (*w, "darkness", s.wallpaper.darkness), get (*w, "opacity", s.wallpaper.opacity) };
+        s.wallpaper.sanitise();
+    }
     readBool ("rackShown", s.rackShown);
     readBool ("rackDetached", s.rackDetached);
     readBool ("intro", s.intro);

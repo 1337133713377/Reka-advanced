@@ -99,6 +99,9 @@ leurs réglages, leur ordre et leur bypass.
 
 *Réglages > Apparence et thèmes...* Un clic applique le thème à toute l'application ; il est enregistré et revient à chaque ouverture.
 
+Dans la même page, **Choisir une image...** met votre photo derrière la console, avec plus ou moins de flou. Le son n'en souffre pas : l'image
+est préparée une seule fois, à l'écart du moteur audio.
+
 ## Studio
 
 ![Studio](docs/images/studio.png)

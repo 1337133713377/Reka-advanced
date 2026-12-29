@@ -170,7 +170,7 @@ void MusicPlayer::resized()
 void MusicPlayer::paint (juce::Graphics& g)
 {
     const auto card = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (colour::section);
+    g.setColour (colour::panel (colour::section));
     g.fillRoundedRectangle (card, 8.0f);
     g.setColour (colour::line.withAlpha (0.5f));
     g.drawRoundedRectangle (card, 8.0f, 1.0f);

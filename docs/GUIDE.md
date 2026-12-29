@@ -563,6 +563,19 @@ enregistrez **L MIX R** sur une piste.
 | **Nord** | des tons froids et doux |
 | **Contraste élevé** | lire sans effort |
 
+### Mettre une image en fond
+
+1. *Réglages > Apparence et thèmes...*, puis **Choisir une image...** (PNG, JPG, WebP ou GIF).
+2. Réglez-la, le résultat se voit aussitôt :
+
+| Réglage | Effet |
+|---|---|
+| Flou | 0 % : image nette. Plus il est fort, moins elle attire l'œil |
+| Assombrir l'image | Plus elle est sombre, plus les textes se lisent facilement. Avec un thème clair, elle s'éclaircit |
+| Opacité des panneaux | Plus elle est basse, plus l'image se voit à travers les voies |
+
+**Retirer** rend le fond du thème. L'image est copiée dans le dossier de réglages : vous pouvez déplacer ou effacer l'original.
+
 ---
 
 ## Scènes et fichiers

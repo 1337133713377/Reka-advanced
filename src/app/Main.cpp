@@ -149,7 +149,7 @@ public:
         headphones = std::make_unique<HeadphoneLibrary> (createWebFetcher(), folder.getChildFile ("autoeq").getChildFile ("INDEX.md").getFullPathName().toStdString());
         updater    = std::make_unique<Updater> (BuildInfo { REKA_ADVANCED_VERSION, REKA_ADVANCED_BUILD, REKA_ADVANCED_FEED }, runningProgram());
         music      = std::make_unique<NowPlaying> (demo ? createDemoPlayer() : createNowPlayingSource (createWebFetcher()));
-        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, *updater, *music, recordings.getChildFile ("Sets DJ"));
+        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, *updater, *music, folder, recordings.getChildFile ("Sets DJ"));
         view->onSettingsChanged = [this] { saveSettings(); };
         view->onRestart         = [this] { restarting = true; quit(); };
 

@@ -1,10 +1,12 @@
 #include "AppearancePanel.h"
 
+#include "Backdrop.h"
+
 namespace c1202::ui
 {
 namespace
 {
-constexpr int kColumns = 3, kGap = 14, kTop = 46;
+constexpr int kColumns = 3, kGap = 14, kTop = 46, kImage = 172;
 }
 
 // Une petite console dessinée avec les couleurs du thème, pas avec celles du thème en service.
@@ -100,8 +102,155 @@ public:
     const int theme;
 };
 
-AppearancePanel::AppearancePanel (int current, std::function<void (int)> onChoose)
+// L'image de fond : un aperçu, le choix du fichier et ses trois curseurs.
+class AppearancePanel::ImageSection final : public juce::Component
 {
+public:
+    ImageSection (Backdrop& b, std::function<void()> save) : backdrop (b), onSave (std::move (save))
+    {
+        choose.onClick = [this] { chooseFile(); };
+        choose.setTooltip (utf8 ("PNG, JPG, WebP ou GIF. L'image est copiée : vous pouvez ensuite déplacer l'original."));
+        clear.onClick = [this] { backdrop.clear(); };
+        clear.setTooltip (utf8 ("Revient au fond du thème"));
+        status.setFont (font (12.5f));
+        status.setJustificationType (juce::Justification::centredLeft);
+        status.setMinimumHorizontalScale (0.9f);
+        for (auto* child : std::initializer_list<juce::Component*> { &choose, &clear, &status })
+            addAndMakeVisible (child);
+
+        const std::array<std::tuple<const char*, const char*, float, float>, 3> looks { {
+            { "Flou", "À 0 %, l'image est nette. Plus il est fort, moins elle attire l'œil.", 0.0f, 1.0f },
+            { "Assombrir l'image", "Plus elle est sombre, plus les textes se lisent facilement. Avec un thème clair, elle s'éclaircit.", 0.0f, Wallpaper::kMaxDarkness },
+            { "Opacité des panneaux", "Baissez-la pour voir l'image à travers les voies.", Wallpaper::kMinOpacity, 1.0f } } };
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            const auto& [name, hint, low, high] = looks[i];
+            auto& [label, slider] = rows[i];
+            label.setText (utf8 (name), juce::dontSendNotification);
+            label.setFont (font (13.0f));
+            slider.setSliderStyle (juce::Slider::LinearHorizontal);
+            slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 52, 22);
+            slider.setRange (std::round (low * 100.0), std::round (high * 100.0), 1.0);
+            slider.setNumDecimalPlacesToDisplay (0);
+            slider.setTextValueSuffix (" %");
+            slider.setTitle (utf8 (name));
+            slider.setTooltip (utf8 (hint));
+            slider.setScrollWheelEnabled (false);
+            setThemeColour (slider, juce::Slider::trackColourId, colour::accent);
+            setThemeColour (slider, juce::Slider::textBoxTextColourId, colour::silkscreen);
+            setThemeColour (slider, juce::Slider::textBoxOutlineColourId, colour::section);
+            slider.onValueChange = [this]
+            {
+                auto look = backdrop.settings();
+                look.blur     = (float) rows[0].slider.getValue() / 100.0f;
+                look.darkness = (float) rows[1].slider.getValue() / 100.0f;
+                look.opacity  = (float) rows[2].slider.getValue() / 100.0f;
+                backdrop.adjust (look);
+                if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) // au clavier ; à la souris, au relâchement
+                    onSave();
+            };
+            slider.onDragEnd = [this] { onSave(); };
+            addAndMakeVisible (label);
+            addAndMakeVisible (slider);
+        }
+        refresh();
+    }
+
+    void refresh()
+    {
+        const auto& look = backdrop.settings();
+        const bool present = backdrop.picture().isValid();
+        const std::array values { look.blur, look.darkness, look.opacity };
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            if (! rows[i].slider.isMouseButtonDown())
+                rows[i].slider.setValue (std::round (values[i] * 100.0f), juce::dontSendNotification);
+            rows[i].slider.setEnabled (present);
+            rows[i].label.setEnabled (present);
+        }
+        clear.setEnabled (! look.image.empty());
+        const auto& problem = backdrop.problem();
+        setThemeColour (status, juce::Label::textColourId, problem.isEmpty() ? colour::dim : colour::errorText);
+        status.setText (problem.isNotEmpty() ? problem : backdrop.isLoading() ? utf8 ("Ouverture de l'image...")
+                        : present ? utf8 ("Elle remplit la fenêtre principale.") : utf8 ("Aucune : c'est le fond du thème."), juce::dontSendNotification);
+        repaint();
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().withTrimmedTop (28);
+        preview = area.removeFromLeft (std::min (area.getWidth() / 3, area.getHeight() * 16 / 9));
+        area.removeFromLeft (16);
+        auto buttons = area.removeFromTop (28);
+        choose.setBounds (buttons.removeFromLeft (160));
+        buttons.removeFromLeft (8);
+        clear.setBounds (buttons.removeFromLeft (80));
+        buttons.removeFromLeft (8);
+        status.setBounds (buttons);
+        area.removeFromTop (8);
+        const int h = std::min (30, area.getHeight() / 3);
+        for (auto& [label, slider] : rows)
+        {
+            auto row = area.removeFromTop (h);
+            label.setBounds (row.removeFromLeft (150));
+            slider.setBounds (row);
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (colour::silkscreen);
+        g.setFont (font (15.0f, true));
+        g.drawText ("Image de fond", getLocalBounds().removeFromTop (22), juce::Justification::centredLeft);
+        const auto frame = preview.toFloat().reduced (0.5f);
+        juce::Path outline;
+        outline.addRoundedRectangle (frame, 6.0f);
+        if (const auto& picture = backdrop.picture(); picture.isValid())
+        {
+            const juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (outline);
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            g.drawImage (picture, frame, juce::RectanglePlacement::fillDestination);
+        }
+        else
+        {
+            g.setColour (colour::groove);
+            g.fillPath (outline);
+            g.setColour (colour::dim);
+            g.setFont (font (12.5f));
+            g.drawText (utf8 ("Fond du thème"), preview, juce::Justification::centred);
+        }
+        g.setColour (colour::line);
+        g.strokePath (outline, juce::PathStrokeType (1.0f));
+    }
+
+private:
+    void chooseFile()
+    {
+        const auto pictures = juce::File::getSpecialLocation (juce::File::userPicturesDirectory);
+        chooser = std::make_unique<juce::FileChooser> (utf8 ("Choisir une image de fond"), pictures.isDirectory() ? pictures : juce::File::getSpecialLocation (juce::File::userHomeDirectory), Backdrop::patterns());
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
+        {
+            if (const auto file = c.getResult(); file.existsAsFile())
+                backdrop.choose (file);
+        });
+    }
+
+    struct Row { juce::Label label; juce::Slider slider; };
+
+    Backdrop& backdrop;
+    std::function<void()> onSave;
+    juce::TextButton choose { utf8 ("Choisir une image...") }, clear { "Retirer" };
+    juce::Label status;
+    std::array<Row, 3> rows;
+    juce::Rectangle<int> preview;
+    std::unique_ptr<juce::FileChooser> chooser;
+};
+
+AppearancePanel::AppearancePanel (int current, std::function<void (int)> onChoose, Backdrop& backdrop, std::function<void()> onSave)
+{
+    image = std::make_unique<ImageSection> (backdrop, std::move (onSave));
+    addAndMakeVisible (*image);
     for (int t = 0; t < kNumThemes; ++t)
     {
         cards.push_back (std::make_unique<Card> (t));
@@ -114,9 +263,13 @@ AppearancePanel::AppearancePanel (int current, std::function<void (int)> onChoos
 
 AppearancePanel::~AppearancePanel() = default;
 
+void AppearancePanel::refresh() { image->refresh(); }
+
 void AppearancePanel::resized()
 {
     auto area = getLocalBounds().withTrimmedTop (kTop);
+    image->setBounds (area.removeFromBottom (kImage));
+    area.removeFromBottom (kGap);
     const int rows = (kNumThemes + kColumns - 1) / kColumns;
     const int w = (area.getWidth() - (kColumns - 1) * kGap) / kColumns, h = std::min (230, (area.getHeight() - (rows - 1) * kGap) / rows);
     for (size_t i = 0; i < cards.size(); ++i)

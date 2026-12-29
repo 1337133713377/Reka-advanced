@@ -302,6 +302,10 @@ Une pochette ne dépasse pas 4 Mo. `DemoPlayer` fournit trois morceaux inventés
 cours au moment de dessiner : changer de thème, c'est changer de palette et tout redessiner. Les composants de JUCE, qui gardent leurs
 couleurs, les reçoivent par `setThemeColour` et sont mis à jour par `Theme::apply`, fenêtres cachées comprises. Le choix est dans `settings.json`.
 
+**Image de fond.** `Wallpaper` réduit, floute et teinte l'image, sans rien savoir de l'écran ; `Backdrop` le fait sur un thread de basse priorité,
+une seule fois par réglage ou par taille de fenêtre, puis n'a plus qu'à recopier le résultat. Le moteur audio n'attend jamais ce thread. Les panneaux
+se peignent par `fillBack` et `colour::panel`, qui les rendent un peu transparents quand une image est là.
+
 Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCatalog.cpp`.
 
 ## Fichiers
@@ -310,7 +314,7 @@ Ajouter un thème : une valeur dans l'énumération et une colonne dans `ThemeCa
 |---|---|---|
 | scène `*.reka` | tous les réglages, racks et états de plugins ; `*.json` jusqu'à la version 0.0.2, toujours lu | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
-| `settings.json` | périphériques, dossiers à analyser, thème, vue affichée, projet ouvert | non |
+| `settings.json` | périphériques, dossiers à analyser, thème, image de fond, avance apprise des plugins, vue affichée, projet ouvert | non |
 | projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |
 | `studio.json` | projet en cours, enregistré dans les secondes qui suivent une modification | non |
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |

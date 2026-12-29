@@ -127,7 +127,7 @@ void ChannelStrip::resized()
 
 void ChannelStrip::paint (juce::Graphics& g)
 {
-    g.setColour (channel % 2 == 0 ? colour::strip : colour::stripAlt);
+    g.setColour (colour::panel (channel % 2 == 0 ? colour::strip : colour::stripAlt));
     g.fillRect (getLocalBounds());
     g.setColour (colour::line);
     g.drawVerticalLine (getWidth() - 1, 0.0f, (float) getHeight());

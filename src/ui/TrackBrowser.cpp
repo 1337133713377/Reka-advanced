@@ -236,7 +236,7 @@ void TrackBrowser::resized()
 
 void TrackBrowser::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::section);
+    g.fillAll (colour::panel (colour::section));
     if (entries.empty())
     {
         g.setColour (colour::dim);

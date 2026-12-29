@@ -22,6 +22,7 @@ chaque envoi.
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
 | `unit.nowplaying` | lecteur de musique : pause, commandes, pochettes, application fermée ou figée, avec un **faux système** | ✓ | ✓ |
+| `unit.wallpaper` | image de fond : réduction, flou, assombrissement, copie, fichier illisible refusé, réglages abîmés corrigés | ✓ | ✓ |
 | `unit.update` | description des mises à jour, refus de celles qui sont abîmées ou mènent ailleurs | ✓ | ✓ |
 | `packaging.version` | numéro de version plus grand à chaque publication, refus sinon (si Python est installé) | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT ; son de l'ouverture hors de la console | | ✓ |

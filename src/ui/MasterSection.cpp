@@ -14,7 +14,7 @@ ValueControl::Range programRange()
 void drawBox (juce::Graphics& g, juce::Rectangle<int> box, const juce::String& title)
 {
     const auto area = box.toFloat();
-    g.setColour (colour::section);
+    g.setColour (colour::panel (colour::section));
     g.fillRoundedRectangle (area, 5.0f);
     g.setColour (colour::line);
     g.drawRoundedRectangle (area.reduced (0.5f), 5.0f, 1.0f);
@@ -161,7 +161,7 @@ void MasterSection::resized()
 
 void MasterSection::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::chassis);
+    g.fillAll (colour::panel (colour::chassis));
     drawBox (g, fxBox, "DIGITAL EFFECTS");
     drawBox (g, returnBox, "SENDS / RETURNS");
     drawBox (g, usbBox, "USB / 2-TRACK IN");

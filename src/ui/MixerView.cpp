@@ -74,5 +74,5 @@ void MixerView::resized()
     }
 }
 
-void MixerView::paint (juce::Graphics& g) { g.fillAll (colour::groove); }
+void MixerView::paint (juce::Graphics& g) { fillBack (g, colour::groove); }
 } // namespace c1202::ui

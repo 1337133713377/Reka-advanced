@@ -277,5 +277,8 @@ d'une commande à l'autre · **F12 couper ou remettre le son**, dans toutes les 
 
 ## Accessibilité
 
+Une image choisie par l'utilisateur peut remplacer le fond de la fenêtre principale. Les textes restent posés sur des panneaux, jamais directement sur
+l'image, et l'opacité de ces panneaux ne descend pas sous un minimum.
+
 Le thème « Contraste élevé » est en noir et blanc francs. Chaque commande a un nom lu par les lecteurs d'écran (« Voie 1 · HIGH 12 kHz ») et se règle
 entièrement au clavier. Le focus est entouré de la couleur d'accent du thème.

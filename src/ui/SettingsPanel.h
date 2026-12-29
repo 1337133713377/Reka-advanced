@@ -7,6 +7,8 @@
 
 namespace c1202::ui
 {
+class Backdrop;
+
 // La fenêtre des réglages propres à la machine, une page par sujet.
 class SettingsPanel final : public juce::Component
 {
@@ -14,10 +16,11 @@ public:
     enum class Page { devices, plugins, appearance, about };
 
     // `version` : telle qu'affichée dans À propos.
-    SettingsPanel (ConsoleController&, PluginHost&, AppSettings&, const juce::String& version, std::function<void (int)> applyTheme);
+    SettingsPanel (ConsoleController&, PluginHost&, AppSettings&, Backdrop&, const juce::String& version, std::function<void (int)> applyTheme);
     ~SettingsPanel() override;
 
     void show (Page);
+    void backdropChanged(); // l'image de fond, ou son état
     std::function<void()> onChange;      // réglages à enregistrer
     std::function<void()> onOpenLibrary, onScanStarted;
 

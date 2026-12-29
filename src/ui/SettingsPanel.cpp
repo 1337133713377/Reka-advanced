@@ -208,11 +208,11 @@ private:
 };
 
 // --- Fenêtre ---------------------------------------------------------------------------------
-SettingsPanel::SettingsPanel (ConsoleController& console, PluginHost& host, AppSettings& settings, const juce::String& version, std::function<void (int)> applyTheme)
+SettingsPanel::SettingsPanel (ConsoleController& console, PluginHost& host, AppSettings& settings, Backdrop& backdrop, const juce::String& version, std::function<void (int)> applyTheme)
 {
     pages[0] = std::make_unique<DevicesPage> (console, settings, [this] { changed(); });
     pages[1] = std::make_unique<PluginsPage> (host, settings, [this] { changed(); }, [this] { if (onOpenLibrary) onOpenLibrary(); }, [this] { if (onScanStarted) onScanStarted(); });
-    pages[2] = std::make_unique<AppearancePanel> (themeFromId (settings.theme), std::move (applyTheme));
+    pages[2] = std::make_unique<AppearancePanel> (themeFromId (settings.theme), std::move (applyTheme), backdrop, [this] { changed(); });
     pages[3] = std::make_unique<AboutPanel> (version);
     constexpr std::array names { "Périphériques", "Plugins", "Apparence", "À propos / Licence" };
     for (size_t i = 0; i < tabs.size(); ++i)
@@ -225,11 +225,13 @@ SettingsPanel::SettingsPanel (ConsoleController& console, PluginHost& host, AppS
         addChildComponent (*pages[i]);
     }
     setWantsKeyboardFocus (true);
-    setSize (820, 640);
+    setSize (820, 740);
     show (Page::devices);
 }
 
 SettingsPanel::~SettingsPanel() = default;
+
+void SettingsPanel::backdropChanged() { static_cast<AppearancePanel&> (*pages[(size_t) Page::appearance]).refresh(); }
 
 void SettingsPanel::show (Page page)
 {

@@ -588,7 +588,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (colour::strip);
+        g.fillAll (colour::panel (colour::strip));
         g.setColour (deckColour (index));
         g.fillRect (getLocalBounds().removeFromTop (3));
         g.setFont (font (17.0f, true));
@@ -791,7 +791,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (colour::stripAlt);
+        g.fillAll (colour::panel (colour::stripAlt));
         g.setColour (colour::line);
         g.fillRect (getLocalBounds().removeFromTop (3));
         const auto c = crossfader.getBounds();
@@ -922,5 +922,5 @@ void DjView::resized()
     table->setBounds (decks.reduced (3, 0));
 }
 
-void DjView::paint (juce::Graphics& g) { g.fillAll (colour::groove); }
+void DjView::paint (juce::Graphics& g) { fillBack (g, colour::groove); }
 } // namespace c1202::ui
