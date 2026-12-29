@@ -13,6 +13,7 @@
 #include "core/util/RealtimeSwap.h"
 #include "routing/IRouterAudioProcessor.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <vector>
@@ -38,6 +39,10 @@ public:
     void setPluginsProtected (bool);
     bool pluginsProtected() const noexcept { return protectPlugins; }
     std::uint32_t lateCount() const noexcept; // retards de plugins rattrapés
+    // Avance dont les plugins de cette machine ont eu besoin, en secondes. La rendre au démarrage suivant évite de la
+    // réapprendre à coups de retards.
+    double learnedMargin() const noexcept { return learned; }
+    void setLearnedMargin (double seconds) noexcept { learned = std::clamp (seconds, 0.0, kMostLearned); } // avant le démarrage
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
     Rack& fxRack (int bus) { return fxRacks[(size_t) bus]; }
     Rack& usbReturnRack() { return usbRack; }
@@ -118,7 +123,9 @@ private:
     std::array<ParametricEq, kNumHardwareBuses> correction;
     std::array<dsp::PeakGuard, kNumBuses> guards;
     Params active {}; // thread audio
+    static constexpr double kMostLearned = 2048.0 / 48000.0; // un gros accident ne doit pas alourdir toutes les sessions à venir
     bool protectPlugins = true;
+    double learned = 0.0;
 
     std::array<Rack, spec::kNumChannels> preRacks, postRacks;
     std::array<Rack, kNumFxBuses> fxRacks;
@@ -146,6 +153,7 @@ private:
     std::atomic<bool> ready { false }, insideAudio { false };
     double preparedRate = 0.0;
     int preparedBlock = 0;
+    int preparedMargin = 0;
     bool stripsDone = false; // processStrips() a bien précédé processBuses() dans ce bloc
     std::vector<IConsoleGuest*> guests;
     std::vector<float> guestScratch;

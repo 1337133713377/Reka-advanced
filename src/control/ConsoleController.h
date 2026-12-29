@@ -80,7 +80,7 @@ public:
     {
         std::uint64_t id = 0;          // stable tant que le slot existe
         std::string name, problem;     // problem : plugin introuvable, NaN, surcharge...
-        float cpuLoad = 0.0f;
+        float cpuLoad = 0.0f, longestMs = 0.0f; // longestMs : plus long calcul d'un bloc
         int latencySamples = 0;
         IRackEffect* effect = nullptr; // nul si le plugin n'a pas pu être chargé
     };

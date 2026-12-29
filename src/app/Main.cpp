@@ -160,6 +160,7 @@ public:
             intro.reset();
         window = std::make_unique<Window> (*view, intro.get());
         pluginWindows.stayInFrontOf (*window);
+        controller->engine().setLearnedMargin (settings.effectMargin);
         controller->start();
 
         juce::StringArray folders;
@@ -257,7 +258,12 @@ private:
     juce::File runningMarker() const { return folder.getChildFile ("session-en-cours"); }
 
     static void write (const juce::File& file, const std::string& text) { file.replaceWithText (juce::String::fromUTF8 (text.c_str()), false, false, "\n"); }
-    void saveSettings() { write (settingsFile(), settings.toJson()); }
+    void saveSettings()
+    {
+        if (controller != nullptr)
+            settings.effectMargin = controller->engine().learnedMargin();
+        write (settingsFile(), settings.toJson());
+    }
     void saveSession (ConsoleController::Capture what) { write (sessionFile(), scene::toJson (controller->captureScene (what))); }
     void saveStudio()
     {
@@ -278,6 +284,8 @@ private:
             sinceLastSave = 0;
             saveSession (ConsoleController::Capture::changesOnly);
             saveDj();
+            if (settings.effectMargin != controller->engine().learnedMargin())
+                saveSettings();
         }
     }
 

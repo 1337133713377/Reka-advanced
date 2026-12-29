@@ -218,13 +218,14 @@ suit la chaîne qui joue vraiment (`Rack::liveLatency`), pas celle qui arrive.
 **Un plugin en retard ne retient pas le son** (`RackWorker`). Un plugin peut s'arrêter quelques millisecondes à tout moment : calcul lourd,
 disque, verrou tenu par sa fenêtre. Il ne tourne donc jamais dans le moteur audio.
 
-- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ un bloc, et 10,7 ms au
+- Le moteur dépose un bloc et reprend celui que le rack a rendu pour `Rack::marginSamples()` plus tôt : au départ 21 ms, et 10,7 ms de plus que le bloc au
   moins.
 - Certaines cartes livrent plusieurs blocs d'un coup, puis plus rien. `PaceWatch::burst` le mesure, et la marge couvre tout le paquet.
-- S'il n'est pas prêt, le signal d'origine prend le relais, au niveau moyen des effets ; l'écart entre les deux se résorbe en 2 ms, sans claquer.
+- S'il n'est pas prêt, `GapFiller` prolonge ce que le rack jouait, en le répétant sur la même phase de l'onde. Le signal d'origine n'a ni le timbre ni
+  le niveau de l'effet : y passer un instant s'entendrait comme un clic. Il ne prend la place, en fondu, qu'après 45 ms.
   Sur un bus d'effets, le retour se tait.
-- Un second retard dans les dix minutes allonge la marge de ce qui a manqué, jusqu'à 4 096 échantillons. Elle repart de zéro quand la taille de
-  bloc change. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
+- Un second retard dans les dix minutes allonge la marge de ce qui a manqué, jusqu'à 4 096 échantillons. Ce qui est appris, 2 048
+  échantillons au plus, est retenu dans `settings.json` (`effectMargin`) pour les autres racks et les sessions suivantes. Si les retards continuent malgré la plus longue marge, l'effet le plus lourd est coupé.
 - Un plugin qui se reconfigure est attendu ; s'il ne rend rien, le signal d'origine, aligné, prend sa place sans claquer.
 - Si les effets d'un rack prennent ensemble plus que la durée du bloc pendant une seconde, le plus lourd est coupé.
 - Autre gain : les racks se partagent les cœurs du processeur au lieu de se suivre sur un seul.
@@ -389,7 +390,7 @@ ffmpeg -i video.mp4 $options -pass 2 -c:a mp2 -ar 48000 -b:a 224k -f mpeg assets
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV, vidéo d'ouverture
 │   │   ├── studio/           projet, moteur et export du studio
 │   │   ├── dj/               moteur des platines
-│   │   ├── rack/             IRackEffect, RackSlot, Rack, RackWorker
+│   │   ├── rack/             IRackEffect, RackSlot, Rack, RackWorker, GapFiller
 │   │   └── util/             loi de fader, échanges sans verrou
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato

@@ -115,7 +115,7 @@ std::unique_ptr<Rack::Plan> Rack::buildPlan() const
     {
         auto x = std::make_unique<Exchange>();
         size_t size = 1;
-        while (size < (size_t) (kLongestPeriod + 8 * maxBlock))
+        while (size < (size_t) (kLongestPeriod + 8 * maxBlock + GapFiller::reach (rate)))
             size <<= 1;
         x->mask = size - 1;
         for (size_t ch = 0; ch < 2; ++ch)
@@ -129,8 +129,9 @@ std::unique_ptr<Rack::Plan> Rack::buildPlan() const
         x->pushed   = kLongestPeriod; // avant : du silence, déjà « traité »
         x->nextFrom = x->pushed - x->margin;
         x->done.store (x->pushed);
-        x->trust.prepare (rate, 0.005);
+        x->trust.prepare (rate, 0.010);
         x->trust.snap (1.0f);
+        x->filler.prepare (rate);
         p->exchange = std::move (x);
     }
     for (size_t ch = 0; ch < 2; ++ch)
@@ -238,6 +239,7 @@ void Rack::processPlan (Plan& current, float* const* stereo, int numSamples) noe
         {
             x->validFrom = x->pushed;
             x->trust.snap (0.0f);
+            x->filler.clear();
             x->missed = 0;
             x->step   = {};
         }
@@ -306,7 +308,8 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
         x.missed += n;
     }
 
-    if (ready && x.trust.value() == 1.0f && ! x.trust.isSmoothing() && x.nextFrom == from && x.step[0] == 0.0f && x.step[1] == 0.0f)
+    const bool steady = x.trust.value() == 1.0f && ! x.trust.isSmoothing();
+    if (ready && steady && x.nextFrom == from && x.step[0] == 0.0f && x.step[1] == 0.0f)
     {
         // Presque toujours. Le niveau est suivi pour que le remplacement, un jour, ait le même.
         float wet = 0.0f, dry = 0.0f;
@@ -321,42 +324,53 @@ void Rack::processExchange (Plan& p, float* const* stereo, int n) noexcept
         x.dryPower += (dry / (float) n - x.dryPower) * k;
     }
     else
-    {
-        const float level = ! dryWhenLate ? 0.0f : x.dryPower > 1.0e-10f ? std::min (2.0f, std::sqrt (x.wetPower / x.dryPower)) : 1.0f;
-        // Ce qu'on joue change de source d'un coup. L'écart entre le dernier échantillon joué et ce que la nouvelle source
-        // aurait donné au même instant se résorbe en douceur.
-        const bool jump = ready ? x.nextFrom != from : x.trust.value() != 0.0f;
-        if (jump)
-            for (size_t ch = 0; ch < 2; ++ch)
-            {
-                const float instead = x.lastDry[ch] * level;
-                const float wet = ready && from > x.validFrom ? x.out[ch][(size_t) (from - 1) & x.mask] : instead;
-                x.step[ch] = (x.last[ch] - instead - (wet - instead) * (ready ? x.trust.value() : 0.0f)) * decay;
-            }
-        if (ready)
-            x.trust.setTarget (1.0f);
-        else
-            x.trust.snap (0.0f);
-        for (int i = 0; i < n; ++i)
-        {
-            const float t = x.trust.next();
-            for (size_t ch = 0; ch < 2; ++ch)
-            {
-                const float instead = p.dry[ch][(size_t) i] * level;
-                stereo[ch][i] = (ready ? instead + (stereo[ch][i] - instead) * t : instead) + x.step[ch];
-                x.step[ch] *= decay;
-            }
-        }
-        for (auto& s : x.step)
-            if (std::abs (s) < 1.0e-6f)
-                s = 0.0f;
-    }
+        coverGap (p, stereo, n, ready, from, done);
     x.nextFrom = x.pushed - x.margin;
     for (size_t ch = 0; ch < 2; ++ch)
+        x.last[ch] = stereo[ch][n - 1];
+}
+
+// Le rendu des effets manque, ou reprend ailleurs (la marge a changé) : on prolonge ce qui jouait, puis on y revient en fondu.
+void Rack::coverGap (Plan& p, float* const* stereo, int n, bool ready, std::int64_t from, std::int64_t done) noexcept
+{
+    auto& x = *p.exchange;
+    const bool steady = x.trust.value() == 1.0f && ! x.trust.isSmoothing();
+    const bool jump   = ready ? x.nextFrom != from : x.trust.value() != 0.0f;
+    int head = 0; // début du bloc déjà rendu par les effets : autant s'en servir
+    if (jump && steady)
     {
-        x.last[ch]    = stereo[ch][n - 1];
-        x.lastDry[ch] = p.dry[ch][(size_t) n - 1];
+        if (! ready && x.nextFrom == from)
+            head = (int) std::clamp<std::int64_t> (done - from, 0, n - 1);
+        const auto edge = x.nextFrom + head;
+        for (size_t ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < head; ++i)
+                stereo[ch][i] = x.out[ch][(size_t) (from + i) & x.mask];
+        x.filler.start (x.out, edge, x.validFrom);
+        x.step = {};
     }
+    else if (jump) // pendant le retour du précédent : le remplacement reprend là où il en est
+        for (size_t ch = 0; ch < 2; ++ch)
+            x.step[ch] = (x.last[ch] - x.lastFill[ch]) * decay;
+    if (jump)
+        x.trust.snap (0.0f);
+    if (ready)
+        x.trust.setTarget (1.0f);
+
+    const float level = ! dryWhenLate ? 0.0f : x.dryPower > 1.0e-10f ? std::min (2.0f, std::sqrt (x.wetPower / x.dryPower)) : 1.0f;
+    for (int i = head; i < n; ++i)
+    {
+        const float t = x.trust.next();
+        const auto fill = x.filler.next ({ p.dry[0][(size_t) i] * level, p.dry[1][(size_t) i] * level });
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            stereo[ch][i] = (ready ? fill[ch] + (stereo[ch][i] - fill[ch]) * t : fill[ch]) + x.step[ch];
+            x.step[ch] *= decay;
+        }
+        x.lastFill = fill;
+    }
+    for (auto& s : x.step)
+        if (std::abs (s) < 1.0e-6f)
+            s = 0.0f;
 }
 
 // Un retard isolé est rattrapé sans rien changer. S'il se répète, la marge s'allonge de ce qui a manqué.

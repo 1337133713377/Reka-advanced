@@ -443,7 +443,7 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 2. Cliquez sur **RETARD AU MINIMUM**. Le son se coupe un instant, c'est normal.
 3. **Ça craque ?** Rien à faire : la console allonge les tampons toute seule, et un message le dit. Pour ne pas attendre, cliquez sur **LE SON CRAQUE ?**
 
-La **protection contre les craquements**, dans la même fenêtre, donne aussi un bloc d'avance aux VST : 11 ms environ par rack qui en contient. L'éteindre
+La **protection contre les craquements**, dans la même fenêtre, donne aussi de l'avance aux VST : 21 ms au moins par rack qui en contient. L'éteindre
 les rend, au risque de craquements.
 
 | Réglage | À savoir |
@@ -664,7 +664,8 @@ seul : voir [Linux](#mettre-à-jour).
 ### Le son craque
 
 La console s'en occupe : un VST en retard ne coupe pas le son, un son trop fort ne sature pas, et les tampons s'allongent tout seuls quand le son
-décroche plusieurs fois. Vérifiez que **Protection contre les craquements** est cochée dans *Réglages > Retour de la voix et délais...*
+décroche plusieurs fois. Vérifiez que **Protection contre les craquements** est cochée dans *Réglages > Retour de la voix et délais...* À côté
+s'affichent le nombre de retards rattrapés et le VST le plus lent : c'est lui qu'il faut retirer ou alléger en premier.
 
 Si ça continue, regardez les **décrochages**, en bas à droite :
 

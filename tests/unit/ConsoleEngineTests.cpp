@@ -561,4 +561,48 @@ TEST_CASE ("réglages et service pendant que l'audio tourne")
     CHECK_FALSE (broken);
 }
 
+TEST_CASE ("plugins : 21 ms d'avance dès le départ, et ce que la machine a demandé de plus est retenu")
+{
+    const auto effect = std::make_shared<test::SlowEffect> (1.0f);
+    double learned = 0.0;
+    {
+        test::EngineHarness h;
+        h.engine.masterRack().setEntries ({ test::entry (effect) });
+        CHECK (h.engine.masterRack().marginSamples() == 1024);
+        const auto play = [&] (int blocks)
+        {
+            for (int i = 0; i < blocks; ++i)
+            {
+                h.runBlock();
+                h.engine.service();
+                if (! effect->held)
+                    h.engine.masterRack().waitUntilIdle();
+            }
+        };
+        play (250);
+        for (int i = 0; i < 2; ++i) // un retard peut arriver ; deux, c'est une habitude
+        {
+            effect->held = true;
+            play (7);
+            effect->held = false;
+            h.engine.masterRack().waitUntilIdle();
+            play (20);
+        }
+        learned = h.engine.learnedMargin();
+        CHECK (learned * test::kRate > 1024.0);
+        CHECK (learned * test::kRate == doctest::Approx (h.engine.masterRack().marginSamples()));
+    }
+    ConsoleEngine next;
+    next.setLearnedMargin (learned);
+    next.masterRack().setEntries ({ test::entry (effect) });
+    StripBlock block;
+    block.numSamples = 256;
+    block.sampleRate = test::kRate;
+    next.processStrips (block); // demande la préparation
+    next.service();
+    CHECK (next.masterRack().marginSamples() == doctest::Approx (learned * test::kRate));
+    next.setLearnedMargin (10.0); // un accident n'alourdit pas toutes les sessions
+    CHECK (next.learnedMargin() < 0.05);
+}
+
 TEST_SUITE_END();

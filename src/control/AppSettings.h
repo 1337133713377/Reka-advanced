@@ -30,6 +30,7 @@ struct AppSettings
     bool intro = true;         // vidéo d'ouverture
     bool musicPlayer = true;   // lecteur du mixeur, sous le logo
     bool soundProtection = true; // contre les craquements (voir ConsoleController::setSoundProtected)
+    double effectMargin = 0.0;   // avance apprise pour les plugins, en secondes (voir ConsoleEngine::learnedMargin)
     int skippedBuild = 0;      // mise à jour ignorée : la suivante sera proposée
 
     std::string toJson() const;
