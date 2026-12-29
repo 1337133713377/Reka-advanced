@@ -62,6 +62,10 @@ public:
                 x += (at (ch, edge - length - seam + i) - x) * mix;
             }
             offset[ch] = at (ch, edge - 1) - at (ch, edge - length - 1); // premier raccord : l'écart se résorbe
+            loudest[ch] = std::abs (at (ch, edge - 1));
+            for (int i = 0; i < length; ++i)
+                loudest[ch] = std::max (loudest[ch], std::abs (loop[ch][(std::size_t) i]));
+            loudest[ch] *= 1.02f; // un peu de jeu, pour ne pas raboter une onde bien raccordée
         }
     }
 
@@ -75,7 +79,8 @@ public:
         std::array<float, 2> out;
         for (std::size_t ch = 0; ch < 2; ++ch)
         {
-            const float again = loop[ch][(std::size_t) position] + offset[ch] * fall;
+            // Pris en plein fondu, le raccord s'ajouterait à une onde qui monte : jamais plus fort que ce qu'on répète.
+            const float again = std::clamp (loop[ch][(std::size_t) position] + offset[ch] * fall, -loudest[ch], loudest[ch]);
             out[ch] = again + (instead[ch] - again) * away;
         }
         position = position + 1 == length ? 0 : position + 1;
@@ -117,7 +122,7 @@ private:
     }
 
     Ring loop;
-    std::array<float, 2> offset {};
+    std::array<float, 2> offset {}, loudest {};
     int shortest = 1, longest = 1, compared = 1, seam = 1, holdFor = 1, fadeFor = 1, stride = 1;
     int length = 0, position = 0, age = 0; // length nul : rien à répéter
 };

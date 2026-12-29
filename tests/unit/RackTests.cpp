@@ -294,6 +294,29 @@ TEST_CASE ("un effet en retard se prolonge lui-même : on n'entend ni clic, ni l
         CHECK (*std::max_element (after.begin() + (std::ptrdiff_t) at, after.begin() + (std::ptrdiff_t) at + 480) == doctest::Approx (0.3f).epsilon (0.1));
 }
 
+TEST_CASE ("un trou pendant une montée du son ne crée pas de bosse")
+{
+    constexpr std::int64_t edge = 8000;
+    GapFiller filler;
+    filler.prepare (test::kRate);
+    GapFiller::Ring ring;
+    for (auto& side : ring)
+    {
+        side.assign (16384, 0.0f);
+        for (size_t i = 7200; i < (size_t) edge; ++i) // silence, montée de 5 ms, plein, puis de nouveau une montée
+            side[i] = std::min (1.0f, (float) ((i - 7200) % 560) / 240.0f);
+    }
+    for (std::int64_t at = edge - 700; at <= edge; at += 7)
+    {
+        filler.start (ring, at, 0);
+        for (int i = 0; i < 4000; ++i)
+        {
+            const auto x = filler.next ({ 0.0f, 0.0f });
+            REQUIRE (std::abs (x[0]) <= 1.021f); // sans limite, ça dépasse
+        }
+    }
+}
+
 TEST_CASE ("retards répétés : la marge s'allonge de ce qui manquait, puis plus rien ne dépasse")
 {
     auto effect = std::make_shared<test::SlowEffect> (1.0f);
