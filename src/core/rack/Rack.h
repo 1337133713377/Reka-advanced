@@ -56,6 +56,9 @@ public:
     int marginSamples() const noexcept { return offloaded.load (std::memory_order_relaxed) ? margin.load (std::memory_order_relaxed) : 0; }
     std::uint32_t lateCount() const noexcept { return lates.load (std::memory_order_relaxed); } // retards rattrapés
     int lastMissed() const noexcept { return lastGap.load (std::memory_order_relaxed); }         // ce qui a manqué au dernier
+    // Pour le journal du son : raccords faits par le rack lui-même, et plus petite avance qu'il restait (négative : jamais mesurée).
+    std::uint32_t joinCount() const noexcept { return joins.load (std::memory_order_relaxed); }
+    int leastSpare() const noexcept { return spare.load (std::memory_order_relaxed); }
     float cpuLoad() const noexcept { return load.load (std::memory_order_relaxed); }
 
     bool isEmpty() const noexcept { return empty.load (std::memory_order_relaxed); }
@@ -140,7 +143,8 @@ private:
     std::atomic<int> latency { 0 }; // des effets seuls, sans la marge
     std::atomic<bool> offloaded { false };
     std::atomic<int> margin { 0 }, lastGap { 0 };
-    std::atomic<std::uint32_t> lates { 0 };
+    std::atomic<std::uint32_t> lates { 0 }, joins { 0 };
+    std::atomic<int> spare { -1 };
     std::atomic<float> load { 0.0f };
     dsp::Smoothed active, change; // change : 1 en temps normal, 0 à l'instant où la chaîne est remplacée
     bool begun = false, swapNow = false;

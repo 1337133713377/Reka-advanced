@@ -500,6 +500,7 @@ std::vector<ConsoleController::SlotView> ConsoleController::slots (RackId id) co
             v.cpuLoad        = s.slot->cpuLoad();
             v.longestMs      = 1000.0f * s.slot->longestSeconds();
             v.latencySamples = s.slot->latencySamples();
+            v.heard          = s.slot->heard();
             if (s.slot->fault() == SlotFault::invalidOutput)
                 v.problem = "Signal invalide produit par le plugin : slot coupé. Cliquez sur ON pour réessayer.";
             else if (s.slot->fault() == SlotFault::cpuOverload)

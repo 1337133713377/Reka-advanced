@@ -783,8 +783,6 @@ TEST_CASE ("le sélecteur 1-16 de la console suit l'effet interne")
     CHECK_FALSE (c.consoleEffectSlot().has_value());
 }
 
-TEST_SUITE_END();
-
 TEST_CASE ("rapport du son : ce qui est arrivé, à quel VST, sans rien de personnel")
 {
     struct Stalling final : IPluginLoader
@@ -815,9 +813,21 @@ TEST_CASE ("rapport du son : ce qui est arrivé, à quel VST, sans rien de perso
     CAPTURE (report);
     CHECK (report.find ("RETARD de VST, sortie principale : " + loader.effect->name()) != std::string::npos);
 
+    for (int i = 0; i < 600; ++i) // l'avance restante ne se juge qu'une fois la carte installée
+    {
+        play (1);
+        rack.waitUntilIdle();
+    }
+    const auto later = c.soundReport();
+    CAPTURE (later);
+    CHECK (later.find ("nés ici") != std::string::npos);
+    CHECK (later.find ("il restait au moins") != std::string::npos);
+
     SoundLog log;
     for (size_t i = 0; i < SoundLog::kMost + 5; ++i)
         log.add ("ligne " + std::to_string (i) + ".");
     CHECK (log.report (c).find ("ligne 4.") == std::string::npos); // les plus anciennes s'effacent
     CHECK (log.report (c).find ("ligne 5.") != std::string::npos);
 }
+
+TEST_SUITE_END();

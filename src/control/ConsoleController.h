@@ -83,6 +83,7 @@ public:
         std::string name, problem;     // problem : plugin introuvable, NaN, surcharge...
         float cpuLoad = 0.0f, longestMs = 0.0f; // longestMs : plus long calcul d'un bloc
         int latencySamples = 0;
+        RackSlot::Heard heard;         // ce que le journal du son en retient
         IRackEffect* effect = nullptr; // nul si le plugin n'a pas pu être chargé
     };
 
